@@ -53,6 +53,7 @@ def main():
 
     html = TEMPLATE.replace("__DATA__", json.dumps(payload, separators=(",", ":")))
     html = html.replace("__UPDATED__", close.index[-1].strftime("%Y-%m-%d"))
+    assert "/nav/tabs.js" in html, "공통 탭바 스크립트 누락 — 템플릿 확인"
     Path(OUTPUT_FILE).write_text(html, encoding="utf-8")
     print("Wrote", OUTPUT_FILE, "rows:", len(close), "last:", close.index[-1].date())
 
@@ -552,6 +553,7 @@ if(window.ResizeObserver){ new ResizeObserver(function(){ layout(); draw(); }).o
 layout();
 applyStart();
 </script>
+<script src="/nav/tabs.js?v=9"></script>
 </body>
 </html>
 '''

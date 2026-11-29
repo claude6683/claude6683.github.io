@@ -165,10 +165,17 @@ def tbl():
 
 def ymon(sym):
     r = ychart(sym, "1d", "5m")
-    m = r["meta"]
-    p = m.get("regularMarketPrice")
-    pcl = m.get("chartPreviousClose") or m.get("previousClose")
-    return p, ((p / pcl - 1) if p and pcl else None)
+    if r:
+        m = r["meta"]
+        p = m.get("regularMarketPrice")
+        pcl = m.get("chartPreviousClose") or m.get("previousClose")
+        if p:
+            return p, ((p / pcl - 1) if pcl else None)
+    # 주말·휴장 등으로 당일 5분봉이 비면 시세표와 같은 방식(마지막 종가 기준)으로 대체 — 선물 4종(NASDAQ·S&P·GOLD·WTI)이 주말에 빈칸 되던 원인
+    q = yquote(sym)
+    if q:
+        return q["p"], q["d1"]
+    raise RuntimeError("no quote: " + sym)
 
 
 def naver_idx(code):
