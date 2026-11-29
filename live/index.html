@@ -930,10 +930,10 @@ try{ toolsOn = localStorage.getItem(TOK)==='1'; }catch(e){}
 function applyTools(){
   document.body.classList.toggle('tools-off', !toolsOn);
   const b = $('toolsBtn'); if(b) b.classList.toggle('on', toolsOn);
-  if(!toolsOn && typeof tool!=='undefined' && (tool||pend||meas)){ meas=null; tool=null; pend=null; hover=null; if(typeof syncSBtns==='function') syncSBtns(); if(typeof redraw==='function') redraw(); }
+  if(!toolsOn && (tool||pend||meas)){ meas=null; tool=null; pend=null; hover=null; hitD=null; syncSBtns(); redraw(); }
 }
 window.addEventListener('storage', e=>{ if(e.key===TOK){ const v = e.newValue==='1'; if(v!==toolsOn){ toolsOn = v; applyTools(); } } });
-document.addEventListener('DOMContentLoaded', ()=>{ applyTools(); const b = $('toolsBtn'); if(b) b.onclick = ()=>{ toolsOn = !toolsOn; try{ localStorage.setItem(TOK, toolsOn?'1':'0'); }catch(e){} applyTools(); }; });
+applyTools(); $('toolsBtn').onclick = ()=>{ toolsOn = !toolsOn; try{ localStorage.setItem(TOK, toolsOn?'1':'0'); }catch(e){} applyTools(); };
 // ---- 차트 분할 (1개 / 좌우 2개 / 상하 2개): 두 번째 차트는 같은 페이지를 ?pane=2 로 불러와 종목·시간대·SMC·그리기가 따로 동작 ----
 const LAYK = 'live-lay-v1', P2K = 'live-pane2-sym';
 let lay = '1';
