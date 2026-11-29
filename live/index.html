@@ -101,6 +101,8 @@
   .sbar .lbl{color:var(--sub);font-size:.625rem;white-space:nowrap;margin-left:4px;flex:none}
   #draw{position:absolute;left:0;top:0;z-index:4;pointer-events:none}
   #cwrap.tool{cursor:crosshair}
+  body.tools-off #smcbar,body.tools-off #drawbar{display:none!important}
+  #toolsBtn.on{background:#1f3a3a;border-color:#3d7c7c}
 
   /* 모바일: 목록 → 차트 전환 */
   body.chart #listView{display:none}
@@ -137,11 +139,12 @@
       <div class="grp">
         <button data-m="pct">%</button><button data-m="price" class="on">가격</button>
         <button id="reset">초기화</button>
+        <button id="toolsBtn" title="SMC·그리기 도구 줄 표시/숨김">도구</button><button id="layBtn" title="차트 분할 (1개 / 2개)"></button>
       </div>
       <div class="tools"></div>
     </div>
     <div class="sbar" id="smcbar"><span class="lbl">SMC</span><button id="smcM">표시</button><div class="grp" id="smcopts"></div><span class="lbl">스윙길이</span><select id="swl"><option>10</option><option>20</option><option>50</option><option>100</option></select><span class="lbl">모드</span><div class="grp" id="smode"><button data-sm="hist">과거전체</button><button data-sm="pres">현재만</button></div></div>
-    <div class="sbar" id="drawbar"><span class="lbl">그리기</span><div class="grp" id="dtools"><button data-d="trend">추세선</button><button data-d="hline">수평선</button><button data-d="vline">수직선</button><button data-d="fib">피보나치</button><button data-d="rect">사각형</button><button data-d="measure" title="재기 (자)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px;pointer-events:none"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg>재기</button><button data-d="erase">지우개</button><button id="undo">되돌리기</button><button id="clr">전체삭제</button><button id="layBtn" title="차트 분할 (1개 / 2개)"></button></div></div>
+    <div class="sbar" id="drawbar"><span class="lbl">그리기</span><div class="grp" id="dtools"><button data-d="trend">추세선</button><button data-d="hline">수평선</button><button data-d="vline">수직선</button><button data-d="fib">피보나치</button><button data-d="rect">사각형</button><button data-d="measure" title="재기 (자)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px;pointer-events:none"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg>재기</button><button data-d="erase">지우개</button><button id="undo">되돌리기</button><button id="clr">전체삭제</button></div></div>
     <div id="cwrap"><div id="chart"></div><canvas id="draw"></canvas><div id="tip"></div><div id="lastp"></div><div id="cmsg"></div></div>
     <div id="cnote">SMC 지표: "Smart Money Concepts [LuxAlgo]" © LuxAlgo (CC BY-NC-SA 4.0)를 JavaScript로 옮긴 비상업적 학습용 버전. 원본과 같지 않을 수 있으며 투자 권유 아님.</div>
   </section>
@@ -921,6 +924,16 @@ function route(){
     if(PANE || matchMedia('(min-width:640px)').matches){ const f = SYMS.length && Array.from($('rows').children).find(r=>!r.classList.contains('gone')); if(f){ history.replaceState(null,'','#'+f.dataset.id); route(); } }
   }
 }
+// ---- [도구] 토글: SMC·그리기 줄 표시/숨김 (기본 숨김, 분할 차트와 같이 적용) ----
+const TOK = 'live-tools-v1'; let toolsOn = false;
+try{ toolsOn = localStorage.getItem(TOK)==='1'; }catch(e){}
+function applyTools(){
+  document.body.classList.toggle('tools-off', !toolsOn);
+  const b = $('toolsBtn'); if(b) b.classList.toggle('on', toolsOn);
+  if(!toolsOn && typeof tool!=='undefined' && (tool||pend||meas)){ meas=null; tool=null; pend=null; hover=null; if(typeof syncSBtns==='function') syncSBtns(); if(typeof redraw==='function') redraw(); }
+}
+window.addEventListener('storage', e=>{ if(e.key===TOK){ const v = e.newValue==='1'; if(v!==toolsOn){ toolsOn = v; applyTools(); } } });
+document.addEventListener('DOMContentLoaded', ()=>{ applyTools(); const b = $('toolsBtn'); if(b) b.onclick = ()=>{ toolsOn = !toolsOn; try{ localStorage.setItem(TOK, toolsOn?'1':'0'); }catch(e){} applyTools(); }; });
 // ---- 차트 분할 (1개 / 좌우 2개 / 상하 2개): 두 번째 차트는 같은 페이지를 ?pane=2 로 불러와 종목·시간대·SMC·그리기가 따로 동작 ----
 const LAYK = 'live-lay-v1', P2K = 'live-pane2-sym';
 let lay = '1';
