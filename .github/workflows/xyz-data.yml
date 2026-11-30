@@ -35,12 +35,6 @@ jobs:
       - name: KOSPI 60m
         continue-on-error: true
         run: python scripts/xyz_update_kospi60.py
-      - name: VKOSPI
-        continue-on-error: true
-        env:
-          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
-          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
-        run: python scripts/xyz_fetch_vkospi.py
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"

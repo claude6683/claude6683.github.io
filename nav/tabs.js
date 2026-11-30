@@ -11,7 +11,6 @@
     ['/fishing/', 'Fish','Fish'],
     ['/divergence/', 'Index','Index'],
     ['/xyz100/', 'N.Live','N.Live'],
-    ['/kospi/', 'K.Live','K.Live'],
     ['/nasdaq-alert/', 'N.Alert','N.Alert'],
     ['/kospi-alert/', 'K.Alert','K.Alert'],
     ['/live/', 'T.View','T.View']

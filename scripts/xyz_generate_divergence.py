@@ -553,7 +553,7 @@ if(window.ResizeObserver){ new ResizeObserver(function(){ layout(); draw(); }).o
 layout();
 applyStart();
 </script>
-<script src="/nav/tabs.js?v=9"></script>
+<script src="/nav/tabs.js?v=10"></script>
 </body>
 </html>
 '''
