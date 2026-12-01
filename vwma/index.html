@@ -258,7 +258,7 @@ function simulate(mode){
   sigs.forEach(s=>{ if(s.i+1>=ws && s.i+1<=n-1) ex.set(s.i+1,s); });
   let eq=1, pos=null; const trades=[], curve=[];
   const open=(i,dir)=>{ const eb=eq; pos={dir, ei:i, entry:bars[i].o, eb, e1:eb*(1-fee)}; };
-  const close=(i)=>{ const px=bars[i].o, g=1+pos.dir*(px/pos.entry-1); eq=pos.e1*g*(1-fee);
+  const close=(i)=>{ const px=bars[i].o, g=Math.max(0,1+pos.dir*(px/pos.entry-1)); eq=pos.e1*g*(1-fee);   // 숏이 2배 넘게 물리면 증거금 전액 손실(0)로 제한
     trades.push({dir:pos.dir, ei:pos.ei, xi:i, ep:pos.entry, xp:px, ret:eq/pos.eb-1, open:false}); pos=null; };
   for(let i=ws;i<n;i++){
     const s=ex.get(i);
@@ -271,9 +271,9 @@ function simulate(mode){
         else { if(pos&&pos.dir===1) close(i); if(!pos) open(i,-1); }
       }
     }
-    curve.push(pos ? pos.e1*(1+pos.dir*(bars[i].c/pos.entry-1)) : eq);
+    curve.push(pos ? pos.e1*Math.max(0,1+pos.dir*(bars[i].c/pos.entry-1)) : eq);
   }
-  if(pos){ const px=bars[n-1].c, g=1+pos.dir*(px/pos.entry-1); trades.push({dir:pos.dir, ei:pos.ei, xi:n-1, ep:pos.entry, xp:px, ret:pos.e1*g/pos.eb-1, open:true}); }
+  if(pos){ const px=bars[n-1].c, g=Math.max(0,1+pos.dir*(px/pos.entry-1)); trades.push({dir:pos.dir, ei:pos.ei, xi:n-1, ep:pos.entry, xp:px, ret:pos.e1*g/pos.eb-1, open:true}); }
   return stats(curve, trades);
 }
 function stats(curve, trades){
