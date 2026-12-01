@@ -129,7 +129,7 @@ const fee = 0;
 const asset = ()=>ASSETS.find(a=>a.k===sym);
 let bars=[], base=1, dT=[], tIdx=new Map(), ind=null, sigs=[], ws=0, bt=null;
 let loadId=0, ws_=null, wsTimer=null, recT=null, rdT=null, zeroLine=null, lastSigKey='', lastPanelAt=0;
-const vis = {e7:true,e25:true,e50:true,e200:true,vw:true};
+const vis = {e7:true,e25:true,e50:true,e200:true,vw:true,bb:true};
 
 const $ = id=>document.getElementById(id);
 const esc = t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -146,7 +146,7 @@ const tStr = (i)=>{ const d=new Date(dT[i]*1000).toISOString(); return cfg.intra
 const chart = LightweightCharts.createChart($('chart'), {
   layout:{background:{color:'#0f1115'}, textColor:'#8b93a7', attributionLogo:false},
   grid:{vertLines:{color:'#1b1f27'}, horzLines:{color:'#1b1f27'}},
-  rightPriceScale:{borderColor:'#2a2f3a', minimumWidth:80},
+  rightPriceScale:{borderColor:'#2a2f3a', minimumWidth:110},
   timeScale:{borderColor:'#2a2f3a', timeVisible:true, secondsVisible:false, rightOffset:12},
   crosshair:{mode:0, horzLine:{labelVisible:false}},
   handleScale:{mouseWheel:true, pinch:true, axisPressedMouseMove:true},
@@ -156,7 +156,7 @@ const chart = LightweightCharts.createChart($('chart'), {
 const ts = chart.timeScale();
 const cs = chart.addCandlestickSeries({
   upColor:UP, downColor:DN, borderVisible:false, wickUpColor:UP, wickDownColor:DN,
-  priceLineVisible:false, lastValueVisible:true,
+  priceLineVisible:false, lastValueVisible:false,   // 현재가 라벨은 아래 drawLast()가 2배 크기로 직접 그림
   priceFormat:{type:'custom', formatter:axisFmt, minMove:0.0001},
 });
 const lineS = {};
@@ -164,6 +164,9 @@ LINES.forEach(L=>{
   lineS[L.k] = chart.addLineSeries({color:L.color, lineWidth:L.w, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false,
     priceFormat:{type:'custom', formatter:axisFmt, minMove:0.0001}});
 });
+const BBS=['bbu','bbl'], bbS={};
+BBS.forEach(k=>{ bbS[k]=chart.addLineSeries({color:'rgba(160,170,190,.28)', lineWidth:1, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false,
+  priceFormat:{type:'custom', formatter:axisFmt, minMove:0.0001}}); });
 function fit(){ chart.resize($('chart').clientWidth, $('chart').clientHeight); sizeCv(); }
 window.addEventListener('resize', fit);
 // 차트 높이 조절 (아래 핸들 위아래 드래그, 더블클릭=기본값)
@@ -228,9 +231,18 @@ function vwmaArr(c, vol, p){
   }
   return out;
 }
+function bbArr(c,p,m){   // 볼린저밴드 (기간 p, 표준편차 m배, 모집단 표준편차)
+  const u=new Array(c.length).fill(NaN), l=u.slice(); let s=0, s2=0;
+  for(let i=0;i<c.length;i++){
+    s+=c[i]; s2+=c[i]*c[i];
+    if(i>=p){ s-=c[i-p]; s2-=c[i-p]*c[i-p]; }
+    if(i>=p-1){ const mean=s/p, sd=Math.sqrt(Math.max(0,s2/p-mean*mean)); u[i]=mean+m*sd; l[i]=mean-m*sd; }
+  }
+  return [u,l];
+}
 function calcInd(rows){
-  const c=rows.map(r=>r.c), v=rows.map(r=>r.v);
-  return {e7:emaArr(c,7), e25:emaArr(c,25), e50:emaArr(c,50), e200:emaArr(c,200), vw:vwmaArr(c,v,100)};
+  const c=rows.map(r=>r.c), v=rows.map(r=>r.v), bb=bbArr(c,20,2);
+  return {e7:emaArr(c,7), e25:emaArr(c,25), e50:emaArr(c,50), e200:emaArr(c,200), vw:vwmaArr(c,v,100), bbu:bb[0], bbl:bb[1]};
 }
 // 신호: VWMA가 4개 EMA 모두 아래/위에 "처음 들어선" 마감 봉 (마지막 봉은 진행 중이라 제외)
 function stateAt(I,i){
@@ -318,10 +330,11 @@ function renderChart(reset){
   const lr = reset ? null : ts.getVisibleLogicalRange();
   cs.setData(bars.map((_,i)=>point(i)));
   LINES.forEach(L=>lineS[L.k].setData(lineData(L.k)));
+  BBS.forEach(k=>bbS[k].setData(lineData(k)));
   try{ cs.setMarkers(markers()); }catch(e){}
   lastSigKey = sigKey();
   setZero();
-  chart.applyOptions({rightPriceScale:{minimumWidth: ymode==='pct' ? 80 : 90}});
+  chart.applyOptions({rightPriceScale:{minimumWidth:110}});
   if(reset) resetView(); else if(lr) ts.setVisibleLogicalRange(lr);
   redraw(); renderPanel(true); paintChips();
 }
@@ -330,7 +343,7 @@ const sigKey = ()=> sigs.length+':'+(sigs.length?sigs[sigs.length-1].i+sigs[sigs
 function liveUpdate(){
   const n=bars.length;   // base(오늘 종가 기준)는 새 봉/모드 전환 때만 갱신해 축 스케일을 일관되게 유지
   ind=calcInd(bars); sigs=calcSignals(ind,n); runAll();
-  try{ cs.update(point(n-1)); LINES.forEach(L=>{ const v=ind[L.k][n-1]; if(isFinite(v)) lineS[L.k].update({time:dT[n-1], value:conv(v)}); }); }catch(e){ renderChart(false); return; }
+  try{ cs.update(point(n-1)); LINES.forEach(L=>{ const v=ind[L.k][n-1]; if(isFinite(v)) lineS[L.k].update({time:dT[n-1], value:conv(v)}); }); BBS.forEach(k=>{ const v=ind[k][n-1]; if(isFinite(v)) bbS[k].update({time:dT[n-1], value:conv(v)}); }); }catch(e){ renderChart(false); return; }
   if(sigKey()!==lastSigKey){ try{ cs.setMarkers(markers()); }catch(e){} lastSigKey=sigKey(); }
   const now=Date.now(); if(now-lastPanelAt>2500){ lastPanelAt=now; renderPanel(); }
   paintChips(); redrawSoon();
@@ -342,7 +355,15 @@ function sizeCv(){ const w=$('chart').clientWidth, h=$('chart').clientHeight, d=
 function plotSize(){ const W=$('chart').clientWidth, H=$('chart').clientHeight; let pw=80, th=28; try{ pw=chart.priceScale('right').width(); }catch(e){} try{ th=ts.height(); }catch(e){} return {W, H, pl:W-pw, pb:H-th}; }
 const X = i=>ts.logicalToCoordinate(i);
 function redrawSoon(){ if(rdT) return; rdT=requestAnimationFrame(()=>{ rdT=null; redraw(); }); }
-function redraw(){ const L=plotSize(); cx.clearRect(0,0,L.W,L.H); if(!bars.length) return; drawUser(L); drawCross(L); }
+function drawLast(L){   // 현재가 라벨 (기본 크기의 2배)
+  const n=bars.length; if(!n) return; const b=bars[n-1], prev=n>1?bars[n-2].c:b.o;
+  const y=cs.priceToCoordinate(conv(b.c)); if(y===null||y<0||y>L.pb) return;
+  const t=axisFmt(conv(b.c));
+  cx.font='bold 24px sans-serif'; const w=cx.measureText(t).width+16, h=34, x0=L.W-w;
+  cx.fillStyle=b.c>=prev?UP:DN; cx.fillRect(x0,y-h/2,w,h);
+  cx.fillStyle='#fff'; cx.textAlign='left'; cx.textBaseline='middle'; cx.fillText(t,x0+8,y+1);
+}
+function redraw(){ const L=plotSize(); cx.clearRect(0,0,L.W,L.H); if(!bars.length) return; drawUser(L); drawLast(L); drawCross(L); }
 
 let meas=null, tool=null, pend=null, hover=null, hitD=null, drawings=[];
 try{ const j=JSON.parse(localStorage.getItem('vwma_draw')||'[]'); if(Array.isArray(j)) drawings=j.filter(d=>d&&typeof d==='object'&&d.a&&isFinite(d.a.t)&&isFinite(d.a.p)&&(!d.b||(isFinite(d.b.t)&&isFinite(d.b.p)))); }catch(e){}
@@ -531,6 +552,7 @@ function paintChips(){
 }
 function buildLegend(){
   $('legend').innerHTML = LINES.map(L=>`<div class="chip ${vis[L.k]?'':'off'}" data-k="${L.k}"><span class="dot" style="background:${L.color}"></span><b>${L.name}</b><span class="info" style="margin:0" id="chipv_${L.k}"></span></div>`).join('')
+    + `<div class="chip ${vis.bb?'':'off'}" data-k="bb"><span class="dot" style="background:rgba(160,170,190,.6)"></span><b>BB 20·2</b></div>`
     + '<span class="info"><span class="up">▲ BUY</span> = VWMA가 EMA 4개 모두 아래 · <span class="dn">▼ SELL</span> = 모두 위</span>';
 }
 function pctS(v){ return `<span class="${cls(v)}">${sgn(v*100)}</span>`; }
@@ -545,7 +567,7 @@ function renderPanel(fitEq){
   const inWin=sigs.filter(s=>s.i>=ws), nb=inWin.filter(s=>s.side==='BUY').length, ns=inWin.length-nb;
   $('btnote').textContent=`· ${tStr(ws).slice(0,10)} ~ ${tStr(n-1).slice(0,10)} (${tf}) · 신호 ${inWin.length}회 (BUY ${nb} / SELL ${ns})`;
   $('cmp').innerHTML='<tr><th>전략</th><th>수익률</th><th>최대낙폭</th><th>거래</th><th>승률</th><th>평균 거래</th><th>손익비</th><th>최고 / 최악</th><th>평균 보유</th></tr>'
-    + row('롱온리 (BUY 매수 → SELL 매도)', bt.long) + row('롱숏 (SELL에서 숏 전환)', bt.ls) + row('그냥 보유 (BTC)', bt.bh, true);
+    + row('롱온리 (BUY 매수 → SELL 매도)', bt.long) + row('롱숏 (SELL에서 숏 전환)', bt.ls) + row('그냥 보유', bt.bh, true);
   // 지금 상태
   const last=sigs[sigs.length-1], px=bars[n-1].c, vw=ind.vw[n-1];
   const badge = sL===1?'<span class="badge b-BUY">BUY 구간</span>':sL===-1?'<span class="badge b-SELL">SELL 구간</span>':'<span class="badge b-MID">중간 (섞임)</span>';
@@ -586,9 +608,9 @@ function syncBtns(){
   document.querySelectorAll('#dtools button[data-d]').forEach(b=>b.classList.toggle('on',b.dataset.d===tool));
   cv.classList.toggle('act',!!tool);
 }
-$('assets').addEventListener('click',e=>{ const k=e.target.dataset.a; if(!k||k===sym) return; sym=k; closeWS(); bars=[]; tIdx=new Map(); ind=null; sigs=[]; try{ cs.setData([]); cs.setMarkers([]); LINES.forEach(L=>lineS[L.k].setData([])); }catch(_){} if(!asset().tfs.includes(tf)) tf='1D'; meas=null; pend=null; hover=null; document.getElementById('tip').style.display='none'; buildUI(); load(); });
+$('assets').addEventListener('click',e=>{ const k=e.target.dataset.a; if(!k||k===sym) return; sym=k; closeWS(); bars=[]; tIdx=new Map(); ind=null; sigs=[]; try{ cs.setData([]); cs.setMarkers([]); LINES.forEach(L=>lineS[L.k].setData([])); BBS.forEach(k=>bbS[k].setData([])); }catch(_){} if(!asset().tfs.includes(tf)) tf='1D'; meas=null; pend=null; hover=null; document.getElementById('tip').style.display='none'; buildUI(); load(); });
 $('tfs').addEventListener('click',e=>{ const k=e.target.dataset.tf; if(k&&k!==tf){ tf=k; buildUI(); load(); } });
-$('legend').addEventListener('click',e=>{ const c=e.target.closest('.chip'); if(!c||!c.dataset.k) return; const k=c.dataset.k; vis[k]=!vis[k]; c.classList.toggle('off',!vis[k]); lineS[k].applyOptions({visible:vis[k]}); });
+$('legend').addEventListener('click',e=>{ const c=e.target.closest('.chip'); if(!c||!c.dataset.k) return; const k=c.dataset.k; vis[k]=!vis[k]; c.classList.toggle('off',!vis[k]); if(k==='bb') BBS.forEach(b=>bbS[b].applyOptions({visible:vis.bb})); else lineS[k].applyOptions({visible:vis[k]}); });
 $('ymode').addEventListener('click',e=>{
   const m=e.target.dataset.m; if(!m||m===ymode) return; ymode=m;
   document.querySelectorAll('#ymode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
