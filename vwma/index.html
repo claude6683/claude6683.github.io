@@ -243,7 +243,7 @@ function bbArr(c,p,m){   // 볼린저밴드 (기간 p, 표준편차 m배, 모집
   return [u,l];
 }
 function calcInd(rows){
-  const c=rows.map(r=>r.c), v=rows.map(r=>r.v), bb=bbArr(c,20,2);
+  const c=rows.map(r=>r.c), v=rows.map(r=>r.v), bb=bbArr(c,52,2);
   return {e7:emaArr(c,7), e25:emaArr(c,25), e50:emaArr(c,50), e200:emaArr(c,200), vw:vwmaArr(c,v,100), bbu:bb[0], bbl:bb[1]};
 }
 // 신호: VWMA가 4개 EMA 모두 아래/위에 "처음 들어선" 마감 봉 (마지막 봉은 진행 중이라 제외)
@@ -543,7 +543,7 @@ function paintChips(){
 }
 function buildLegend(){
   $('legend').innerHTML = LINES.map(L=>`<div class="chip ${vis[L.k]?'':'off'}" data-k="${L.k}"><span class="dot" style="background:${L.color}"></span><b>${L.name}</b><span class="info" style="margin:0" id="chipv_${L.k}"></span></div>`).join('')
-    + `<div class="chip ${vis.bb?'':'off'}" data-k="bb"><span class="dot" style="background:rgba(160,170,190,.6)"></span><b>BB 20·2</b></div>`
+    + `<div class="chip ${vis.bb?'':'off'}" data-k="bb"><span class="dot" style="background:rgba(160,170,190,.6)"></span><b>BB 52·2</b></div>`
     + '<span class="info"><span class="up">▲ BUY</span> = VWMA가 EMA 4개 모두 아래 · <span class="dn">▼ SELL</span> = 모두 위</span>';
 }
 function pctS(v){ return `<span class="${cls(v)}">${sgn(v*100)}</span>`; }
@@ -626,6 +626,6 @@ buildUI(); buildLegend(); fit(); load();
 window.__vwma = {get bars(){return bars;}, get sigs(){return sigs;}, get bt(){return bt;}, get ind(){return ind;}, get ws(){return ws;}, chart, cs, ts};
 })();
 </script>
-<script src="/nav/tabs.js?v=12"></script>
+<script src="/nav/tabs.js?v=13"></script>
 </body>
 </html>
