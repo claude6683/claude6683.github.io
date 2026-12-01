@@ -92,7 +92,7 @@
     <div class="pcard"><h3>거래 목록 <span class="grp" style="display:inline-flex;margin-left:8px" id="smode"><button data-s="long" class="on">롱온리</button><button data-s="ls">롱숏</button></span> <span class="sub" id="logn"></span></h3><div class="scroll"><table class="cmp" id="log"></table></div></div>
   </div>
   <footer>
-    <b>규칙</b>: VWMA(100, 흰색)가 EMA 7(보라)·25(주황)·50(초록)·200(빨강) <b>네 개 모두보다 아래</b>로 내려가는 봉 = <b>BUY</b>, <b>네 개 모두보다 위</b>로 올라오는 봉 = <b>SELL</b>. 그 상태에 처음 들어선 봉에만 표시하고, 그 사이(섞인 구간)는 직전 신호를 유지합니다.<br>
+    <b>규칙</b>: VWMA(100, 흰색)가 EMA 200(빨강)을 <b>상승돌파</b>한 봉 = <b>BUY</b>, <b>하락돌파</b>한 봉 = <b>SELL</b>. 돌파한 봉에만 표시하고, 다음 돌파가 나올 때까지 직전 신호를 유지합니다.<br>
     <b>백테스트 가정</b>: 신호는 마감된 봉 기준(진행 중인 봉으로는 신호를 내지 않음), 체결은 다음 봉 시가, 수수료·슬리피지·펀딩비 없음, 레버리지 1배, 기간은 현재부터 최근 5년. 롱온리 = BUY에 사서 SELL에 팔기, 롱숏 = SELL에서 숏으로 전환. 지표 계산용으로 5년 이전 봉을 추가로 불러옵니다.<br>
     시세: BTC=바이낸스 BTCUSDT(실시간 웹소켓), QQQM·VOO·SCHG·SCHD=야후 일봉·주봉(미장 장중 30초 간격 갱신, 배당 보정 안 한 실제 종가, 거래량은 ETF 자체 거래량). 주식은 4시간봉이 없어 일봉·주봉만 제공. 일봉·주봉은 UTC 기준(한국 09:00 시작), 시간·4시간봉은 한국시간 표시. 기준 = 오늘 종가(마지막 봉 종가), ±% = (가격 − 오늘 종가) ÷ 오늘 종가 × 100.<br>
     학습·참고용이며 투자 권유가 아닙니다. 과거 성과가 미래 수익을 보장하지 않습니다.
@@ -118,9 +118,6 @@ const TF = {
   '1W': {b:'1w', sec:604800, y:'1wk'},
 };
 const LINES = [
-  {k:'e7',   name:'EMA 7',    p:7,   color:'#a855f7', w:1},
-  {k:'e25',  name:'EMA 25',   p:25,  color:'#fb923c', w:1},
-  {k:'e50',  name:'EMA 50',   p:50,  color:'#22c55e', w:1},
   {k:'e200', name:'EMA 200',  p:200, color:'#ef4444', w:1},
   {k:'vw',   name:'VWMA 100', p:100, color:'#ffffff', w:2},
 ];
@@ -131,7 +128,7 @@ const fee = 0;
 const asset = ()=>ASSETS.find(a=>a.k===sym);
 let bars=[], base=1, dT=[], tIdx=new Map(), ind=null, sigs=[], ws=0, bt=null;
 let loadId=0, ws_=null, wsTimer=null, recT=null, rdT=null, zeroLine=null, lastSigKey='', lastPanelAt=0;
-const vis = {e7:true,e25:true,e50:true,e200:true,vw:true,bb:true};
+const vis = {e200:true,vw:true,bb:true};
 
 const $ = id=>document.getElementById(id);
 const esc = t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -244,15 +241,15 @@ function bbArr(c,p,m){   // 볼린저밴드 (기간 p, 표준편차 m배, 모집
 }
 function calcInd(rows){
   const c=rows.map(r=>r.c), v=rows.map(r=>r.v), bb=bbArr(c,52,2);
-  return {e7:emaArr(c,7), e25:emaArr(c,25), e50:emaArr(c,50), e200:emaArr(c,200), vw:vwmaArr(c,v,100), bbu:bb[0], bbl:bb[1]};
+  return {e200:emaArr(c,200), vw:vwmaArr(c,v,100), bbu:bb[0], bbl:bb[1]};
 }
-// 신호: VWMA가 4개 EMA 모두 아래/위에 "처음 들어선" 마감 봉 (마지막 봉은 진행 중이라 제외)
+// 신호: VWMA100이 EMA200을 상승돌파(BUY)/하락돌파(SELL)한 마감 봉 (마지막 봉은 진행 중이라 제외)
 function stateAt(I,i){
-  const vw=I.vw[i], a=[I.e7[i],I.e25[i],I.e50[i],I.e200[i]];
-  if(!isFinite(vw)||a.some(x=>!isFinite(x))) return 0;
-  if(vw<Math.min(...a)) return 1;    // 모든 EMA 아래 → BUY 구간
-  if(vw>Math.max(...a)) return -1;   // 모든 EMA 위 → SELL 구간
-  return 2;                          // 섞임
+  const vw=I.vw[i], e=I.e200[i];
+  if(!isFinite(vw)||!isFinite(e)) return 0;
+  if(vw>e) return 1;     // VWMA가 EMA200 위 → BUY 구간
+  if(vw<e) return -1;    // VWMA가 EMA200 아래 → SELL 구간
+  return 2;
 }
 function calcSignals(I, n){
   const out=[]; let prev=0;
@@ -544,7 +541,7 @@ function paintChips(){
 function buildLegend(){
   $('legend').innerHTML = LINES.map(L=>`<div class="chip ${vis[L.k]?'':'off'}" data-k="${L.k}"><span class="dot" style="background:${L.color}"></span><b>${L.name}</b><span class="info" style="margin:0" id="chipv_${L.k}"></span></div>`).join('')
     + `<div class="chip ${vis.bb?'':'off'}" data-k="bb"><span class="dot" style="background:rgba(160,170,190,.6)"></span><b>BB 52·2</b></div>`
-    + '<span class="info"><span class="up">▲ BUY</span> = VWMA가 EMA 4개 모두 아래 · <span class="dn">▼ SELL</span> = 모두 위</span>';
+    + '<span class="info"><span class="up">▲ BUY</span> = VWMA100이 EMA200 상승돌파 · <span class="dn">▼ SELL</span> = 하락돌파</span>';
 }
 function pctS(v){ return `<span class="${cls(v)}">${sgn(v*100)}</span>`; }
 function row(name, r, isBH){
@@ -562,7 +559,7 @@ function renderPanel(fitEq){
   // 지금 상태
   const last=sigs[sigs.length-1], px=bars[n-1].c, vw=ind.vw[n-1];
   const badge = sL===1?'<span class="badge b-BUY">BUY 구간</span>':sL===-1?'<span class="badge b-SELL">SELL 구간</span>':'<span class="badge b-MID">중간 (섞임)</span>';
-  const desc = sL===1?'VWMA100이 EMA 7·25·50·200 모두 아래에 있습니다.':sL===-1?'VWMA100이 EMA 7·25·50·200 모두 위에 있습니다.':'VWMA100이 EMA 사이에 끼어 있어 직전 신호를 유지합니다.';
+  const desc = sL===1?'VWMA100이 EMA200 위에 있습니다 (상승돌파 후).':sL===-1?'VWMA100이 EMA200 아래에 있습니다 (하락돌파 후).':'VWMA100과 EMA200이 같은 값이라 직전 신호를 유지합니다.';
   let h=`${badge}${esc(desc)}<br>현재가 <b>${fmtV(px)}</b> · VWMA100 <b>${isFinite(vw)?fmtV(vw):'-'}</b>`;
   if(last) h+=`<br>마지막 신호: <b class="${last.side==='BUY'?'up':'dn'}">${last.side}</b> · ${tStr(last.i)}${cfg.intraday?' (KST)':''} 봉 종가 ${fmtV(bars[last.i].c)} (${n-1-last.i}봉 전, 현재가 대비 <span class="${cls(px/bars[last.i].c-1)}">${sgn((px/bars[last.i].c-1)*100)}</span>)`;
   const op=bt.long.openPos;
@@ -626,6 +623,6 @@ buildUI(); buildLegend(); fit(); load();
 window.__vwma = {get bars(){return bars;}, get sigs(){return sigs;}, get bt(){return bt;}, get ind(){return ind;}, get ws(){return ws;}, chart, cs, ts};
 })();
 </script>
-<script src="/nav/tabs.js?v=13"></script>
+<script src="/nav/tabs.js?v=14"></script>
 </body>
 </html>

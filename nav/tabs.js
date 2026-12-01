@@ -9,7 +9,6 @@
     ['/overview/', 'O.View','O.View'],
     ['/ai/', 'AI','AI'],
     ['/vwma/', 'VWMA','VWMA'],
-    ['/vwma1/', 'VWMA1','VWMA1'],
     ['/fishing/', 'Fish','Fish'],
     ['/divergence/', 'Index','Index'],
     ['/xyz100/', 'N.Live','N.Live'],
