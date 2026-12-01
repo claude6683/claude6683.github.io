@@ -281,7 +281,7 @@ function stats(curve, trades){
   const done=trades.filter(t=>!t.open), w=done.filter(t=>t.ret>0), l=done.filter(t=>t.ret<=0);
   const gp=w.reduce((a,t)=>a+t.ret,0), gl=-l.reduce((a,t)=>a+t.ret,0);
   const hold=done.length?done.reduce((a,t)=>a+(t.xi-t.ei),0)/done.length*cfg.sec/86400:0;
-  return {curve, trades, ret:(curve[curve.length-1]||1)-1, mdd, n:done.length, win:done.length?w.length/done.length:0,
+  return {curve, trades, ret:(curve.length?curve[curve.length-1]:1)-1, mdd, n:done.length, win:done.length?w.length/done.length:0,
     avg:done.length?done.reduce((a,t)=>a+t.ret,0)/done.length:0, pf:gl>0?gp/gl:(gp>0?Infinity:0),
     best:done.length?Math.max(...done.map(t=>t.ret)):0, worst:done.length?Math.min(...done.map(t=>t.ret)):0, hold,
     openPos:trades.length&&trades[trades.length-1].open?trades[trades.length-1]:null};
