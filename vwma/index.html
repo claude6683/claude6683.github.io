@@ -237,7 +237,7 @@ function calcSignals(I, n){
 // ---------- backtest ----------
 function simulate(mode){
   const n=bars.length, ex=new Map();
-  sigs.forEach(s=>{ if(s.i>=ws && s.i+1<=n-1) ex.set(s.i+1,s); });
+  sigs.forEach(s=>{ if(s.i+1>=ws && s.i+1<=n-1) ex.set(s.i+1,s); });
   let eq=1, pos=null; const trades=[], curve=[];
   const open=(i,dir)=>{ const eb=eq; pos={dir, ei:i, entry:bars[i].o, eb, e1:eb*(1-fee)}; };
   const close=(i)=>{ const px=bars[i].o, g=1+pos.dir*(px/pos.entry-1); eq=pos.e1*g*(1-fee);
@@ -305,12 +305,12 @@ function renderChart(reset){
   setZero();
   chart.applyOptions({rightPriceScale:{minimumWidth: ymode==='pct' ? 80 : 90}});
   if(reset) resetView(); else if(lr) ts.setVisibleLogicalRange(lr);
-  redraw(); renderPanel(); paintChips();
+  redraw(); renderPanel(true); paintChips();
 }
 const sigKey = ()=> sigs.length+':'+(sigs.length?sigs[sigs.length-1].i+sigs[sigs.length-1].side:'');
 // 실시간 틱: 마지막 봉만 갱신 (신호가 바뀌면 마커도 갱신)
 function liveUpdate(){
-  const n=bars.length; base=bars[n-1].c;
+  const n=bars.length;   // base(오늘 종가 기준)는 새 봉/모드 전환 때만 갱신해 축 스케일을 일관되게 유지
   ind=calcInd(bars); sigs=calcSignals(ind,n); runAll();
   try{ cs.update(point(n-1)); LINES.forEach(L=>{ const v=ind[L.k][n-1]; if(isFinite(v)) lineS[L.k].update({time:dT[n-1], value:conv(v)}); }); }catch(e){ renderChart(false); return; }
   if(sigKey()!==lastSigKey){ try{ cs.setMarkers(markers()); }catch(e){} lastSigKey=sigKey(); }
@@ -327,7 +327,7 @@ function redrawSoon(){ if(rdT) return; rdT=requestAnimationFrame(()=>{ rdT=null;
 function redraw(){ const L=plotSize(); cx.clearRect(0,0,L.W,L.H); if(!bars.length) return; drawUser(L); drawCross(L); }
 
 let meas=null, tool=null, pend=null, hover=null, hitD=null, drawings=[];
-try{ const j=JSON.parse(localStorage.getItem('vwma_draw')||'[]'); if(Array.isArray(j)) drawings=j; }catch(e){}
+try{ const j=JSON.parse(localStorage.getItem('vwma_draw')||'[]'); if(Array.isArray(j)) drawings=j.filter(d=>d&&typeof d==='object'&&d.a&&isFinite(d.a.t)&&isFinite(d.a.p)&&(!d.b||(isFinite(d.b.t)&&isFinite(d.b.p)))); }catch(e){}
 function saveDraw(){ try{ localStorage.setItem('vwma_draw', JSON.stringify(drawings)); }catch(e){} }
 function t2i(t){
   const n=bars.length; if(!n) return null;
@@ -477,6 +477,7 @@ function onBar(nb){
   if(!isFinite(nb.o+nb.h+nb.l+nb.c+nb.v)||!bars.length) return;
   const last=bars[bars.length-1];
   if(nb.t===last.t){ bars[bars.length-1]=nb; if(!recT) recT=setTimeout(()=>{ recT=null; if(bars.length) liveUpdate(); },1000); }
+  else if(nb.t>last.t+cfg.sec){ load(); }   // 빠진 봉이 있으면 전체 다시 불러오기
   else if(nb.t>last.t){ bars.push(nb); recompute(); renderChart(false); setMsg(); }
 }
 function openWS(){
@@ -517,7 +518,7 @@ function row(name, r, isBH){
     (isBH?'<td colspan="6" class="sub" style="text-align:left">기간 첫 봉 시가에 사서 계속 보유</td>':
     `<td>${r.n}${r.openPos?'<span class="sub"> (+보유중 1)</span>':''}</td><td>${r.n?Math.round(r.win*100)+'%':'-'}</td><td>${r.n?pctS(r.avg):'-'}</td><td>${r.n?(isFinite(r.pf)?r.pf.toFixed(2):'∞'):'-'}</td><td>${r.n?pctS(r.best)+' / '+pctS(r.worst):'-'}</td><td>${r.n?r.hold.toFixed(1)+'일':'-'}</td>`)+`</tr>`;
 }
-function renderPanel(){
+function renderPanel(fitEq){
   if(!bt||!bars.length) return;
   const n=bars.length, li=n-2, sL=stateAt(ind,li), sN=stateAt(ind,n-1);
   const inWin=sigs.filter(s=>s.i>=ws), nb=inWin.filter(s=>s.side==='BUY').length, ns=inWin.length-nb;
@@ -539,9 +540,9 @@ function renderPanel(){
   $('logn').textContent=`· ${smode==='long'?'롱온리':'롱숏'} · ${R.trades.length}건`;
   $('log').innerHTML='<tr><th>#</th><th>방향</th><th>진입</th><th>진입가</th><th>청산</th><th>청산가</th><th>수익률</th></tr>'+
     (tr.length?tr.map((t,k)=>`<tr><td>${R.trades.length-k}</td><td class="${t.dir>0?'up':'dn'}">${t.dir>0?'롱':'숏'}</td><td>${esc(tStr(t.ei))}</td><td>${fmtV(t.ep)}</td><td>${t.open?'<span class="sub">보유 중</span>':esc(tStr(t.xi))}</td><td>${fmtV(t.xp)}${t.open?' <span class="sub">(현재)</span>':''}</td><td><b>${pctS(t.ret)}</b></td></tr>`).join(''):'<tr><td colspan="7" class="sub" style="text-align:left">이 기간에 완료된 거래가 없습니다.</td></tr>');
-  drawEq();
+  drawEq(fitEq);
 }
-function drawEq(){
+function drawEq(fitEq){
   if(!eqChart){
     eqChart=LightweightCharts.createChart($('eqchart'),{layout:{background:{color:'#0f1115'},textColor:'#8b93a7',attributionLogo:false},grid:{vertLines:{color:'#1b1f27'},horzLines:{color:'#1b1f27'}},rightPriceScale:{borderColor:'#2a2f3a'},timeScale:{borderColor:'#2a2f3a',timeVisible:true,secondsVisible:false},localization:{priceFormatter:v=>sgn(v)},crosshair:{mode:0}});
     eqS.long=eqChart.addLineSeries({color:'#f2b84b',lineWidth:2,priceLineVisible:false,lastValueVisible:true});
@@ -551,7 +552,7 @@ function drawEq(){
   }
   const mk=r=>r.curve.map((v,k)=>({time:dT[ws+k], value:(v-1)*100}));
   eqS.long.setData(mk(bt.long)); eqS.ls.setData(mk(bt.ls)); eqS.bh.setData(mk(bt.bh));
-  eqChart.timeScale().fitContent();
+  if(fitEq) eqChart.timeScale().fitContent();
   $('eqlg').innerHTML='<span style="color:#f2b84b">━ 롱온리</span> &nbsp; <span style="color:#4aa3ff">━ 롱숏</span> &nbsp; <span style="color:#8b93a7">┅ 그냥 보유</span>';
 }
 
@@ -571,23 +572,23 @@ $('ymode').addEventListener('click',e=>{
   if(bars.length) renderChart(false);
 });
 $('smode').addEventListener('click',e=>{ const s=e.target.dataset.s; if(!s) return; smode=s; document.querySelectorAll('#smode button').forEach(b=>b.classList.toggle('on',b.dataset.s===s)); renderPanel(); });
-$('fee').onchange=e=>{ fee=+e.target.value||0; if(bars.length){ runAll(); renderPanel(); } };
+$('fee').onchange=e=>{ fee=+e.target.value||0; if(bars.length){ runAll(); renderPanel(true); } };
 function zoom(f){ const r=ts.getVisibleLogicalRange(); if(!r) return; const c=(r.from+r.to)/2, h=(r.to-r.from)/2*f; ts.setVisibleLogicalRange({from:c-h,to:c+h}); }
 $('zout').onclick=()=>zoom(1.6); $('zin').onclick=()=>zoom(1/1.6);
 $('rst').onclick=()=>resetView(); $('fit').onclick=()=>ts.fitContent();
 
 async function load(){
-  const id=++loadId; cfg=TF[tf];
+  const id=++loadId; const c=TF[tf];
   $('msg').textContent='불러오는 중… (최근 2년 + 지표 계산용 과거 봉)'; closeWS();
   try{
-    const rows=clean(await fetchBars(cfg));
+    const rows=clean(await fetchBars(c));
     if(id!==loadId) return;
     if(rows.length<WARM+60) throw new Error('봉 부족 '+rows.length);
-    bars=rows; recompute(); renderChart(true); setMsg(); openWS();
+    cfg=c; bars=rows; recompute(); renderChart(true); setMsg(); openWS();
   }catch(e){ if(id===loadId) $('msg').textContent='시세를 불러오지 못했습니다. 잠시 후 새로고침해 주세요. ('+e.message+')'; }
 }
 buildUI(); buildLegend(); fit(); load();
-window.__vwma = {get bars(){return bars;}, get sigs(){return sigs;}, get bt(){return bt;}, get ind(){return ind;}, get ws(){return ws;}, chart, cs, ts, _set(rows,f){ bars=rows; if(f!=null) fee=f; recompute(); }};
+window.__vwma = {get bars(){return bars;}, get sigs(){return sigs;}, get bt(){return bt;}, get ind(){return ind;}, get ws(){return ws;}, chart, cs, ts};
 })();
 </script>
 <script src="/nav/tabs.js?v=12"></script>
