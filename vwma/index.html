@@ -61,9 +61,10 @@
 <div class="wrap">
   <div class="top">
     <a href="../">#6683</a><span style="color:var(--sub)">/</span>
-    <h1>VWMA 신호 · BTC</h1>
+    <h1>VWMA 신호</h1>
+    <div class="grp" id="assets"></div>
     <div class="grp" id="tfs"></div>
-    <div class="grp" id="ymode"><button data-m="price">가격</button><button data-m="pct" class="on">%</button></div>
+    <div class="grp" id="ymode"><button data-m="price" class="on">가격</button><button data-m="pct">%</button></div>
     <div class="sp"></div>
     <div class="grp">
       <button id="zout" title="줌아웃">−</button>
@@ -76,7 +77,6 @@
   <div class="tools">
     <span class="lbl">그리기</span>
     <div class="grp" id="dtools"><button data-d="trend">추세선</button><button data-d="hline">수평선</button><button data-d="vline">수직선</button><button data-d="fib">피보나치</button><button data-d="rect">사각형</button><button data-d="measure" title="재기 (자)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px;pointer-events:none"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg>재기</button><button data-d="erase">지우개</button><button id="undo">되돌리기</button><button id="clr">전체삭제</button></div>
-    <span class="lbl">수수료(편도)</span><select id="fee"><option value="0">0%</option><option value="0.0005">0.05%</option><option value="0.001" selected>0.1%</option><option value="0.002">0.2%</option></select>
   </div>
   <div id="chartbox"><div id="chart"></div><canvas id="draw"></canvas><div id="tip"></div></div>
   <div id="rsz" title="위아래로 끌어서 차트 높이 조절 (더블클릭: 기본 높이)"></div>
@@ -84,15 +84,15 @@
   <div id="panel">
     <div class="grid2">
       <div class="pcard"><h3>지금 상태 <span class="sub" id="nowhd"></span></h3><div id="now" class="why"></div></div>
-      <div class="pcard"><h3>자산 곡선 (최근 2년, 시작 대비 %)</h3><div id="eqchart"></div><div class="sub" id="eqlg" style="margin-top:6px"></div></div>
+      <div class="pcard"><h3>자산 곡선 (최근 5년, 시작 대비 %)</h3><div id="eqchart"></div><div class="sub" id="eqlg" style="margin-top:6px"></div></div>
     </div>
     <div class="pcard"><h3>백테스트 요약 <span class="sub" id="btnote"></span></h3><div style="overflow-x:auto"><table class="cmp" id="cmp"></table></div></div>
     <div class="pcard"><h3>거래 목록 <span class="grp" style="display:inline-flex;margin-left:8px" id="smode"><button data-s="long" class="on">롱온리</button><button data-s="ls">롱숏</button></span> <span class="sub" id="logn"></span></h3><div class="scroll"><table class="cmp" id="log"></table></div></div>
   </div>
   <footer>
     <b>규칙</b>: VWMA(100, 흰색)가 EMA 7(보라)·25(주황)·50(초록)·200(빨강) <b>네 개 모두보다 아래</b>로 내려가는 봉 = <b>BUY</b>, <b>네 개 모두보다 위</b>로 올라오는 봉 = <b>SELL</b>. 그 상태에 처음 들어선 봉에만 표시하고, 그 사이(섞인 구간)는 직전 신호를 유지합니다.<br>
-    <b>백테스트 가정</b>: 신호는 마감된 봉 기준(진행 중인 봉으로는 신호를 내지 않음), 체결은 다음 봉 시가, 수수료는 위에서 고른 값(편도), 슬리피지·펀딩비 없음, 레버리지 1배, 기간은 현재부터 최근 2년. 롱온리 = BUY에 사서 SELL에 팔기, 롱숏 = SELL에서 숏으로 전환. 지표 계산용으로 2년 이전 봉을 추가로 불러옵니다.<br>
-    시세: 바이낸스 BTCUSDT (실시간 웹소켓). 일봉·주봉은 UTC 기준(한국 09:00 시작), 시간·4시간봉은 한국시간 표시. 기준 = 오늘 종가(마지막 봉 종가), ±% = (가격 − 오늘 종가) ÷ 오늘 종가 × 100.<br>
+    <b>백테스트 가정</b>: 신호는 마감된 봉 기준(진행 중인 봉으로는 신호를 내지 않음), 체결은 다음 봉 시가, 수수료·슬리피지·펀딩비 없음, 레버리지 1배, 기간은 현재부터 최근 5년. 롱온리 = BUY에 사서 SELL에 팔기, 롱숏 = SELL에서 숏으로 전환. 지표 계산용으로 5년 이전 봉을 추가로 불러옵니다.<br>
+    시세: BTC=바이낸스 BTCUSDT(실시간 웹소켓), QQQM·VOO·SCHG·SCHD=야후 일봉·주봉(미장 장중 30초 간격 갱신, 배당 보정 안 한 실제 종가, 거래량은 ETF 자체 거래량). 주식은 4시간봉이 없어 일봉·주봉만 제공. 일봉·주봉은 UTC 기준(한국 09:00 시작), 시간·4시간봉은 한국시간 표시. 기준 = 오늘 종가(마지막 봉 종가), ±% = (가격 − 오늘 종가) ÷ 오늘 종가 × 100.<br>
     학습·참고용이며 투자 권유가 아닙니다. 과거 성과가 미래 수익을 보장하지 않습니다.
   </footer>
 </div>
@@ -100,14 +100,20 @@
 <script>
 (function(){
 'use strict';
-const KST = 32400, YEARS = 2*365*86400, WARM = 265;
+const KST = 32400, YEARS = 5*365*86400, WARM = 265;
+const WORKER = 'https://live-quotes.nikemix99.workers.dev/?u=';
 const HOSTS = ['https://api.binance.com','https://data-api.binance.vision'];
-const SYMBOL = 'BTCUSDT';
+const ASSETS = [
+  {k:'BTC',  src:'bn', sym:'BTCUSDT', label:'BTCUSDT', tfs:['4H','1D','1W']},
+  {k:'QQQM', src:'yh', sym:'QQQM', label:'QQQM', tfs:['1D','1W']},
+  {k:'VOO',  src:'yh', sym:'VOO',  label:'VOO',  tfs:['1D','1W']},
+  {k:'SCHG', src:'yh', sym:'SCHG', label:'SCHG', tfs:['1D','1W']},
+  {k:'SCHD', src:'yh', sym:'SCHD', label:'SCHD', tfs:['1D','1W']},
+];
 const TF = {
-  '1H': {b:'1h', sec:3600,   intraday:true},
-  '4H': {b:'4h', sec:14400,  intraday:true},
-  '1D': {b:'1d', sec:86400},
-  '1W': {b:'1w', sec:604800},
+  '4H': {b:'4h', sec:14400,  intraday:true, y:null},
+  '1D': {b:'1d', sec:86400,  y:'1d'},
+  '1W': {b:'1w', sec:604800, y:'1wk'},
 };
 const LINES = [
   {k:'e7',   name:'EMA 7',    p:7,   color:'#a855f7', w:1},
@@ -117,8 +123,10 @@ const LINES = [
   {k:'vw',   name:'VWMA 100', p:100, color:'#ffffff', w:2},
 ];
 const UP='#ff5b5b', DN='#4a90ff';
-const sym = 'BTC';
-let tf='1D', ymode='pct', smode='long', fee=0.001, cfg=TF[tf];
+let sym = 'BTC';
+let tf='1D', ymode='price', smode='long', cfg=TF[tf];
+const fee = 0;
+const asset = ()=>ASSETS.find(a=>a.k===sym);
 let bars=[], base=1, dT=[], tIdx=new Map(), ind=null, sigs=[], ws=0, bt=null;
 let loadId=0, ws_=null, wsTimer=null, recT=null, rdT=null, zeroLine=null, lastSigKey='', lastPanelAt=0;
 const vis = {e7:true,e25:true,e50:true,e200:true,vw:true};
@@ -172,11 +180,21 @@ window.addEventListener('resize', fit);
 
 // ---------- data ----------
 async function klines(host, b, start){
-  const r = await fetch(`${host}/api/v3/klines?symbol=${SYMBOL}&interval=${b}&startTime=${start}&limit=1000`);
+  const r = await fetch(`${host}/api/v3/klines?symbol=${asset().sym}&interval=${b}&startTime=${start}&limit=1000`);
   if(!r.ok) throw new Error('binance '+r.status);
   return r.json();
 }
+async function yahoo(range, c){
+  const u=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(asset().sym)}?range=${range}&interval=${c.y}`;
+  const r=await fetch(WORKER+encodeURIComponent(u)); if(!r.ok) throw new Error('yahoo '+r.status);
+  const j=await r.json(), x=j&&j.chart&&j.chart.result&&j.chart.result[0]; if(!x||!x.timestamp) throw new Error('yahoo 데이터 없음');
+  const q=x.indicators.quote[0], off=(x.meta&&x.meta.gmtoffset)||0, out=[];
+  x.timestamp.forEach((t,i)=>{ const o=q.open[i],h=q.high[i],l=q.low[i],cl=q.close[i],v=q.volume[i]; if([o,h,l,cl,v].some(z=>z==null)) return;
+    out.push({t:Math.floor((t+off)/86400)*86400, o, h, l, c:cl, v}); });
+  return out;
+}
 async function fetchBars(c){
+  if(asset().src==='yh') return yahoo(c.y==='1wk'?'15y':'8y', c);
   const now=Date.now(), need=Math.ceil(YEARS/c.sec)+WARM, starts=[];
   for(let s=now-need*c.sec*1000; s<now; s+=1000*c.sec*1000) starts.push(s);
   let err=null;
@@ -477,11 +495,11 @@ function onBar(nb){
   if(!isFinite(nb.o+nb.h+nb.l+nb.c+nb.v)||!bars.length) return;
   const last=bars[bars.length-1];
   if(nb.t===last.t){ bars[bars.length-1]=nb; if(!recT) recT=setTimeout(()=>{ recT=null; if(bars.length) liveUpdate(); },1000); }
-  else if(nb.t>last.t+cfg.sec){ load(); }   // 빠진 봉이 있으면 전체 다시 불러오기
+  else if(nb.t>last.t+cfg.sec*(asset().src==='yh'?6:1)){ load(); }   // 빠진 봉이 있으면 전체 다시 불러오기
   else if(nb.t>last.t){ bars.push(nb); recompute(); renderChart(false); setMsg(); }
 }
 function openWS(){
-  closeWS();
+  closeWS(); if(asset().src!=='bn') return;
   const myId=loadId, c=cfg;
   try{ ws_=new WebSocket(`wss://stream.binance.com:9443/ws/btcusdt@kline_${c.b}`); }catch(e){ return; }
   ws_.onmessage=ev=>{
@@ -494,13 +512,16 @@ function openWS(){
 setInterval(async()=>{   // 웹소켓이 막힌 환경 대비: 30초마다 최근 봉 갱신
   if(!bars.length || (ws_&&ws_.readyState===1)) return;
   const myId=loadId;
+  if(asset().src==='yh'){ try{
+    const rows=await yahoo(cfg.y==='1wk'?'1mo':'5d', cfg); if(myId!==loadId) return; rows.forEach(onBar);
+  }catch(e){} return; }
   for(const h of HOSTS){ try{
-    const r=await fetch(`${h}/api/v3/klines?symbol=${SYMBOL}&interval=${cfg.b}&limit=3`); if(!r.ok) continue;
+    const r=await fetch(`${h}/api/v3/klines?symbol=${asset().sym}&interval=${cfg.b}&limit=3`); if(!r.ok) continue;
     const j=await r.json(); if(myId!==loadId) return;
     j.forEach(x=>onBar({t:Math.floor(x[0]/1000), o:+x[1], h:+x[2], l:+x[3], c:+x[4], v:+x[5]})); return;
   }catch(e){} }
 },30000);
-function setMsg(){ $('msg').textContent = `BTCUSDT ${tf} · 봉 ${bars.length}개 (최근 2년 + 지표용 과거) · ${ws_&&ws_.readyState===1?'실시간 수신 중':'30초 간격 갱신'}`; }
+function setMsg(){ $('msg').textContent = `${asset().label} ${tf} · 봉 ${bars.length}개 (최근 5년 + 지표용 과거) · ${ws_&&ws_.readyState===1?'실시간 수신 중':'30초 간격 갱신'}`; }
 
 // ---------- panel ----------
 let eqChart=null, eqS={};
@@ -522,7 +543,7 @@ function renderPanel(fitEq){
   if(!bt||!bars.length) return;
   const n=bars.length, li=n-2, sL=stateAt(ind,li), sN=stateAt(ind,n-1);
   const inWin=sigs.filter(s=>s.i>=ws), nb=inWin.filter(s=>s.side==='BUY').length, ns=inWin.length-nb;
-  $('btnote').textContent=`· ${tStr(ws).slice(0,10)} ~ ${tStr(n-1).slice(0,10)} (${tf}) · 수수료 ${(fee*100).toFixed(2)}% · 신호 ${inWin.length}회 (BUY ${nb} / SELL ${ns})`;
+  $('btnote').textContent=`· ${tStr(ws).slice(0,10)} ~ ${tStr(n-1).slice(0,10)} (${tf}) · 신호 ${inWin.length}회 (BUY ${nb} / SELL ${ns})`;
   $('cmp').innerHTML='<tr><th>전략</th><th>수익률</th><th>최대낙폭</th><th>거래</th><th>승률</th><th>평균 거래</th><th>손익비</th><th>최고 / 최악</th><th>평균 보유</th></tr>'
     + row('롱온리 (BUY 매수 → SELL 매도)', bt.long) + row('롱숏 (SELL에서 숏 전환)', bt.ls) + row('그냥 보유 (BTC)', bt.bh, true);
   // 지금 상태
@@ -558,12 +579,14 @@ function drawEq(fitEq){
 
 // ---------- UI ----------
 function buildUI(){
-  $('tfs').innerHTML = Object.keys(TF).map(k=>`<button data-tf="${k}" class="${k===tf?'on':''}">${k}</button>`).join('');
+  $('assets').innerHTML = ASSETS.map(a=>`<button data-a="${a.k}" class="${a.k===sym?'on':''}">${a.k}</button>`).join('');
+  $('tfs').innerHTML = asset().tfs.map(k=>`<button data-tf="${k}" class="${k===tf?'on':''}">${k}</button>`).join('');
 }
 function syncBtns(){
   document.querySelectorAll('#dtools button[data-d]').forEach(b=>b.classList.toggle('on',b.dataset.d===tool));
   cv.classList.toggle('act',!!tool);
 }
+$('assets').addEventListener('click',e=>{ const k=e.target.dataset.a; if(!k||k===sym) return; sym=k; closeWS(); bars=[]; tIdx=new Map(); ind=null; sigs=[]; try{ cs.setData([]); cs.setMarkers([]); LINES.forEach(L=>lineS[L.k].setData([])); }catch(_){} if(!asset().tfs.includes(tf)) tf='1D'; meas=null; pend=null; hover=null; document.getElementById('tip').style.display='none'; buildUI(); load(); });
 $('tfs').addEventListener('click',e=>{ const k=e.target.dataset.tf; if(k&&k!==tf){ tf=k; buildUI(); load(); } });
 $('legend').addEventListener('click',e=>{ const c=e.target.closest('.chip'); if(!c||!c.dataset.k) return; const k=c.dataset.k; vis[k]=!vis[k]; c.classList.toggle('off',!vis[k]); lineS[k].applyOptions({visible:vis[k]}); });
 $('ymode').addEventListener('click',e=>{
@@ -572,18 +595,17 @@ $('ymode').addEventListener('click',e=>{
   if(bars.length) renderChart(false);
 });
 $('smode').addEventListener('click',e=>{ const s=e.target.dataset.s; if(!s) return; smode=s; document.querySelectorAll('#smode button').forEach(b=>b.classList.toggle('on',b.dataset.s===s)); renderPanel(); });
-$('fee').onchange=e=>{ fee=+e.target.value||0; if(bars.length){ runAll(); renderPanel(true); } };
 function zoom(f){ const r=ts.getVisibleLogicalRange(); if(!r) return; const c=(r.from+r.to)/2, h=(r.to-r.from)/2*f; ts.setVisibleLogicalRange({from:c-h,to:c+h}); }
 $('zout').onclick=()=>zoom(1.6); $('zin').onclick=()=>zoom(1/1.6);
 $('rst').onclick=()=>resetView(); $('fit').onclick=()=>ts.fitContent();
 
 async function load(){
   const id=++loadId; const c=TF[tf];
-  $('msg').textContent='불러오는 중… (최근 2년 + 지표 계산용 과거 봉)'; closeWS();
+  $('msg').textContent='불러오는 중… (최근 5년 + 지표 계산용 과거 봉)'; closeWS();
   try{
     const rows=clean(await fetchBars(c));
     if(id!==loadId) return;
-    if(rows.length<WARM+60) throw new Error('봉 부족 '+rows.length);
+    if(rows.length<250) throw new Error('봉 부족 '+rows.length);
     cfg=c; bars=rows; recompute(); renderChart(true); setMsg(); openWS();
   }catch(e){ if(id===loadId) $('msg').textContent='시세를 불러오지 못했습니다. 잠시 후 새로고침해 주세요. ('+e.message+')'; }
 }
