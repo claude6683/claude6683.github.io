@@ -288,8 +288,8 @@ function point(i){ const b=bars[i]; return {time:dT[i], open:conv(b.o), high:con
 function lineData(k){ const a=ind[k], out=[]; for(let i=0;i<a.length;i++) if(isFinite(a[i])) out.push({time:dT[i], value:conv(a[i])}); return out; }
 function markers(){
   return sigs.map(s=> s.side==='BUY'
-    ? {time:dT[s.i], position:'belowBar', color:UP, shape:'arrowUp', text:'BUY'}
-    : {time:dT[s.i], position:'aboveBar', color:DN, shape:'arrowDown', text:'SELL'});
+    ? {time:dT[s.i], position:'belowBar', color:UP, shape:'arrowUp', text:'BUY', size:2}
+    : {time:dT[s.i], position:'aboveBar', color:DN, shape:'arrowDown', text:'SELL', size:2});
 }
 function setZero(){
   if(zeroLine){ try{ cs.removePriceLine(zeroLine); }catch(e){} zeroLine=null; }
