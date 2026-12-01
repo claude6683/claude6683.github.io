@@ -4,9 +4,14 @@ on:
   schedule:
     - cron: "*/15 * * * *"   # 지연돼도 괜찮음: 엔진이 놓친 1시간봉을 순서대로 따라잡는다
   workflow_dispatch:
+    inputs:
+      test_mail:
+        description: "true면 테스트 알림 이슈 1개를 만들어 메일이 오는지 확인"
+        default: "false"
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: ai-trade
@@ -33,6 +38,17 @@ jobs:
           fi
       - name: run engine
         run: node scripts/ai_trade.js ai_state.json out/ai.json
+      - name: send entry/exit alerts (GitHub issue -> email)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ai_notify.js ai_notify.json
+      - name: test alert (manual only)
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.test_mail == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node -e "const t=Math.floor(Date.now()/1000);require('fs').writeFileSync('ai_test.json',JSON.stringify([{sym:'TEST',equity:100000,ev:{t,type:'BUY',price:100,stop:98,target:105,qty:1,reason:'메일 알림이 오는지 확인하는 테스트입니다. 실제 매매 아님.'}}]))"
+          node scripts/ai_notify.js ai_test.json
       - name: publish ai-data branch
         env:
           GH_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

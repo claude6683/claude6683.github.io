@@ -199,6 +199,7 @@ function migrate(st) {
   }
   return n;
 }
+const NOTIFY = [];   // 이번 실행에서 새로 생긴 진입·청산 (워크플로가 메일 이슈로 보냄)
 async function runSymbol(st, c, nowS) {
   const bars = (await fetchBars(c)).filter(b => b.t + TF_SEC <= nowS).sort((a, b) => a.t - b.t);
   if (bars.length < MIN_BARS) { console.log(c.k, 'skip: bars', bars.length); return; }
@@ -210,6 +211,7 @@ async function runSymbol(st, c, nowS) {
     console.log(c.k, 'start at', kst(s0.t), s0.c);
   }
   const a = st.accounts[c.k], m = st.syms[c.k];
+  const t0 = a.events.length ? a.events[a.events.length - 1].t : 0;
   a.desc = c.desc; a.longOnly = !!c.longOnly;
   const stance = c.longOnly ? 'LONG_ONLY' : 'BOTH';
   let n = 0;
@@ -236,6 +238,7 @@ async function runSymbol(st, c, nowS) {
   if (a.curve.length > 4000) a.curve = a.curve.slice(-4000); if (a.events.length > 600) a.events = a.events.slice(-600);
   if (a.trades.length > 600) a.trades = a.trades.slice(-600); if (m.px.length > 4000) m.px = m.px.slice(-4000);
   m.lastPrice = bars[lastIdx].c;
+  a.events.filter(ev => ev.t > t0).forEach(ev => { if (ev.type === 'BUY' || ev.type === 'SELL' || ev.type === 'CLOSE') NOTIFY.push({ sym: c.k, ev, equity: markEq(a, bars[lastIdx].c) }); });
   console.log(c.k, 'bars processed', n, 'last', kst(m.lastT), 'equity', f0(markEq(a, bars[lastIdx].c)), 'events', a.events.length);
 }
 (async () => {
@@ -249,6 +252,8 @@ async function runSymbol(st, c, nowS) {
   }
   if (!ok) throw new Error('no symbol processed');
   st.updated = nowS;
+  fs.mkdirSync(path.dirname(STATE_OUT), { recursive: true });
+  fs.writeFileSync(path.join(path.dirname(STATE_OUT), '..', 'ai_notify.json'), JSON.stringify(NOTIFY));
   fs.mkdirSync(path.dirname(STATE_OUT), { recursive: true });
   fs.writeFileSync(STATE_OUT, JSON.stringify(st));
 })().catch(e => { console.error('FATAL', e.message); process.exit(1); });
