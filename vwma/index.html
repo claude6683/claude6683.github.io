@@ -496,18 +496,7 @@ function tipAt(pos){
   if(i<0||i>=bars.length){ tip.style.display='none'; return; }
   renderTip(i,pos.x,pos.y);
 }
-function renderTip(i,px,py){
-  const b=bars[i], v=cs.coordinateToPrice(py), cp=v===null?null:unconv(v), pc=x=>(x/base-1)*100;
-  const sg=sigs.find(s=>s.i===i);
-  let h=`<div class="tt">${tStr(i)}${sg?` <b class="${sg.side==='BUY'?'up':'dn'}">${sg.side} 신호</b>`:''}</div>`+
-    `<div><span class="k">시/고/저/종</span>${fmtV(b.o)} / ${fmtV(b.h)} / ${fmtV(b.l)} / ${fmtV(b.c)}</div>`+
-    `<div><span class="k">종가</span>${fmtV(b.c)} <b class="${cls(pc(b.c))}">${sgn(pc(b.c))}</b> <span style="color:var(--sub)">(오늘 종가 대비)</span></div>`;
-  LINES.forEach(L=>{ const x=ind&&ind[L.k][i]; if(isFinite(x)) h+=`<div><span class="k" style="color:${L.color}">${L.name}</span>${fmtV(x)} <span class="${cls(pc(x))}">${sgn(pc(x))}</span></div>`; });
-  if(cp!==null) h+=`<div><span class="k">커서</span>${fmtV(cp)} <b class="${cls(pc(cp))}">${sgn(pc(cp))}</b></div>`;
-  tip.innerHTML=h; tip.style.display='block';
-  const w=tip.offsetWidth, W=$('chart').clientWidth; let x=px+16; if(x+w>W-86) x=px-w-16;
-  tip.style.left=Math.max(4,x)+'px'; tip.style.top='10px';
-}
+function renderTip(){ tip.style.display='none'; }   // 마우스 오버 설명 상자는 사용하지 않음 (차트를 가려서). 축의 크로스헤어 가격/% 라벨만 유지
 ts.subscribeVisibleLogicalRangeChange(()=>redrawSoon());
 $('chartbox').addEventListener('mouseleave',()=>{ cross=null; tip.style.display='none'; redrawSoon(); });
 $('chartbox').addEventListener('dblclick',()=>{ if(!tool) resetView(); });
