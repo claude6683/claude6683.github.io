@@ -92,7 +92,7 @@
     <div class="pcard"><h3>거래 목록 <span class="grp" style="display:inline-flex;margin-left:8px" id="smode"><button data-s="long" class="on">롱온리</button><button data-s="ls">롱숏</button></span> <span class="sub" id="logn"></span></h3><div class="scroll"><table class="cmp" id="log"></table></div></div>
   </div>
   <footer>
-    <b>규칙</b>: ① VWMA(100, 흰색)가 EMA 200(빨강) <b>위</b>에 있고, 마감 캔들 6개의 평균(종가 기준)이 캔들 종가가 VWMA100보다 <b>표준편차(BB 52봉) 2.4배 이상 위로 벌어져 있으며</b>, 동시에 볼린저밴드(52, 2) <b>상단을 터치하거나 넘으면 SELL</b>. ② VWMA100이 EMA200 <b>아래</b>에 있을 때, 6개 평균이 <b>하단을 터치하거나 이탈하면 BUY</b>. 조건이 처음 충족되는 봉에만 표시하고, 연속으로 충족되는 동안은 다시 표시하지 않습니다.<br>
+    <b>규칙</b>: ① VWMA(100, 흰색)가 EMA 200(빨강) <b>위</b>에 있고, 마감 캔들 6개의 평균(종가 기준)이 캔들 종가가 VWMA100보다 <b>표준편차(BB 52봉) 2.4배 이상 위로 벌어져 있고, 종가가 직전 156주 고점 이상이며</b>(15분·1시간봉은 156주치 데이터가 없어 SELL 미표시), 동시에 볼린저밴드(52, 2) <b>상단을 터치하거나 넘으면 SELL</b>. ② VWMA100이 EMA200 <b>아래</b>에 있을 때, 6개 평균이 <b>하단을 터치하거나 이탈하면 BUY</b>. 조건이 처음 충족되는 봉에만 표시하고, 연속으로 충족되는 동안은 다시 표시하지 않습니다.<br>
     <b>백테스트 가정</b>: 신호는 마감된 봉 기준(진행 중인 봉으로는 신호를 내지 않음), 체결은 다음 봉 시가, 수수료·슬리피지·펀딩비 없음, 레버리지 1배, 기간은 현재부터 최근 5년(15분봉은 90일, 1시간봉은 1년 — 봉이 너무 많아 줄임). 롱온리 = BUY에 사서 SELL에 팔기, 롱숏 = SELL에서 숏으로 전환. 지표 계산용으로 기간 이전 봉을 추가로 불러옵니다.<br>
     시세: BTC=바이낸스 BTCUSDT(실시간 웹소켓), QQQM·VOO·SCHG·SCHD=야후 일봉·주봉(미장 장중 30초 간격 갱신, 배당 보정 안 한 실제 종가, 거래량은 ETF 자체 거래량). 주식은 4시간봉이 없어 일봉·주봉만 제공. 일봉·주봉은 UTC 기준(한국 09:00 시작), 시간·4시간봉은 한국시간 표시. 기준 = 오늘 종가(마지막 봉 종가), ±% = (가격 − 오늘 종가) ÷ 오늘 종가 × 100.<br>
     학습·참고용이며 투자 권유가 아닙니다. 과거 성과가 미래 수익을 보장하지 않습니다.
@@ -102,7 +102,7 @@
 <script>
 (function(){
 'use strict';
-const KST = 32400, WARM = 265;
+const KST = 32400, WARM = 265, LB156 = 156*7*86400;   // LB156: SELL 조건용 직전 156주(3년) 고점 구간
 const WORKER = 'https://live-quotes.nikemix99.workers.dev/?u=';
 const HOSTS = ['https://api.binance.com','https://data-api.binance.vision'];
 const ASSETS = [
@@ -117,9 +117,9 @@ const Y5 = 5*365*86400;
 const TF = {
   '15M': {b:'15m', sec:900,    intraday:true, win:90*86400, wl:'최근 90일'},
   '1H':  {b:'1h',  sec:3600,   intraday:true, win:365*86400, wl:'최근 1년'},
-  '4H':  {b:'4h',  sec:14400,  intraday:true, win:Y5, wl:'최근 5년', y:null},
-  '1D':  {b:'1d',  sec:86400,  win:Y5, wl:'최근 5년', y:'1d'},
-  '1W':  {b:'1w',  sec:604800, win:Y5, wl:'최근 5년', y:'1wk'},
+  '4H':  {b:'4h',  sec:14400,  intraday:true, lb:true, win:Y5, wl:'최근 5년', y:null},
+  '1D':  {b:'1d',  sec:86400,  lb:true, win:Y5, wl:'최근 5년', y:'1d'},
+  '1W':  {b:'1w',  sec:604800, lb:true, win:Y5, wl:'최근 5년', y:'1wk'},
 };
 const LINES = [
   {k:'e200', name:'EMA 200',  p:200, color:'#ef4444', w:1},
@@ -203,7 +203,7 @@ async function yahoo(range, c){
 }
 async function fetchBars(c){
   if(asset().src==='yh') return yahoo(c.y==='1wk'?'15y':'8y', c);
-  const now=Date.now(), need=Math.ceil(c.win/c.sec)+WARM, starts=[];
+  const now=Date.now(), need=Math.ceil(c.win/c.sec)+WARM+(c.lb?Math.ceil(LB156/c.sec):0), starts=[];
   for(let s=now-need*c.sec*1000; s<now; s+=1000*c.sec*1000) starts.push(s);
   let err=null;
   for(const h of HOSTS){
@@ -246,9 +246,19 @@ function bbArr(c,p,m){   // 볼린저밴드 (기간 p, 표준편차 m배, 모집
   }
   return [u,l];
 }
+// 직전 156주 고점: 현재 봉을 제외하고 [t-156주, t) 구간의 최고가. 데이터가 156주(±7일)에 못 미치면 NaN(SELL 조건 판단 불가 → SELL 미표시)
+function hiPrev156(rows){
+  const o=new Array(rows.length).fill(NaN), dq=[]; let j=0;
+  for(let i=0;i<rows.length;i++){
+    while(j<i){ const x=rows[j].h; while(dq.length&&rows[dq[dq.length-1]].h<=x) dq.pop(); dq.push(j); j++; }
+    while(dq.length&&rows[dq[0]].t<rows[i].t-LB156) dq.shift();
+    if(rows[0].t<=rows[i].t-LB156+7*86400 && dq.length) o[i]=rows[dq[0]].h;
+  }
+  return o;
+}
 function calcInd(rows){
   const c=rows.map(r=>r.c), v=rows.map(r=>r.v), bb=bbArr(c,52,2), sm=smaArr(c,6);
-  return {e200:emaArr(c,200), vw:vwmaArr(c,v,100), bbu:bb[0], bbl:bb[1], sma6:sm};
+  return {e200:emaArr(c,200), vw:vwmaArr(c,v,100), bbu:bb[0], bbl:bb[1], sma6:sm, hi156:hiPrev156(rows)};
 }
 // 신호: VWMA100이 EMA200을 상승돌파(BUY)/하락돌파(SELL)한 마감 봉 (마지막 봉은 진행 중이라 제외)
 function stateAt(I,i){
@@ -262,7 +272,7 @@ function stateAt(I,i){
 function condAt(I,i){
   const vw=I.vw[i], e=I.e200[i], m=I.sma6[i], u=I.bbu[i], l=I.bbl[i];
   if(![vw,e,m,u,l].every(isFinite)) return undefined;   // 지표 준비 전
-  if(vw>e && m>=u && (bars[i].c-vw)/((u-l)/4)>=SELL_Z) return 'SELL';   // 종가가 VWMA100보다 표준편차의 2.4배 이상 위로 벌어져 있어야 함
+  if(vw>e && m>=u && (bars[i].c-vw)/((u-l)/4)>=SELL_Z && bars[i].c>=I.hi156[i]) return 'SELL';   // + 종가가 직전 156주 고점 이상(NaN이면 false)   // 종가가 VWMA100보다 표준편차의 2.4배 이상 위로 벌어져 있어야 함
   if(vw<e && m<=l) return 'BUY';
   return null;
 }
@@ -557,7 +567,7 @@ function paintChips(){
 function buildLegend(){
   $('legend').innerHTML = LINES.map(L=>`<div class="chip ${vis[L.k]?'':'off'}" data-k="${L.k}"><span class="dot" style="background:${L.color}"></span><b>${L.name}</b><span class="info" style="margin:0" id="chipv_${L.k}"></span></div>`).join('')
     + `<div class="chip ${vis.bb?'':'off'}" data-k="bb"><span class="dot" style="background:rgba(160,170,190,.6)"></span><b>BB 52·2</b></div>`
-    + '<span class="info"><span class="up">▲ BUY</span> = VWMA가 EMA200 아래 + 6봉 평균이 BB 하단 터치·이탈 · <span class="dn">▼ SELL</span> = EMA200 위 + 종가가 VWMA보다 표준편차 2.4배 이상 위 + 6봉 평균이 BB 상단 터치·이탈</span>';
+    + '<span class="info"><span class="up">▲ BUY</span> = VWMA가 EMA200 아래 + 6봉 평균이 BB 하단 터치·이탈 · <span class="dn">▼ SELL</span> = EMA200 위 + 종가가 VWMA보다 표준편차 2.4배 이상 위 + 종가가 직전 156주 고점 이상 + 6봉 평균이 BB 상단 터치·이탈</span>';
 }
 function fmtHold(d){ return d<1 ? (d*24).toFixed(1)+'시간' : d.toFixed(1)+'일'; }
 function pctS(v){ return `<span class="${cls(v)}">${sgn(v*100)}</span>`; }
@@ -576,7 +586,7 @@ function renderPanel(fitEq){
   // 지금 상태
   const last=sigs[sigs.length-1], px=bars[n-1].c, vw=ind.vw[n-1];
   const badge = sL===1?'<span class="badge b-BUY">EMA200 위</span>':sL===-1?'<span class="badge b-SELL">EMA200 아래</span>':'<span class="badge b-MID">동일</span>';
-  const desc = (sL===1?'VWMA100이 EMA200 위에 있습니다.':sL===-1?'VWMA100이 EMA200 아래에 있습니다.':'VWMA100과 EMA200이 같은 값입니다.')+` 6봉 평균 <b>${fmtV(ind.sma6[li])}</b> · 볼린저 하단 <b>${fmtV(ind.bbl[li])}</b> / 상단 <b>${fmtV(ind.bbu[li])}</b> · 종가-VWMA 간격 <b>${((bars[li].c-ind.vw[li])/((ind.bbu[li]-ind.bbl[li])/4)).toFixed(2)}σ</b> (SELL 최소 ${SELL_Z}σ)`;
+  const desc = (sL===1?'VWMA100이 EMA200 위에 있습니다.':sL===-1?'VWMA100이 EMA200 아래에 있습니다.':'VWMA100과 EMA200이 같은 값입니다.')+` 6봉 평균 <b>${fmtV(ind.sma6[li])}</b> · 볼린저 하단 <b>${fmtV(ind.bbl[li])}</b> / 상단 <b>${fmtV(ind.bbu[li])}</b> · 종가-VWMA 간격 <b>${((bars[li].c-ind.vw[li])/((ind.bbu[li]-ind.bbl[li])/4)).toFixed(2)}σ</b> (SELL 최소 ${SELL_Z}σ) · 직전 156주 고점 <b>${isFinite(ind.hi156[li])?fmtV(ind.hi156[li]):'데이터 부족(SELL 미표시)'}</b>`;
   let h=`${badge}${esc(desc)}<br>현재가 <b>${fmtV(px)}</b> · VWMA100 <b>${isFinite(vw)?fmtV(vw):'-'}</b>`;
   if(last) h+=`<br>마지막 신호: <b class="${last.side==='BUY'?'up':'dn'}">${last.side}</b> · ${tStr(last.i)}${cfg.intraday?' (KST)':''} 봉 종가 ${fmtV(bars[last.i].c)} (${n-1-last.i}봉 전, 현재가 대비 <span class="${cls(px/bars[last.i].c-1)}">${sgn((px/bars[last.i].c-1)*100)}</span>)`;
   const op=bt.long.openPos;
