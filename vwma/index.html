@@ -87,14 +87,14 @@
   <div id="panel">
     <div class="grid2">
       <div class="pcard"><h3>지금 상태 <span class="sub" id="nowhd"></span></h3><div id="now" class="why"></div></div>
-      <div class="pcard"><h3>자산 곡선 (최근 5년, 시작 대비 %)</h3><div id="eqchart"></div><div class="sub" id="eqlg" style="margin-top:6px"></div></div>
+      <div class="pcard"><h3>자산 곡선 (<span id="eqwl">최근 5년</span>, 시작 대비 %)</h3><div id="eqchart"></div><div class="sub" id="eqlg" style="margin-top:6px"></div></div>
     </div>
     <div class="pcard"><h3>백테스트 요약 <span class="sub" id="btnote"></span></h3><div style="overflow-x:auto"><table class="cmp" id="cmp"></table></div></div>
     <div class="pcard"><h3>거래 목록 <span class="grp" style="display:inline-flex;margin-left:8px" id="smode"><button data-s="long" class="on">롱온리</button><button data-s="ls">롱숏</button></span> <span class="sub" id="logn"></span></h3><div class="scroll"><table class="cmp" id="log"></table></div></div>
   </div>
   <footer>
     <b>규칙</b>: VWMA(100, 흰색)가 EMA 200(빨강)을 <b>상승돌파</b>한 봉 = <b>BUY</b>, <b>하락돌파</b>한 봉 = <b>SELL</b>. <b>추가 조건</b>: BUY는 돌파 봉(선택에 따라 직전 5·10·20봉 이내 포함)에 <b>저가가 볼린저밴드(52, 2) 하단 이하</b>일 때만, SELL은 <b>고가가 상단 이상</b>일 때만 인정합니다. 조건이 안 맞는 돌파는 신호로 치지 않습니다.<br>
-    <b>백테스트 가정</b>: 신호는 마감된 봉 기준(진행 중인 봉으로는 신호를 내지 않음), 체결은 다음 봉 시가, 수수료·슬리피지·펀딩비 없음, 레버리지 1배, 기간은 현재부터 최근 5년. 롱온리 = BUY에 사서 SELL에 팔기, 롱숏 = SELL에서 숏으로 전환. 지표 계산용으로 5년 이전 봉을 추가로 불러옵니다.<br>
+    <b>백테스트 가정</b>: 신호는 마감된 봉 기준(진행 중인 봉으로는 신호를 내지 않음), 체결은 다음 봉 시가, 수수료·슬리피지·펀딩비 없음, 레버리지 1배, 기간은 현재부터 최근 5년(15분봉은 90일, 1시간봉은 1년 — 봉이 너무 많아 줄임). 롱온리 = BUY에 사서 SELL에 팔기, 롱숏 = SELL에서 숏으로 전환. 지표 계산용으로 5년 이전 봉을 추가로 불러옵니다.<br>
     시세: BTC=바이낸스 BTCUSDT(실시간 웹소켓), QQQM·VOO·SCHG·SCHD=야후 일봉·주봉(미장 장중 30초 간격 갱신, 배당 보정 안 한 실제 종가, 거래량은 ETF 자체 거래량). 주식은 4시간봉이 없어 일봉·주봉만 제공. 일봉·주봉은 UTC 기준(한국 09:00 시작), 시간·4시간봉은 한국시간 표시. 기준 = 오늘 종가(마지막 봉 종가), ±% = (가격 − 오늘 종가) ÷ 오늘 종가 × 100.<br>
     학습·참고용이며 투자 권유가 아닙니다. 과거 성과가 미래 수익을 보장하지 않습니다.
   </footer>
@@ -103,20 +103,24 @@
 <script>
 (function(){
 'use strict';
-const KST = 32400, YEARS = 5*365*86400, WARM = 265;
+const KST = 32400, WARM = 265;
 const WORKER = 'https://live-quotes.nikemix99.workers.dev/?u=';
 const HOSTS = ['https://api.binance.com','https://data-api.binance.vision'];
 const ASSETS = [
-  {k:'BTC',  src:'bn', sym:'BTCUSDT', label:'BTCUSDT', tfs:['4H','1D','1W']},
+  {k:'BTC',  src:'bn', sym:'BTCUSDT', label:'BTCUSDT', tfs:['15M','1H','4H','1D','1W']},
   {k:'QQQM', src:'yh', sym:'QQQM', label:'QQQM', tfs:['1D','1W']},
   {k:'VOO',  src:'yh', sym:'VOO',  label:'VOO',  tfs:['1D','1W']},
   {k:'SCHG', src:'yh', sym:'SCHG', label:'SCHG', tfs:['1D','1W']},
   {k:'SCHD', src:'yh', sym:'SCHD', label:'SCHD', tfs:['1D','1W']},
 ];
+// win = 백테스트 기간(초). 15분·1시간봉은 봉이 너무 많아 기간을 줄임(사이트가 느려지지 않게)
+const Y5 = 5*365*86400;
 const TF = {
-  '4H': {b:'4h', sec:14400,  intraday:true, y:null},
-  '1D': {b:'1d', sec:86400,  y:'1d'},
-  '1W': {b:'1w', sec:604800, y:'1wk'},
+  '15M': {b:'15m', sec:900,    intraday:true, win:90*86400, wl:'최근 90일'},
+  '1H':  {b:'1h',  sec:3600,   intraday:true, win:365*86400, wl:'최근 1년'},
+  '4H':  {b:'4h',  sec:14400,  intraday:true, win:Y5, wl:'최근 5년', y:null},
+  '1D':  {b:'1d',  sec:86400,  win:Y5, wl:'최근 5년', y:'1d'},
+  '1W':  {b:'1w',  sec:604800, win:Y5, wl:'최근 5년', y:'1wk'},
 };
 const LINES = [
   {k:'e200', name:'EMA 200',  p:200, color:'#ef4444', w:1},
@@ -199,7 +203,7 @@ async function yahoo(range, c){
 }
 async function fetchBars(c){
   if(asset().src==='yh') return yahoo(c.y==='1wk'?'15y':'8y', c);
-  const now=Date.now(), need=Math.ceil(YEARS/c.sec)+WARM, starts=[];
+  const now=Date.now(), need=Math.ceil(c.win/c.sec)+WARM, starts=[];
   for(let s=now-need*c.sec*1000; s<now; s+=1000*c.sec*1000) starts.push(s);
   let err=null;
   for(const h of HOSTS){
@@ -309,7 +313,7 @@ function stats(curve, trades){
 }
 function runAll(){
   const n=bars.length;
-  const cut=bars[n-1].t-YEARS; ws=0; while(ws<n && bars[ws].t<cut) ws++;
+  const cut=bars[n-1].t-cfg.win; ws=0; while(ws<n && bars[ws].t<cut) ws++;
   if(ws<1) ws=1;
   const L=simulate('long'), S=simulate('ls');
   const bhCurve=[]; for(let i=ws;i<n;i++) bhCurve.push(bars[i].c/bars[ws].o*(1-fee));
@@ -334,7 +338,7 @@ function setZero(){
   if(zeroLine){ try{ cs.removePriceLine(zeroLine); }catch(e){} zeroLine=null; }
   zeroLine = cs.createPriceLine({price: ymode==='pct'?0:base, color:'#8b93a7', lineWidth:1, lineStyle:2, axisLabelVisible:false, title:''});
 }
-function resetView(){ const n=bars.length; ts.setVisibleLogicalRange({from:Math.max(-5,n-Math.min(n,{ '1H':240, '4H':260, '1D':300, '1W':200 }[tf]||260)), to:n+12}); }
+function resetView(){ const n=bars.length; ts.setVisibleLogicalRange({from:Math.max(-5,n-Math.min(n,{ '15M':300, '1H':240, '4H':260, '1D':300, '1W':200 }[tf]||260)), to:n+12}); }
 function renderChart(reset){
   const lr = reset ? null : ts.getVisibleLogicalRange();
   cs.setData(bars.map((_,i)=>point(i)));
@@ -540,7 +544,7 @@ setInterval(async()=>{   // 웹소켓이 막힌 환경 대비: 30초마다 최�
     j.forEach(x=>onBar({t:Math.floor(x[0]/1000), o:+x[1], h:+x[2], l:+x[3], c:+x[4], v:+x[5]})); return;
   }catch(e){} }
 },30000);
-function setMsg(){ $('msg').textContent = `${asset().label} ${tf} · 봉 ${bars.length}개 (최근 5년 + 지표용 과거) · ${ws_&&ws_.readyState===1?'실시간 수신 중':'30초 간격 갱신'}`; }
+function setMsg(){ $('msg').textContent = `${asset().label} ${tf} · 봉 ${bars.length}개 (${cfg.wl} + 지표용 과거) · ${ws_&&ws_.readyState===1?'실시간 수신 중':'30초 간격 갱신'}`; }
 
 // ---------- panel ----------
 let eqChart=null, eqS={};
@@ -553,11 +557,12 @@ function buildLegend(){
     + `<div class="chip ${vis.bb?'':'off'}" data-k="bb"><span class="dot" style="background:rgba(160,170,190,.6)"></span><b>BB 52·2</b></div>`
     + '<span class="info"><span class="up">▲ BUY</span> = EMA200 상승돌파 + 볼린저 하단 터치 · <span class="dn">▼ SELL</span> = 하락돌파 + 볼린저 상단 터치</span>';
 }
+function fmtHold(d){ return d<1 ? (d*24).toFixed(1)+'시간' : d.toFixed(1)+'일'; }
 function pctS(v){ return `<span class="${cls(v)}">${sgn(v*100)}</span>`; }
 function row(name, r, isBH){
   return `<tr><td><b>${name}</b></td><td><b>${pctS(r.ret)}</b></td><td class="dn">${(r.mdd*100).toFixed(2)}%</td>`+
     (isBH?'<td colspan="6" class="sub" style="text-align:left">기간 첫 봉 시가에 사서 계속 보유</td>':
-    `<td>${r.n}${r.openPos?'<span class="sub"> (+보유중 1)</span>':''}</td><td>${r.n?Math.round(r.win*100)+'%':'-'}</td><td>${r.n?pctS(r.avg):'-'}</td><td>${r.n?(isFinite(r.pf)?r.pf.toFixed(2):'∞'):'-'}</td><td>${r.n?pctS(r.best)+' / '+pctS(r.worst):'-'}</td><td>${r.n?r.hold.toFixed(1)+'일':'-'}</td>`)+`</tr>`;
+    `<td>${r.n}${r.openPos?'<span class="sub"> (+보유중 1)</span>':''}</td><td>${r.n?Math.round(r.win*100)+'%':'-'}</td><td>${r.n?pctS(r.avg):'-'}</td><td>${r.n?(isFinite(r.pf)?r.pf.toFixed(2):'∞'):'-'}</td><td>${r.n?pctS(r.best)+' / '+pctS(r.worst):'-'}</td><td>${r.n?fmtHold(r.hold):'-'}</td>`)+`</tr>`;
 }
 function renderPanel(fitEq){
   if(!bt||!bars.length) return;
@@ -584,6 +589,7 @@ function renderPanel(fitEq){
   drawEq(fitEq);
 }
 function drawEq(fitEq){
+  $('eqwl').textContent=cfg.wl;
   if(!eqChart){
     eqChart=LightweightCharts.createChart($('eqchart'),{layout:{background:{color:'#0f1115'},textColor:'#8b93a7',attributionLogo:false},grid:{vertLines:{color:'#1b1f27'},horzLines:{color:'#1b1f27'}},rightPriceScale:{borderColor:'#2a2f3a'},timeScale:{borderColor:'#2a2f3a',timeVisible:true,secondsVisible:false},localization:{priceFormatter:v=>sgn(v)},crosshair:{mode:0}});
     eqS.long=eqChart.addLineSeries({color:'#f2b84b',lineWidth:2,priceLineVisible:false,lastValueVisible:true});
@@ -622,7 +628,7 @@ $('rst').onclick=()=>resetView(); $('fit').onclick=()=>ts.fitContent();
 
 async function load(){
   const id=++loadId; const c=TF[tf];
-  $('msg').textContent='불러오는 중… (최근 5년 + 지표 계산용 과거 봉)'; closeWS();
+  $('msg').textContent='불러오는 중… ('+TF[tf].wl+' + 지표 계산용 과거 봉)'; closeWS();
   try{
     const rows=clean(await fetchBars(c));
     if(id!==loadId) return;
