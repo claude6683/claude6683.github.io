@@ -79,7 +79,6 @@
   <div class="tools">
     <span class="lbl">그리기</span>
     <div class="grp" id="dtools"><button data-d="trend">추세선</button><button data-d="hline">수평선</button><button data-d="vline">수직선</button><button data-d="fib">피보나치</button><button data-d="rect">사각형</button><button data-d="measure" title="재기 (자)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px;pointer-events:none"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg>재기</button><button data-d="erase">지우개</button><button id="undo">되돌리기</button><button id="clr">전체삭제</button></div>
-    <span class="lbl">볼린저 터치</span><select id="bbk" title="돌파 봉에서 가격이 볼린저 밴드를 건드렸는지 보는 범위"><option value="0">같은 봉</option><option value="5">직전 5봉</option><option value="10">직전 10봉</option><option value="20">직전 20봉</option></select>
   </div>
   <div id="chartbox"><div id="chart"></div><canvas id="draw"></canvas><div id="tip"></div></div>
   <div id="rsz" title="위아래로 끌어서 차트 높이 조절 (더블클릭: 기본 높이)"></div>
@@ -93,7 +92,7 @@
     <div class="pcard"><h3>거래 목록 <span class="grp" style="display:inline-flex;margin-left:8px" id="smode"><button data-s="long" class="on">롱온리</button><button data-s="ls">롱숏</button></span> <span class="sub" id="logn"></span></h3><div class="scroll"><table class="cmp" id="log"></table></div></div>
   </div>
   <footer>
-    <b>규칙</b>: VWMA(100, 흰색)가 EMA 200(빨강)을 <b>상승돌파</b>한 봉 = <b>BUY</b>, <b>하락돌파</b>한 봉 = <b>SELL</b>. <b>추가 조건</b>: BUY는 돌파 봉(선택에 따라 직전 5·10·20봉 이내 포함)에 <b>저가가 볼린저밴드(52, 2) 하단 이하</b>일 때만, SELL은 <b>고가가 상단 이상</b>일 때만 인정합니다. 조건이 안 맞는 돌파는 신호로 치지 않습니다.<br>
+    <b>규칙</b>: ① VWMA(100, 흰색)가 EMA 200(빨강) <b>위</b>에 있을 때, 마감 캔들 6개의 평균(종가 기준)이 볼린저밴드(52, 2) <b>상단을 터치하거나 넘으면 SELL</b>. ② VWMA100이 EMA200 <b>아래</b>에 있을 때, 6개 평균이 <b>하단을 터치하거나 이탈하면 BUY</b>. 조건이 처음 충족되는 봉에만 표시하고, 연속으로 충족되는 동안은 다시 표시하지 않습니다.<br>
     <b>백테스트 가정</b>: 신호는 마감된 봉 기준(진행 중인 봉으로는 신호를 내지 않음), 체결은 다음 봉 시가, 수수료·슬리피지·펀딩비 없음, 레버리지 1배, 기간은 현재부터 최근 5년(15분봉은 90일, 1시간봉은 1년 — 봉이 너무 많아 줄임). 롱온리 = BUY에 사서 SELL에 팔기, 롱숏 = SELL에서 숏으로 전환. 지표 계산용으로 기간 이전 봉을 추가로 불러옵니다.<br>
     시세: BTC=바이낸스 BTCUSDT(실시간 웹소켓), QQQM·VOO·SCHG·SCHD=야후 일봉·주봉(미장 장중 30초 간격 갱신, 배당 보정 안 한 실제 종가, 거래량은 ETF 자체 거래량). 주식은 4시간봉이 없어 일봉·주봉만 제공. 일봉·주봉은 UTC 기준(한국 09:00 시작), 시간·4시간봉은 한국시간 표시. 기준 = 오늘 종가(마지막 봉 종가), ±% = (가격 − 오늘 종가) ÷ 오늘 종가 × 100.<br>
     학습·참고용이며 투자 권유가 아닙니다. 과거 성과가 미래 수익을 보장하지 않습니다.
@@ -130,7 +129,6 @@ const UP='#ff5b5b', DN='#4a90ff';
 let sym = 'BTC';
 let tf='1D', ymode='price', smode='long', cfg=TF[tf];
 const fee = 0;
-let bbK = 0;   // 볼린저 터치 허용 범위(봉 수)
 const asset = ()=>ASSETS.find(a=>a.k===sym);
 let bars=[], base=1, dT=[], tIdx=new Map(), ind=null, sigs=[], ws=0, bt=null;
 let loadId=0, ws_=null, wsTimer=null, recT=null, rdT=null, zeroLine=null, lastSigKey='', lastPanelAt=0;
@@ -236,6 +234,7 @@ function vwmaArr(c, vol, p){
   }
   return out;
 }
+function smaArr(c,p){ const o=new Array(c.length).fill(NaN); let s=0; for(let i=0;i<c.length;i++){ s+=c[i]; if(i>=p) s-=c[i-p]; if(i>=p-1) o[i]=s/p; } return o; }
 function bbArr(c,p,m){   // 볼린저밴드 (기간 p, 표준편차 m배, 모집단 표준편차)
   const u=new Array(c.length).fill(NaN), l=u.slice(); let s=0, s2=0;
   for(let i=0;i<c.length;i++){
@@ -246,8 +245,8 @@ function bbArr(c,p,m){   // 볼린저밴드 (기간 p, 표준편차 m배, 모집
   return [u,l];
 }
 function calcInd(rows){
-  const c=rows.map(r=>r.c), v=rows.map(r=>r.v), bb=bbArr(c,52,2);
-  return {e200:emaArr(c,200), vw:vwmaArr(c,v,100), bbu:bb[0], bbl:bb[1]};
+  const c=rows.map(r=>r.c), v=rows.map(r=>r.v), bb=bbArr(c,52,2), sm=smaArr(c,6);
+  return {e200:emaArr(c,200), vw:vwmaArr(c,v,100), bbu:bb[0], bbl:bb[1], sma6:sm};
 }
 // 신호: VWMA100이 EMA200을 상승돌파(BUY)/하락돌파(SELL)한 마감 봉 (마지막 봉은 진행 중이라 제외)
 function stateAt(I,i){
@@ -257,22 +256,23 @@ function stateAt(I,i){
   if(vw<e) return -1;    // VWMA가 EMA200 아래 → SELL 구간
   return 2;
 }
-// 볼린저 조건: BUY = 돌파 봉(또는 직전 k봉 이내)에 저가가 하단 이하, SELL = 고가가 상단 이상
-function bbOK(I,i,side,k){
-  for(let j=Math.max(0,i-k);j<=i;j++){
-    if(side==='BUY'){ if(isFinite(I.bbl[j]) && bars[j].l<=I.bbl[j]) return true; }
-    else { if(isFinite(I.bbu[j]) && bars[j].h>=I.bbu[j]) return true; }
-  }
-  return false;
+// 규칙: VWMA100이 EMA200 위 + 마감 6봉 평균이 BB 상단 터치·이탈 → SELL / 아래 + 하단 터치·이탈 → BUY
+function condAt(I,i){
+  const vw=I.vw[i], e=I.e200[i], m=I.sma6[i], u=I.bbu[i], l=I.bbl[i];
+  if(![vw,e,m,u,l].every(isFinite)) return undefined;   // 지표 준비 전
+  if(vw>e && m>=u) return 'SELL';
+  if(vw<e && m<=l) return 'BUY';
+  return null;
 }
+// 조건이 "처음 충족되는" 마감 봉에만 신호 (마지막 봉은 진행 중이라 제외)
 function calcSignals(I, n){
-  const out=[]; let prev=0;
+  const out=[]; let prev;
   for(let i=0;i<n-1;i++){
-    const s=stateAt(I,i);
-    if(prev===0){ prev=s; continue; }   // 지표가 처음 계산되는 봉은 기준만 잡고 신호는 내지 않음
-    if(s===1 && prev!==1){ if(bbOK(I,i,'BUY',bbK)) out.push({i, side:'BUY'}); }
-    else if(s===-1 && prev!==-1){ if(bbOK(I,i,'SELL',bbK)) out.push({i, side:'SELL'}); }
-    prev=s;
+    const c=condAt(I,i);
+    if(c===undefined){ prev=undefined; continue; }
+    if(prev===undefined){ prev=c; continue; }   // 지표가 처음 계산되는 봉은 기준만 잡고 신호는 내지 않음
+    if(c && c!==prev) out.push({i, side:c});
+    prev=c;
   }
   return out;
 }
@@ -555,7 +555,7 @@ function paintChips(){
 function buildLegend(){
   $('legend').innerHTML = LINES.map(L=>`<div class="chip ${vis[L.k]?'':'off'}" data-k="${L.k}"><span class="dot" style="background:${L.color}"></span><b>${L.name}</b><span class="info" style="margin:0" id="chipv_${L.k}"></span></div>`).join('')
     + `<div class="chip ${vis.bb?'':'off'}" data-k="bb"><span class="dot" style="background:rgba(160,170,190,.6)"></span><b>BB 52·2</b></div>`
-    + '<span class="info"><span class="up">▲ BUY</span> = EMA200 상승돌파 + 볼린저 하단 터치 · <span class="dn">▼ SELL</span> = 하락돌파 + 볼린저 상단 터치</span>';
+    + '<span class="info"><span class="up">▲ BUY</span> = VWMA가 EMA200 아래 + 6봉 평균이 BB 하단 터치·이탈 · <span class="dn">▼ SELL</span> = EMA200 위 + 6봉 평균이 BB 상단 터치·이탈</span>';
 }
 function fmtHold(d){ return d<1 ? (d*24).toFixed(1)+'시간' : d.toFixed(1)+'일'; }
 function pctS(v){ return `<span class="${cls(v)}">${sgn(v*100)}</span>`; }
@@ -574,12 +574,12 @@ function renderPanel(fitEq){
   // 지금 상태
   const last=sigs[sigs.length-1], px=bars[n-1].c, vw=ind.vw[n-1];
   const badge = sL===1?'<span class="badge b-BUY">EMA200 위</span>':sL===-1?'<span class="badge b-SELL">EMA200 아래</span>':'<span class="badge b-MID">동일</span>';
-  const desc = sL===1?'VWMA100이 EMA200 위에 있습니다. (신호는 돌파 + 볼린저 터치가 함께 맞을 때만 표시)':sL===-1?'VWMA100이 EMA200 아래에 있습니다. (신호는 돌파 + 볼린저 터치가 함께 맞을 때만 표시)':'VWMA100과 EMA200이 같은 값입니다.';
+  const desc = (sL===1?'VWMA100이 EMA200 위에 있습니다.':sL===-1?'VWMA100이 EMA200 아래에 있습니다.':'VWMA100과 EMA200이 같은 값입니다.')+` 6봉 평균 <b>${fmtV(ind.sma6[li])}</b> · 볼린저 하단 <b>${fmtV(ind.bbl[li])}</b> / 상단 <b>${fmtV(ind.bbu[li])}</b>`;
   let h=`${badge}${esc(desc)}<br>현재가 <b>${fmtV(px)}</b> · VWMA100 <b>${isFinite(vw)?fmtV(vw):'-'}</b>`;
   if(last) h+=`<br>마지막 신호: <b class="${last.side==='BUY'?'up':'dn'}">${last.side}</b> · ${tStr(last.i)}${cfg.intraday?' (KST)':''} 봉 종가 ${fmtV(bars[last.i].c)} (${n-1-last.i}봉 전, 현재가 대비 <span class="${cls(px/bars[last.i].c-1)}">${sgn((px/bars[last.i].c-1)*100)}</span>)`;
   const op=bt.long.openPos;
   h+=`<br>롱온리 기준: ${op?`<b class="up">롱 보유 중</b> · 진입 ${fmtV(op.ep)} (${tStr(op.ei)}) · 평가 ${pctS(op.ret)}`:'<b>현금 대기</b> (SELL 이후 다음 BUY를 기다림)'}`;
-  if((sN===1||sN===-1) && sL!==0 && sN!==sL && bbOK(ind,n-1,sN===1?'BUY':'SELL',bbK)) h+=`<br><span class="sub">⚠ 진행 중인 봉이 이 상태로 마감되면 ${sN===1?'BUY':'SELL'} 신호가 됩니다 (아직 확정 아님).</span>`;
+  const cN=condAt(ind,n-1), cL=condAt(ind,li); if(cN && cN!==cL) h+=`<br><span class="sub">⚠ 진행 중인 봉이 이 상태로 마감되면 ${cN} 신호가 됩니다 (아직 확정 아님).</span>`;
   $('now').innerHTML=h; $('nowhd').textContent='· 마감 봉 기준 '+tStr(li);
   // 거래 목록
   const R=smode==='long'?bt.long:bt.ls, tr=R.trades.slice().reverse();
@@ -620,7 +620,6 @@ $('ymode').addEventListener('click',e=>{
   document.querySelectorAll('#ymode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
   if(bars.length) renderChart(false);
 });
-$('bbk').onchange=e=>{ bbK=+e.target.value||0; if(bars.length){ recompute(); renderChart(false); } };
 $('smode').addEventListener('click',e=>{ const s=e.target.dataset.s; if(!s) return; smode=s; document.querySelectorAll('#smode button').forEach(b=>b.classList.toggle('on',b.dataset.s===s)); renderPanel(); });
 function zoom(f){ const r=ts.getVisibleLogicalRange(); if(!r) return; const c=(r.from+r.to)/2, h=(r.to-r.from)/2*f; ts.setVisibleLogicalRange({from:c-h,to:c+h}); }
 $('zout').onclick=()=>zoom(1.6); $('zin').onclick=()=>zoom(1/1.6);
