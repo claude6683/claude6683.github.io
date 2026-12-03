@@ -91,7 +91,7 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
       <p class="note" id="newsnote"></p>
     </div>
     <div class="sec">
-      <h2>일정표</h2>
+      <h2 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">일정표 <button id="schbtn" style="font-size:12px;padding:3px 9px">갱신 요청 복사</button> <span class="mu" id="schinfo" style="font-size:12px;font-weight:400"></span></h2>
       <ul class="sch" id="sch"></ul>
       <p class="note">날짜 미정 항목은 회사 발표 기준이라 일정이 바뀔 수 있어요.</p>
     </div>
@@ -435,6 +435,7 @@ function renderNews(list,note){
 }
 renderNews(NEWS_FB.map(function(x){return {d:x[0],t:x[1],s:x[2],u:x[3]}}),'자동 수집 전 기본 목록 (수동 정리)');
 
+var SCH_ASOF='2026-12-03';   // 일정표를 마지막으로 손본 날짜(수정할 때 같이 바꿀 것)
 var SCH=[
  ['2026-02-23','지분 20%를 1년 스테이킹 참여자에게 교환 제공 발표','done'],
  ['2026-03-23','TGE — 250M BP 에어드롭, 스테이킹 시작','done'],
@@ -447,6 +448,13 @@ var SCH=[
  [null,'미국 파생상품 거래소 출시 (날짜 미발표)','tbd'],
  [null,'IPO / 지분 교환 실행 (날짜 미정) · Post-IPO 375M은 IPO 1년 뒤까지 락업','tbd']
 ];
+$('schinfo').textContent='마지막 갱신 '+SCH_ASOF;
+$('schbtn').onclick=function(){
+  var txt='BP 탭 일정표 갱신해줘 (최신 뉴스 확인해서 완료·예정 항목 추가/수정, 마지막 갱신 '+SCH_ASOF+')',b=this;
+  function ok(){b.textContent='복사됨 · Claude에 붙여넣기';setTimeout(function(){b.textContent='갱신 요청 복사'},3500)}
+  function fb(){var t=document.createElement('textarea');t.value=txt;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.focus();t.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(t);ok()}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(ok,fb);else fb();
+};
 (function(){
   var today=new Date().toISOString().slice(0,10),td=Date.parse(today);
   var up=SCH.filter(function(r){return r[2]!=='done'}).sort(function(a,b){return (a[0]||'9999')<(b[0]||'9999')?-1:1});   // 예정: 가까운 날짜 먼저, 날짜 미정은 그 뒤
