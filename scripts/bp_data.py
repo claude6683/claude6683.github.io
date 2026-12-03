@@ -44,9 +44,16 @@ def scrape():
             m = re.search(r"([\d.]+)\s*%\s*of\s*circulating", t, re.I)
             if m and 1 < float(m.group(1)) <= 100:
                 out["circ"] = round(out["staked"] / (float(m.group(1)) / 100), -4)
+        if "circ" not in out and "total" in out:
+            mc = re.search(r"Market\s*Cap[^\d$]{0,25}\$\s*([\d.,]+\s*[MBK])", t, re.I)
+            fv = re.search(r"FDV[^\d$]{0,25}\$\s*([\d.,]+\s*[MBK])", t, re.I)
+            a = num(mc.group(1)) if mc else None
+            b = num(fv.group(1)) if fv else None
+            if a and b and 0.01 < a / b <= 1:
+                out["circ"] = round(out["total"] * a / b, -4)
         if "circ" not in out:
-            i = t.lower().find("circul")
-            print("circ not found; snippet:", t[max(0, i - 80):i + 120] if i >= 0 else "(no 'circul')", file=sys.stderr)
+            i = t.lower().find("market cap")
+            print("circ not found; snippet:", t[max(0, i - 80):i + 200] if i >= 0 else "(no 'market cap')", file=sys.stderr)
     except Exception as e:
         print("scrape fail:", e, file=sys.stderr)
     return out
