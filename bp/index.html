@@ -167,7 +167,7 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
 (function(){
 'use strict';
 var UP='#e5484d', DN='#4c8dff', SH=9*3600;
-var SYMS=[{k:'BP_USDC',name:'BPUSD',dec:4},{k:'BTC_USDC',name:'BTCUSD',dec:1}];
+var SYMS=[{k:'BP_USDC',name:'BPUSD',dec:4},{k:'BTC_USDC',name:'BTCUSD',dec:0}];
 var TFS={'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400};
 var WORKER='https://live-quotes.nikemix99.workers.dev';   // 백팩 API는 CORS 미지원 → 허용 목록 Worker로 중계(live 탭과 동일)
 function getJ(url){return fetch(WORKER+'/?u='+encodeURIComponent(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).catch(function(){return fetch(url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})})}
@@ -237,9 +237,8 @@ Panel.prototype.price=function(){
   this.pw.textContent=fmt(l.close,this.sym.dec);this.pw.style.color=up?UP:DN};
 Panel.prototype.legend=function(b){
   if(!b)return;var c=this.inv(this.disp(b.close)),r=(b.close/this.base-1)*100,cls=r>=0?'up':'dn';
-  this.leg.innerHTML='<b>'+esc(this.sym.name)+'</b> <span class="mu">'+esc(state.tf)+' · '+esc(kst(b.time))+'</span><br>'+
-    '<span class="mu">시</span> '+fmt(b.open,this.sym.dec)+' <span class="mu">고</span> '+fmt(b.high,this.sym.dec)+' <span class="mu">저</span> '+fmt(b.low,this.sym.dec)+' <span class="mu">종</span> <b>'+fmt(b.close,this.sym.dec)+'</b> '+
-    (state.mode==='pct'?'<span class="'+cls+'">('+pc(r)+')</span>':'');
+  this.leg.innerHTML='<b>'+esc(this.sym.name)+'</b> <span class="mu">'+esc(state.tf)+' · '+esc(kst(b.time))+'</span>'+
+    (state.mode==='pct'?' <span class="'+cls+'">'+pc(r)+'</span>':'');
 };
 Panel.prototype.cross=function(p){
   if(!p||!p.time||!this.bars.length){this.legend(this.bars[this.bars.length-1]);return}
