@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X · 조회수 높은 글 · #6683</title>
+<style>
+:root{--bg:#10141b;--panel:#171d27;--line:#2a3342;--tx:#d7dde8;--mu:#8793a6;--gold:#f2b84b;--up:#e5484d;--ok:#2fbf71}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;font-size:14px;line-height:1.5}
+.wrap{max-width:900px;margin:0 auto;padding:12px 12px 40px}
+h1{font-size:20px;margin:6px 0}
+.sub{color:var(--mu);font-size:12px}
+.tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.tb .sp{flex:1}
+button{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--mu)}
+button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:700}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.card .top{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.card .who{font-weight:700;color:#fff}
+.card .handle,.card .when{color:var(--mu);font-size:12px}
+.card .txt{margin:6px 0;white-space:pre-wrap;word-break:break-word}
+.card .met{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums}
+.card .met b{color:var(--tx)}
+.card .views b{color:var(--gold)}
+.card a{color:#7fb2ff;text-decoration:none}
+.msg{color:var(--mu);text-align:center;padding:30px 12px}
+.msg.err{color:var(--up)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>X 조회수 높은 글</h1>
+  <div class="sub" id="meta">불러오는 중…</div>
+  <div class="tb" id="tb"></div>
+  <div id="list"></div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var URL = 'https://raw.githubusercontent.com/claude6683/claude6683.github.io/x/x.json';
+  var state = {data:null, group:'전체', sort:'views'};
+  var $ = function(id){ return document.getElementById(id); };
+
+  function fmt(n){
+    n = Number(n)||0;
+    if (n >= 1e8) return (n/1e8).toFixed(1)+'억';
+    if (n >= 1e4) return (n/1e4).toFixed(1)+'만';
+    return n.toLocaleString('ko-KR');
+  }
+  function ago(iso){
+    var t = Date.parse(iso); if (!t) return '';
+    var m = Math.max(0, Math.round((Date.now()-t)/60000));
+    if (m < 60) return m+'분 전';
+    if (m < 1440) return Math.round(m/60)+'시간 전';
+    return Math.round(m/1440)+'일 전';
+  }
+  // 텍스트만 넣는다(innerHTML 미사용 → XSS 방지). 링크는 x.com 도메인만 허용.
+  function el(tag, cls, text){
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function safeUrl(u){
+    return /^https:\/\/(x|twitter)\.com\//.test(String(u||'')) ? u : null;
+  }
+
+  function renderTb(){
+    var tb = $('tb'); tb.textContent = '';
+    var groups = ['전체'];
+    (state.data.items||[]).forEach(function(it){
+      if (it.group && groups.indexOf(it.group) < 0) groups.push(it.group);
+    });
+    groups.forEach(function(g){
+      var b = el('button', g===state.group?'on':'', g);
+      b.onclick = function(){ state.group = g; render(); };
+      tb.appendChild(b);
+    });
+    tb.appendChild(el('span','sp'));
+    [['views','조회수순'],['likes','좋아요순'],['new','최신순']].forEach(function(s){
+      var b = el('button', s[0]===state.sort?'on':'', s[1]);
+      b.onclick = function(){ state.sort = s[0]; render(); };
+      tb.appendChild(b);
+    });
+  }
+
+  function render(){
+    var d = state.data;
+    renderTb();
+    var items = (d.items||[]).filter(function(it){ return state.group==='전체' || it.group===state.group; });
+    items.sort(function(a,b){
+      if (state.sort==='likes') return (b.likes||0)-(a.likes||0);
+      if (state.sort==='new') return Date.parse(b.created||0)-Date.parse(a.created||0);
+      return (b.views||0)-(a.views||0);
+    });
+    var list = $('list'); list.textContent = '';
+    if (!items.length){ list.appendChild(el('div','msg','표시할 글이 없어')); return; }
+    items.slice(0,100).forEach(function(it){
+      var c = el('div','card');
+      var top = el('div','top');
+      top.appendChild(el('span','who', it.name||it.user||''));
+      top.appendChild(el('span','handle','@'+(it.user||'')));
+      top.appendChild(el('span','when', ago(it.created)));
+      c.appendChild(top);
+      c.appendChild(el('div','txt', it.text||''));
+      var m = el('div','met');
+      var v = el('span','views'); v.appendChild(document.createTextNode('조회 ')); v.appendChild(el('b',null,fmt(it.views)));
+      m.appendChild(v);
+      [['좋아요',it.likes],['리포스트',it.rts],['답글',it.replies]].forEach(function(p){
+        var s = el('span'); s.appendChild(document.createTextNode(p[0]+' ')); s.appendChild(el('b',null,fmt(p[1]))); m.appendChild(s);
+      });
+      var u = safeUrl(it.url);
+      if (u){ var a = el('a',null,'원문 ↗'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; m.appendChild(a); }
+      c.appendChild(m);
+      list.appendChild(c);
+    });
+  }
+
+  function load(){
+    fetch(URL+'?t='+Math.floor(Date.now()/60000), {cache:'no-store'})
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(d){
+        state.data = d;
+        $('meta').textContent = '갱신 '+(d.updated||'-')+' · '+((d.items||[]).length)+'개 · 부계정 수집(비공식)';
+        render();
+      })
+      .catch(function(e){
+        $('meta').textContent = '';
+        $('list').textContent = '';
+        $('list').appendChild(el('div','msg err','데이터를 못 불러왔어 ('+e.message+'). 첫 수집 전이면 정상이야.'));
+      });
+  }
+  load();
+  setInterval(load, 5*60*1000);
+})();
+</script>
+<script src="/nav/tabs.js?v=16"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "max_per_query": 40,
+  "queries": [
+    {"group": "코인", "q": "비트코인 min_faves:300 lang:ko"},
+    {"group": "코인", "q": "bitcoin min_faves:1000 lang:en"},
+    {"group": "주식", "q": "코스피 min_faves:200 lang:ko"},
+    {"group": "주식", "q": "nasdaq min_faves:1000 lang:en"}
+  ]
+}

@@ -11,7 +11,8 @@
     ['/bth/', 'BTH','BTH'],
     ['/nasdaq-alert/', 'N.Alert','N.Alert'],
     ['/kospi-alert/', 'K.Alert','K.Alert'],
-    ['/live/', 'T.View','T.View']
+    ['/live/', 'T.View','T.View'],
+    ['/x/', 'X','X']
   ];
   var path = location.pathname.replace(/\/index\.html$/, '/');
   var page = ''; // 페이지별 겹침 보정용 이름
