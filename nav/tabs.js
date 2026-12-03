@@ -6,12 +6,8 @@
   var TABS = [
     ['/dashboard/', 'Main','Main'],
     ['/fractal-chart/', 'F.chart','F.chart'],
-    ['/overview/', 'O.View','O.View'],
     ['/ai/', 'AI','AI'],
-    ['/vwma/', 'VWMA','VWMA'],
-    ['/fishing/', 'Fish','Fish'],
-    ['/divergence/', 'Index','Index'],
-    ['/xyz100/', 'N.Live','N.Live'],
+    ['/bp/', 'BP','BP'],
     ['/nasdaq-alert/', 'N.Alert','N.Alert'],
     ['/kospi-alert/', 'K.Alert','K.Alert'],
     ['/live/', 'T.View','T.View']

@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BP · 백팩 리포트 · #6683</title>
+<style>
+:root{--bg:#10141b;--panel:#171d27;--line:#2a3342;--tx:#d7dde8;--mu:#8793a6;--gold:#f2b84b;--up:#e5484d;--dn:#4c8dff;--ok:#2fbf71}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;font-size:14px;line-height:1.5}
+.wrap{max-width:1200px;margin:0 auto;padding:12px 12px 40px}
+h1{font-size:20px;margin:6px 0}
+h2{font-size:16px;margin:0 0 8px;color:#fff}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.live{font-size:12px;color:var(--mu)}.live.on{color:var(--ok)}.live.off{color:var(--up)}
+.up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mu)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0 12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.stat span{display:block;color:var(--mu);font-size:12px}
+.stat b{display:block;font-size:17px;margin-top:2px;font-variant-numeric:tabular-nums}
+.stat small{color:var(--mu);font-size:11px}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
+.sec p{margin:6px 0}
+.tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
+.tb .bar{width:1px;height:22px;background:var(--line);margin:0 2px}
+.tb .sp{flex:1}
+button{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--mu)}
+button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:700}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:760px){.charts{grid-template-columns:1fr}}
+.cp{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel);height:min(56vh,440px);min-height:300px}
+.cp .host{position:absolute;inset:0}
+.cp canvas.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.cp canvas.ov.act{pointer-events:auto;touch-action:none;cursor:crosshair}
+.leg{position:absolute;left:8px;top:6px;z-index:4;pointer-events:none;font-size:12px;line-height:1.45;max-width:calc(100% - 80px);text-shadow:0 0 4px #10141b,0 0 4px #10141b}
+.leg b{font-size:13px}
+.cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mu);z-index:2;pointer-events:none;text-align:center;padding:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mu);font-weight:500;white-space:nowrap}
+.tbl{overflow-x:auto}
+a{color:#8fb6ff;text-decoration:none}a:hover{text-decoration:underline}
+.tag{display:inline-block;padding:0 7px;border-radius:10px;font-size:11px;border:1px solid var(--line);color:var(--mu);white-space:nowrap}
+.tag.ok{color:var(--ok);border-color:var(--ok)}.tag.warn{color:var(--gold);border-color:var(--gold)}.tag.bad{color:var(--up);border-color:var(--up)}.tag.go{color:var(--dn);border-color:var(--dn)}
+.news li,.sch li{list-style:none;padding:6px 0;border-bottom:1px solid var(--line)}
+.news,.sch{margin:0;padding:0}
+.news .m,.sch .m{color:var(--mu);font-size:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
+.seg{display:flex;height:22px;border-radius:5px;overflow:hidden;margin:8px 0 4px;font-size:11px}
+.seg div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;color:#10141b;font-weight:600}
+.verdict{font-size:16px;font-weight:700;margin:6px 0}
+.note{color:var(--mu);font-size:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>BP · Backpack 리포트</h1>
+    <span class="live" id="live">연결 중…</span>
+    <span class="mu" id="upd"></span>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="sec">
+    <h2>실시간 차트 · BPUSD / BTCUSD</h2>
+    <div class="tb">
+      <span id="tfs"></span>
+      <span class="bar"></span>
+      <span id="modes"></span>
+      <span class="bar"></span>
+      <span id="tools"></span>
+      <span class="sp"></span>
+      <button id="reset">초기화</button>
+    </div>
+    <div class="charts">
+      <div class="cp" id="cp0"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="cmsg">불러오는 중…</div></div>
+      <div class="cp" id="cp1"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="cmsg">불러오는 중…</div></div>
+    </div>
+    <p class="note">기준 = 오늘 종가(0% 점선). 휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 시간은 KST. 시세 출처: Backpack Exchange (BP_USDC · BTC_USDC, USDC≈USD).</p>
+  </div>
+
+  <div class="sec">
+    <h2>면허 현황</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>관할</th><th>면허·승인</th><th>규제기관 / 법인</th><th>시점</th><th>상태</th></tr></thead>
+      <tbody id="lic"></tbody>
+    </table></div>
+    <p class="note">공식 면허번호는 백팩 공시 페이지로 확인. 아래 표는 공개 보도·공시를 정리한 것이며 면허 범위·지역 제한은 수시로 바뀔 수 있어요.</p>
+  </div>
+
+  <div class="two">
+    <div class="sec">
+      <h2>실시간 뉴스</h2>
+      <ul class="news" id="news"></ul>
+      <p class="note" id="newsnote"></p>
+    </div>
+    <div class="sec">
+      <h2>일정표</h2>
+      <ul class="sch" id="sch"></ul>
+      <p class="note">날짜 미정 항목은 회사 발표 기준이라 일정이 바뀔 수 있어요.</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>토큰 구조 · 스테이킹</h2>
+    <div class="seg" id="seg"></div>
+    <div class="two">
+      <ul class="b">
+        <li><b>TGE 25% (250M)</b> — 에어드롭 완료(포인트 홀더 240M + Mad Lads NFT 10M)</li>
+        <li><b>Pre-IPO 37.5% (375M)</b> — 규제·제품·시장 마일스톤 달성 때마다 단계 해제, 해제분은 사용자에게</li>
+        <li><b>Post-IPO 37.5% (375M)</b> — 회사 금고에 락업, IPO 1년 뒤까지 잠김</li>
+        <li>투자자·내부자 배정 없음. 팀은 IPO 전까지 토큰 이익 없음(회사 지분 보유)</li>
+      </ul>
+      <ul class="b">
+        <li>스테이킹 혜택: 거래 수수료 인하, 해외송금(wire) 무료, 담보 USD 이자 최대 +3%, 월렛 스왑 수수료 최저 0%</li>
+        <li>1년 이상 스테이킹 시 지분 교환 기본 자격, 4년차까지 보너스 매일 누적(IPO·인수 시 지분 교환 또는 토큰 유지 선택)</li>
+        <li>언스테이킹: 최초 7일은 자유, 이후엔 7일 대기</li>
+      </ul>
+    </div>
+    <p class="note">출처: <a href="https://backpack.exchange/bp" target="_blank" rel="noopener noreferrer">backpack.exchange/bp</a>, <a href="https://learn.backpack.exchange/articles/backpack-tge" target="_blank" rel="noopener noreferrer">Backpack Learn: TGE</a>, <a href="https://www.kucoin.com/news/flash/backpack-to-launch-bp-token-tge-on-march-23-2026" target="_blank" rel="noopener noreferrer">KuCoin Flash(언스테이킹 규칙)</a></p>
+  </div>
+
+  <div class="two">
+    <div class="sec">
+      <h2>장기 뷰</h2>
+      <p><b>한 줄 요약</b> — BP는 "규제 면허를 쌓아가는 거래소의 지분 연동형 토큰"이라 값이 <b>IPO 현실화·마일스톤 해제·제품 매출</b>에 좌우돼요. 구조는 깔끔하지만 아직 증명 전 단계.</p>
+      <p><b>강점</b></p>
+      <ul class="b">
+        <li>면허 스택: VARA + MiFID II + MiCA + PSD2 + 미국 CFTC 승인(11/16) — 거래소 토큰 중 드문 수준</li>
+        <li>내부자 물량 없음, 팀 보상이 IPO에 묶임 → 초기 덤프 구조 아님</li>
+        <li>유통량 대비 스테이킹 55%대 → 시장에 풀린 물량이 적음</li>
+        <li>토큰화 주식(SPCX 등)·미국 파생상품·온체인 IPO 등 제품 확장 속도</li>
+      </ul>
+      <p><b>리스크</b></p>
+      <ul class="b">
+        <li><b>희석</b>: 유통량 250M vs 총 1B. Pre-IPO 375M이 풀리면 유통량이 최대 2.5배(625M)까지 늘 수 있음 → MC는 FDV의 25% 수준</li>
+        <li><b>지분 교환 의존</b>: 가치의 핵심(회사 지분 20% 교환권)이 IPO/매각 성사에 달려 있고, 시점·조건은 불확실</li>
+        <li>가격이 이미 빠르게 올라(뉴스 한 번에 15~20%, 하루 +87% 사례) 변동성·되돌림 큼</li>
+        <li>미국 파생상품 출시일 미정, 규제·경쟁(거래소·토큰화 주식) 이슈</li>
+      </ul>
+      <p><b>지켜볼 트리거</b>: 스테이킹률 유지 여부 · Pre-IPO 해제 속도 · 미국 출시·IPO 일정 공시 · 토큰화 주식 거래량 · 2027-03 이후 1년 스테이킹 지분 교환 개시 조건.</p>
+    </div>
+    <div class="sec">
+      <h2>매수 의견 (기계적 점검 + 코멘트)</h2>
+      <div class="verdict" id="verdict">계산 중…</div>
+      <div class="tbl"><table><thead><tr><th>항목</th><th>값</th><th>판단</th></tr></thead><tbody id="chk"></tbody></table></div>
+      <p><b>Claude 코멘트</b></p>
+      <ul class="b">
+        <li>단기: 면허·미국 승인 같은 호재 직후 급등 구간이 많아 <b>추격 매수보다 눌림(50일선 부근) 대기</b>가 유리한 편.</li>
+        <li>장기: 구조·면허는 우호적이라 <b>소액 분할(시간 분산)</b> 접근이 합리적. 한 번에 큰 비중은 희석·IPO 불확실성 때문에 비추.</li>
+        <li>손절·비중 기준을 미리 정하고, Pre-IPO 해제 공지 때마다 유통량 변화를 다시 확인.</li>
+      </ul>
+      <p class="note">※ 지표 기반 일반 분석이며 투자 조언이 아니에요(저는 투자자문업자가 아님). 매수·매도 판단과 책임은 본인에게 있어요.</p>
+    </div>
+  </div>
+
+  <p class="note" style="margin-top:14px">데이터: Backpack Exchange 공개 API(시세·차트), backpack.exchange/bp(유통량·스테이킹), Google News RSS(헤드라인). 시총 = 현재가 × 유통량, FDV = 현재가 × 총공급.</p>
+</div>
+
+<script src="./lw.js"></script>
+<script>
+(function(){
+'use strict';
+var UP='#e5484d', DN='#4c8dff', SH=9*3600;
+var SYMS=[{k:'BP_USDC',name:'BPUSD',dec:4},{k:'BTC_USDC',name:'BTCUSD',dec:1}];
+var TFS={'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400};
+var DATA_URL='https://raw.githubusercontent.com/claude6683/claude6683.github.io/bp-data/bp.json';
+var SNAP={circ:250000000,total:1000000000,staked:139010000,asof:'2026-12-03'};   // 백팩 공식 페이지 스냅샷(데이터 갱신 실패 시)
+var state={tf:'1h',mode:'pct',tool:null,last:0};
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function safeUrl(u){return /^https?:\/\//i.test(u)?u:'#'}
+function ld(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function fmt(n,d){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function pc(v){return (v>0?'+':'')+v.toFixed(2)+'%'}
+function kst(t){var s=new Date(t*1000).toISOString();return s.slice(0,10)+' '+s.slice(11,16)}
+
+/* ---------- 컨트롤 ---------- */
+function btn(parent,label,on,fn){var b=document.createElement('button');b.textContent=label;if(on)b.className='on';b.onclick=fn;parent.appendChild(b);return b}
+var tfBtns={},modeBtns={},toolBtns={};
+Object.keys(TFS).forEach(function(k){tfBtns[k]=btn($('tfs'),k,k===state.tf,function(){state.tf=k;mark(tfBtns,k);reloadAll()})});
+btn($('modes'),'%',true,function(){setMode('pct')});btn($('modes'),'가격',false,function(){setMode('px')});
+modeBtns.pct=$('modes').children[0];modeBtns.px=$('modes').children[1];
+var TOOLS=[['h','수평선'],['v','수직선'],['t','추세선'],['f','피보'],['r','사각형'],['m','재기'],['e','지우개']];
+TOOLS.forEach(function(t){toolBtns[t[0]]=btn($('tools'),t[1],false,function(){setTool(state.tool===t[0]?null:t[0])})});
+btn($('tools'),'되돌리기',false,function(){var p=panels[state.last];if(p&&p.draws.length){p.draws.pop();sv('bp-draw-v1-'+p.sym.k,p.draws);p.draw()}});
+btn($('tools'),'전체삭제',false,function(){panels.forEach(function(p){p.draws=[];p.meas=null;sv('bp-draw-v1-'+p.sym.k,[]);p.draw()})});
+$('reset').onclick=function(){panels.forEach(function(p){p.chart.timeScale().fitContent();p.chart.priceScale('right').applyOptions({autoScale:true})})};
+function mark(map,key){Object.keys(map).forEach(function(k){map[k].className=(k===key)?'on':''})}
+function setTool(t){state.tool=t;mark(toolBtns,t);panels.forEach(function(p){p.ov.className='ov'+(t?' act':'');p.meas=null;p.draw()})}
+function setMode(m){state.mode=m;mark(modeBtns,m);panels.forEach(function(p){p.render()})}
+
+/* ---------- 차트 패널 ---------- */
+var panels=[];
+function Panel(i,sym){
+  var self=this, root=$('cp'+i), host=root.querySelector('.host');
+  this.i=i;this.sym=sym;this.bars=[];this.base=null;this.draws=ld('bp-draw-v1-'+sym.k)||[];this.meas=null;this.root=root;
+  this.ov=root.querySelector('canvas');this.leg=root.querySelector('.leg');this.msg=root.querySelector('.cmsg');
+  var LW=window.LightweightCharts;
+  this.chart=LW.createChart(host,{width:host.clientWidth||300,height:host.clientHeight||300,
+    layout:{background:{color:'#171d27'},textColor:'#8793a6',fontSize:11},
+    grid:{vertLines:{color:'#1f2735'},horzLines:{color:'#1f2735'}},
+    rightPriceScale:{borderColor:'#2a3342'},
+    timeScale:{borderColor:'#2a3342',timeVisible:true,secondsVisible:false,rightOffset:4},
+    crosshair:{mode:LW.CrosshairMode.Normal},
+    handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true},
+    handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}});
+  this.series=this.chart.addCandlestickSeries({upColor:UP,downColor:DN,borderUpColor:UP,borderDownColor:DN,wickUpColor:UP,wickDownColor:DN});
+  new ResizeObserver(function(){self.chart.applyOptions({width:host.clientWidth,height:host.clientHeight});self.draw()}).observe(host);
+  this.chart.subscribeCrosshairMove(function(p){self.cross(p)});
+  this.chart.timeScale().subscribeVisibleLogicalRangeChange(function(){self.draw()});
+  root.addEventListener('pointerdown',function(){state.last=i},true);
+  this.initDraw();
+  setInterval(function(){self.draw()},150);
+}
+Panel.prototype.disp=function(v){return state.mode==='pct'?(v/this.base-1)*100:v};
+Panel.prototype.inv=function(v){return state.mode==='pct'?this.base*(1+v/100):v};
+Panel.prototype.fmtY=function(v){return state.mode==='pct'?pc(v):fmt(v,this.sym.dec)};
+Panel.prototype.render=function(){
+  var self=this;if(!this.bars.length)return;
+  var d=this.bars.map(function(b){return {time:b.time,open:self.disp(b.open),high:self.disp(b.high),low:self.disp(b.low),close:self.disp(b.close)}});
+  var dec=this.sym.dec;
+  this.series.applyOptions({priceFormat:{type:'custom',minMove:state.mode==='pct'?0.01:Math.pow(10,-dec),formatter:function(v){return self.fmtY(v)}}});
+  this.series.setData(d);
+  if(this.pl)this.series.removePriceLine(this.pl);
+  this.pl=this.series.createPriceLine({price:this.disp(this.base),color:'#8793a6',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'오늘 종가'});
+  this.draw();this.legend(this.bars[this.bars.length-1]);
+};
+Panel.prototype.legend=function(b){
+  if(!b)return;var c=this.inv(this.disp(b.close)),r=(b.close/this.base-1)*100,cls=r>=0?'up':'dn';
+  this.leg.innerHTML='<b>'+esc(this.sym.name)+'</b> <span class="mu">'+esc(state.tf)+' · '+esc(kst(b.time))+'</span><br>'+
+    '<span class="mu">시</span> '+fmt(b.open,this.sym.dec)+' <span class="mu">고</span> '+fmt(b.high,this.sym.dec)+' <span class="mu">저</span> '+fmt(b.low,this.sym.dec)+' <span class="mu">종</span> <b>'+fmt(b.close,this.sym.dec)+'</b> '+
+    '<span class="'+cls+'">('+pc(r)+')</span>';
+};
+Panel.prototype.cross=function(p){
+  if(!p||!p.time||!this.bars.length){this.legend(this.bars[this.bars.length-1]);return}
+  var t=p.time,lo=0,hi=this.bars.length-1;
+  while(lo<hi){var m=(lo+hi)>>1;if(this.bars[m].time<t)lo=m+1;else hi=m}
+  var b=this.bars[lo];if(b&&b.time===t)this.legend(b)
+};
+Panel.prototype.live=function(price){
+  if(!this.bars.length||!(price>0))return;
+  var step=TFS[state.tf],nowS=Math.floor(Date.now()/1000)+SH,start=nowS-nowS%step,l=this.bars[this.bars.length-1];
+  if(start>l.time){l={time:start,open:price,high:price,low:price,close:price};this.bars.push(l)}
+  else{l.close=price;if(price>l.high)l.high=price;if(price<l.low)l.low=price}
+  this.series.update({time:l.time,open:this.disp(l.open),high:this.disp(l.high),low:this.disp(l.low),close:this.disp(l.close)});
+  this.legend(l);
+};
+Panel.prototype.load=function(){
+  var self=this,step=TFS[state.tf],n=state.tf==='1d'?400:500,mySeq=this.seq=(this.seq||0)+1;
+  this.msg.style.display='flex';this.msg.textContent='불러오는 중…';
+  return fetch('https://api.backpack.exchange/api/v1/klines?symbol='+self.sym.k+'&interval='+state.tf+'&startTime='+(Math.floor(Date.now()/1000)-n*step))
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
+    .then(function(j){
+      if(mySeq!==self.seq)return;
+      var bars=j.map(function(x){return {time:Math.floor(Date.parse(String(x.start).replace(' ','T')+'Z')/1000)+SH,open:+x.open,high:+x.high,low:+x.low,close:+x.close}})
+        .filter(function(b){return isFinite(b.open)&&isFinite(b.close)&&isFinite(b.high)&&isFinite(b.low)}).sort(function(a,b){return a.time-b.time});
+      if(!bars.length)throw new Error('empty');
+      self.bars=bars;self.base=bars[bars.length-1].close;self.msg.style.display='none';
+      self.render();self.chart.timeScale().fitContent();
+    }).catch(function(e){self.msg.style.display='flex';self.msg.textContent='차트를 불러오지 못했어요 ('+e.message+')'});
+};
+
+/* ---------- 그리기 ---------- */
+Panel.prototype.idxAt=function(x){
+  var l=this.chart.timeScale().coordinateToLogical(x);if(l==null)return null;
+  return Math.max(0,Math.min(this.bars.length-1,Math.round(l)))};
+Panel.prototype.xOf=function(t){
+  var b=this.bars,lo=0,hi=b.length-1;if(!b.length)return null;
+  while(lo<hi){var m=(lo+hi)>>1;if(b[m].time<t)lo=m+1;else hi=m}
+  return this.chart.timeScale().logicalToCoordinate(lo)};
+Panel.prototype.yOf=function(p){return this.series.priceToCoordinate(this.disp(p))};
+Panel.prototype.pt=function(e){
+  var r=this.ov.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,i=this.idxAt(x),pr=this.series.coordinateToPrice(y);
+  if(i==null||pr==null)return null;return {t:this.bars[i].time,p:this.inv(pr),i:i}};
+Panel.prototype.initDraw=function(){
+  var self=this,ov=this.ov,cur=null;
+  ov.addEventListener('pointerdown',function(e){
+    if(!state.tool)return;state.last=self.i;var p=self.pt(e);if(!p)return;
+    try{ov.setPointerCapture(e.pointerId)}catch(_){}
+    if(state.tool==='e'){self.erase(e);return}
+    if(state.tool==='h'||state.tool==='v'){self.draws.push({k:state.tool,a:{t:p.t,p:p.p}});sv('bp-draw-v1-'+self.sym.k,self.draws);self.draw();return}
+    cur={k:state.tool,a:{t:p.t,p:p.p,i:p.i},b:{t:p.t,p:p.p,i:p.i}};self.meas=state.tool==='m'?cur:null;self.cur=cur;self.draw();
+  });
+  ov.addEventListener('pointermove',function(e){if(!cur)return;var p=self.pt(e);if(!p)return;cur.b={t:p.t,p:p.p,i:p.i};self.draw()});
+  function end(){
+    if(!cur)return;var c=cur;cur=null;self.cur=null;
+    if(c.k!=='m'&&(c.a.t!==c.b.t||c.a.p!==c.b.p)){delete c.a.i;delete c.b.i;self.draws.push(c);sv('bp-draw-v1-'+self.sym.k,self.draws)}
+    self.draw();
+  }
+  ov.addEventListener('pointerup',end);ov.addEventListener('pointercancel',end);
+};
+Panel.prototype.dist=function(d,x,y){
+  var a=d.a,b=d.b,ax=this.xOf(a.t),ay=this.yOf(a.p),bx=b?this.xOf(b.t):0,by=b?this.yOf(b.p):0,W=this.ov.clientWidth;
+  if(d.k==='h')return ay==null?1e9:Math.abs(y-ay);
+  if(d.k==='v')return ax==null?1e9:Math.abs(x-ax);
+  if(ax==null||ay==null||bx==null||by==null)return 1e9;
+  if(d.k==='t'){var dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/L)):0;return Math.hypot(x-(ax+t*dx),y-(ay+t*dy))}
+  if(d.k==='r'){var x1=Math.min(ax,bx),x2=Math.max(ax,bx),y1=Math.min(ay,by),y2=Math.max(ay,by);
+    if(x>=x1&&x<=x2&&y>=y1&&y<=y2)return Math.min(x-x1,x2-x,y-y1,y2-y)*0+4;return Math.max(x1-x,x-x2,0)+Math.max(y1-y,y-y2,0)}
+  if(d.k==='f'){var m=1e9;[0,.236,.382,.5,.618,.786,1].forEach(function(q){var yy=this.yOf(b.p+(a.p-b.p)*q);if(yy!=null&&x>=Math.min(ax,bx)-6&&x<=W)m=Math.min(m,Math.abs(y-yy))},this);return m}
+  return 1e9};
+Panel.prototype.erase=function(e){
+  var r=this.ov.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,best=-1,bd=12;
+  for(var i=0;i<this.draws.length;i++){var d=this.dist(this.draws[i],x,y);if(d<bd){bd=d;best=i}}
+  if(best>=0){this.draws.splice(best,1);sv('bp-draw-v1-'+this.sym.k,this.draws);this.draw()}};
+Panel.prototype.draw=function(){
+  var ov=this.ov,W=ov.clientWidth,H=ov.clientHeight,dpr=window.devicePixelRatio||1;
+  if(ov.width!==Math.round(W*dpr)||ov.height!==Math.round(H*dpr)){ov.width=Math.round(W*dpr);ov.height=Math.round(H*dpr)}
+  var c=ov.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  if(!this.bars.length||!this.base)return;
+  var self=this,list=this.draws.slice();if(this.cur&&this.cur.k!=='m')list.push(this.cur);
+  c.font='11px sans-serif';c.lineWidth=1.5;
+  list.forEach(function(d){
+    var a=d.a,b=d.b,ax=self.xOf(a.t),ay=self.yOf(a.p),bx=b?self.xOf(b.t):null,by=b?self.yOf(b.p):null;
+    c.strokeStyle='#f2b84b';c.fillStyle='#f2b84b';
+    if(d.k==='h'&&ay!=null){c.beginPath();c.moveTo(0,ay);c.lineTo(W,ay);c.stroke();c.fillText(fmt(a.p,self.sym.dec)+' ('+pc((a.p/self.base-1)*100)+')',6,ay-4)}
+    else if(d.k==='v'&&ax!=null){c.beginPath();c.moveTo(ax,0);c.lineTo(ax,H);c.stroke()}
+    else if(ax!=null&&ay!=null&&bx!=null&&by!=null){
+      if(d.k==='t'){c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke()}
+      else if(d.k==='r'){c.fillStyle='rgba(242,184,75,.12)';c.fillRect(Math.min(ax,bx),Math.min(ay,by),Math.abs(bx-ax),Math.abs(by-ay));c.strokeRect(Math.min(ax,bx),Math.min(ay,by),Math.abs(bx-ax),Math.abs(by-ay))}
+      else if(d.k==='f'){[0,.236,.382,.5,.618,.786,1].forEach(function(q){var p=b.p+(a.p-b.p)*q,y=self.yOf(p);if(y==null)return;
+        c.globalAlpha=.85;c.beginPath();c.moveTo(Math.min(ax,bx),y);c.lineTo(W,y);c.stroke();c.globalAlpha=1;c.fillText(q+' · '+fmt(p,self.sym.dec),Math.min(ax,bx)+4,y-3)})}
+    }
+  });
+  var m=this.meas;
+  if(m){var ax=this.xOf(m.a.t),ay=this.yOf(m.a.p),bx=this.xOf(m.b.t),by=this.yOf(m.b.p);
+    if(ax!=null&&ay!=null&&bx!=null&&by!=null){var r=(m.b.p/m.a.p-1)*100,col=r>=0?UP:DN;
+      c.fillStyle=r>=0?'rgba(229,72,77,.15)':'rgba(76,141,255,.15)';c.strokeStyle=col;
+      c.fillRect(Math.min(ax,bx),Math.min(ay,by),Math.abs(bx-ax),Math.abs(by-ay));c.strokeRect(Math.min(ax,bx),Math.min(ay,by),Math.abs(bx-ax),Math.abs(by-ay));
+      var txt=pc(r)+' · '+Math.abs(m.b.i-m.a.i)+'봉 · '+fmt(m.b.p-m.a.p,self.sym.dec);c.fillStyle=col;
+      var tw=c.measureText(txt).width+12,tx=Math.max(2,Math.min(W-tw-2,(ax+bx)/2-tw/2)),ty=Math.max(2,Math.min(ay,by)-24);
+      c.fillRect(tx,ty,tw,18);c.fillStyle='#fff';c.fillText(txt,tx+6,ty+13)}}
+};
+panels=SYMS.map(function(s,i){return new Panel(i,s)});
+function reloadAll(){return Promise.all(panels.map(function(p){return p.load()}))}
+
+/* ---------- 실시간 시세 (웹소켓 + 폴링 보정) ---------- */
+var q={};          // 심볼별 {p,o}
+var lastFeed=0,ws=null;
+function onTick(sym,p,o){
+  if(!(p>0))return;q[sym]={p:p,o:(o>0?o:(q[sym]&&q[sym].o))};lastFeed=Date.now();
+  panels.forEach(function(pn){if(pn.sym.k===sym)pn.live(p)});renderStats();
+}
+function connect(){
+  try{ws=new WebSocket('wss://ws.backpack.exchange')}catch(e){return}
+  ws.onopen=function(){ws.send(JSON.stringify({method:'SUBSCRIBE',params:SYMS.map(function(s){return 'ticker.'+s.k})}))};
+  ws.onmessage=function(e){var m;try{m=JSON.parse(e.data).data}catch(_){return}if(m&&m.s&&m.c)onTick(m.s,+m.c,+m.o)};
+  ws.onclose=function(){setTimeout(connect,3000)};ws.onerror=function(){try{ws.close()}catch(_){}};
+}
+function poll(){
+  if(Date.now()-lastFeed<20000)return;
+  SYMS.forEach(function(s){fetch('https://api.backpack.exchange/api/v1/ticker?symbol='+s.k).then(function(r){return r.json()}).then(function(j){onTick(s.k,+j.lastPrice,+j.firstPrice)}).catch(function(){})});
+}
+setInterval(poll,10000);
+setInterval(function(){var el=$('live'),age=Date.now()-lastFeed;
+  if(lastFeed&&age<20000){el.textContent='● LIVE';el.className='live on'}else{el.textContent=lastFeed?'● 지연':'연결 중…';el.className='live '+(lastFeed?'off':'')}},1000);
+
+/* ---------- 공급·스테이킹 데이터 ---------- */
+var SUP={circ:SNAP.circ,total:SNAP.total,staked:SNAP.staked,note:'공식 페이지 '+SNAP.asof+' 스냅샷'};
+var daily={};   // 일봉 지표
+function renderStats(){
+  var bp=q.BP_USDC,box=$('stats');if(!bp){return}
+  var p=bp.p,ch=bp.o>0?(p/bp.o-1)*100:null,mc=p*SUP.circ,fdv=p*SUP.total,st=SUP.staked/SUP.circ*100;
+  var ath=daily.BP_USDC&&daily.BP_USDC.ath,dd=ath?(p/ath-1)*100:null;
+  var items=[
+    ['BP 현재가','$'+fmt(p,4),ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">24h '+pc(ch)+'</small>'],
+    ['시총 (MC)','$'+fmt(mc/1e6,2)+'M','<small>유통 '+fmt(SUP.circ/1e6,0)+'M BP</small>'],
+    ['FDV','$'+fmt(fdv/1e6,2)+'M','<small>총공급 '+fmt(SUP.total/1e9,2)+'B BP</small>'],
+    ['스테이킹률',st.toFixed(1)+'%','<small>'+fmt(SUP.staked/1e6,2)+'M BP 스테이킹</small>'],
+    ['고점 대비',dd==null?'-':pc(dd),ath?'<small>ATH $'+fmt(ath,4)+'</small>':''],
+    ['BTC','$'+(q.BTC_USDC?fmt(q.BTC_USDC.p,0):'-'),q.BTC_USDC&&q.BTC_USDC.o>0?'<small class="'+(q.BTC_USDC.p>=q.BTC_USDC.o?'up':'dn')+'">24h '+pc((q.BTC_USDC.p/q.BTC_USDC.o-1)*100)+'</small>':'']
+  ];
+  box.innerHTML=items.map(function(i){return '<div class="stat"><span>'+esc(i[0])+'</span><b>'+esc(i[1])+'</b>'+i[2]+'</div>'}).join('');
+  renderCheck();
+}
+function rsi(c,n){if(c.length<n+1)return null;var g=0,l=0,i,d;for(i=1;i<=n;i++){d=c[i]-c[i-1];if(d>=0)g+=d;else l-=d}g/=n;l/=n;
+  for(i=n+1;i<c.length;i++){d=c[i]-c[i-1];g=(g*(n-1)+(d>0?d:0))/n;l=(l*(n-1)+(d<0?-d:0))/n}return l===0?100:100-100/(1+g/l)}
+function sma(c,n){if(c.length<n)return null;var s=0;for(var i=c.length-n;i<c.length;i++)s+=c[i];return s/n}
+function loadDaily(){
+  return Promise.all(SYMS.map(function(s){
+    return fetch('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-400*86400)).then(function(r){return r.json()}).then(function(j){
+      var c=j.map(function(x){return +x.close}).filter(isFinite),h=j.map(function(x){return +x.high}).filter(isFinite);
+      daily[s.k]={c:c,ath:h.length?Math.max.apply(null,h):null,rsi:rsi(c,14),s50:sma(c,50),s200:sma(c,200),
+        d30:c.length>30?(c[c.length-1]/c[c.length-31]-1)*100:null,d7:c.length>7?(c[c.length-1]/c[c.length-8]-1)*100:null,n:c.length};
+    }).catch(function(){})}));
+}
+function renderCheck(){
+  var bp=daily.BP_USDC,btc=daily.BTC_USDC,p=q.BP_USDC&&q.BP_USDC.p;if(!bp||!p)return;
+  var rows=[],g=0,n=0,w=0;
+  function add(name,val,tone,txt){rows.push([name,val,tone,txt]);if(tone==='ok')g++;else if(tone==='bad')w++;else n++}
+  if(bp.rsi!=null)add('RSI(14, 일봉)',bp.rsi.toFixed(1),bp.rsi<35?'ok':bp.rsi>70?'bad':'warn',bp.rsi<35?'과매도권':bp.rsi>70?'과열권':'중립');
+  if(bp.s50)add('50일선 대비',pc((p/bp.s50-1)*100),p>=bp.s50?'ok':'bad',p>=bp.s50?'상승 추세(선 위)':'추세 약세(선 아래)');
+  if(bp.s200)add('200일선 대비',pc((p/bp.s200-1)*100),p>=bp.s200?'ok':'bad',p>=bp.s200?'장기 추세 위':'장기 추세 아래');
+  else add('200일선 대비','데이터 부족','warn','상장 후 기간이 짧음');
+  if(bp.ath){var dd=(p/bp.ath-1)*100;add('고점 대비 낙폭',pc(dd),dd>-15?'bad':dd<-40?'ok':'warn',dd>-15?'고점 근접(추격 주의)':dd<-40?'깊은 조정':'중간 구간')}
+  if(bp.d30!=null&&btc&&btc.d30!=null){var rs=bp.d30-btc.d30;add('30일 BTC 대비 상대강도',(rs>0?'+':'')+rs.toFixed(1)+'%p',rs>0?'ok':'bad',rs>0?'BTC보다 강함':'BTC보다 약함')}
+  var st=SUP.staked/SUP.circ*100;add('스테이킹률',st.toFixed(1)+'%',st>=50?'ok':st<30?'bad':'warn',st>=50?'유통 물량 잠김':st<30?'낮음':'보통');
+  var circR=SUP.circ/SUP.total*100;add('유통/총공급',circR.toFixed(0)+'%',circR<30?'bad':'ok',circR<30?'추가 해제 시 희석 여지 큼':'희석 부담 낮음');
+  $('chk').innerHTML=rows.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td><span class="tag '+r[2]+'">'+esc(r[3])+'</span></td></tr>'}).join('');
+  var v=w>=3?'관망 · 조정 대기':g>=4&&w<=1?'분할 접근 가능 구간':'중립 · 소액 분할';
+  $('verdict').innerHTML=esc(v)+' <span class="tag">긍정 '+g+' · 중립 '+n+' · 주의 '+w+'</span>';
+}
+
+/* ---------- 면허·뉴스·일정 ---------- */
+var LIC=[
+ ['UAE (두바이)','VARA VASP — 거래소 서비스 (면허번호 VL/23/07/001)','VARA / Trek Labs Ltd FZE','2023-10','ok','https://support.backpack.exchange/legal/vara-disclosures/vara-license-information'],
+ ['EU','MiFID II 투자서비스 (CIF)','CySEC(키프로스) — FTX EU 인수로 승계','2025','ok','https://solanacompass.com/news/backpack-eu-completes-eu-regulatory-trifecta-with-mica-and-payment-institution-licenses'],
+ ['EU','MiCA CASP (가상자산 서비스)','Latvijas Banka / Trek Technologies SIA','2026-05-27','ok','https://cryptobriefing.com/backpack-eu-mica-payment-licenses-bp-token/'],
+ ['EU','PSD2 결제기관 (Payment Institution)','Latvijas Banka / Trek Technologies SIA','2026-05-27','ok','https://cryptobriefing.com/backpack-eu-mica-payment-licenses-bp-token/'],
+ ['미국','CFTC 승인 — 파생상품 거래소·청산소','CFTC','2026-11-16','warn','https://coincentral.com/backpack-bp-price-pops-after-cftc-approves-us-derivatives-exchange-and-clearing-house'],
+ ['글로벌','Backpack Securities (증권 중개·토큰화 주식)','2026-06-02 출범 · 세부 면허는 공시 확인 필요','2026-06','warn','https://spendnode.io/blog/titan-announces-tokenized-stock-and-etf-trading-on-solana']
+];
+var LICST={ok:'취득·운영',warn:'승인(출시 전/확인 필요)'};
+$('lic').innerHTML=LIC.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td><a href="'+esc(safeUrl(r[5]))+'" target="_blank" rel="noopener noreferrer">'+esc(r[1])+'</a></td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td><span class="tag '+r[4]+'">'+esc(LICST[r[4]])+'</span></td></tr>'}).join('');
+
+var NEWS_FB=[
+ ['2026-12-03','Titan, 백팩 토큰화 주식·ETF 거래(Titan Equities) 출시','defiprime','https://defiprime.com/titan-equities-backpack-sunrise-rfq'],
+ ['2026-12-01','MoonPay DFlow, 백팩 토큰화 주식용 Equities API 출시','Solana Compass','https://solanacompass.com/tokens/BPxxfRCXkUVhig4HS1Lh7kZqV6SPJhzfEk4x6fVBjPCy'],
+ ['2026-11-16','백팩, 미국 CFTC 파생상품 거래소·청산소 승인 — BP 급등','CoinCentral','https://coincentral.com/backpack-bp-price-pops-after-cftc-approves-us-derivatives-exchange-and-clearing-house'],
+ ['2026-07-01','백팩 EU 3종 면허(MiCA·MiFID II·PSD2) 확보 — BP +15%','CoinAlertNews','https://coinalertnews.com/news/2026/07/01/backpack-eu-licenses-bp-surge'],
+ ['2026-05-27','백팩 EU, 라트비아 MiCA·결제기관 면허 취득','Crypto Briefing','https://cryptobriefing.com/backpack-eu-mica-payment-licenses-bp-token/']
+];
+function renderNews(list,note){
+  $('news').innerHTML=list.map(function(n){return '<li><a href="'+esc(safeUrl(n.u))+'" target="_blank" rel="noopener noreferrer">'+esc(n.t)+'</a><div class="m">'+esc(n.d)+(n.s?' · '+esc(n.s):'')+'</div></li>'}).join('')||'<li class="mu">뉴스가 없어요</li>';
+  $('newsnote').textContent=note;
+}
+renderNews(NEWS_FB.map(function(x){return {d:x[0],t:x[1],s:x[2],u:x[3]}}),'자동 수집 전 기본 목록 (수동 정리)');
+
+var SCH=[
+ ['2026-02-23','지분 20%를 1년 스테이킹 참여자에게 교환 제공 발표','done'],
+ ['2026-03-23','TGE — 250M BP 에어드롭, 스테이킹 시작','done'],
+ ['2026-05-27','EU MiCA·결제기관 면허 취득','done'],
+ ['2026-06-02','Backpack Securities(증권 사업) 출범','done'],
+ ['2026-11-16','미국 CFTC 거래소·청산소 승인','done'],
+ ['2026-12-03','Titan Equities — 백팩 토큰화 주식 거래 연동','done'],
+ ['2027-03-23','TGE 첫 스테이커 1년 도달 — 지분 교환 기본 자격 시작(추정: 1년 스테이킹 조건 기준)','up'],
+ [null,'Pre-IPO 375M BP — 규제·제품·시장 마일스톤 달성 시 단계 해제','tbd'],
+ [null,'미국 파생상품 거래소 출시 (날짜 미발표)','tbd'],
+ [null,'IPO / 지분 교환 실행 (날짜 미정) · Post-IPO 375M은 IPO 1년 뒤까지 락업','tbd']
+];
+(function(){
+  var today=new Date().toISOString().slice(0,10),td=Date.parse(today);
+  $('sch').innerHTML=SCH.map(function(r){
+    var tag,d=r[0]?r[0]:'날짜 미정';
+    if(r[2]==='done')tag='<span class="tag ok">완료</span>';
+    else if(r[2]==='up'){var n=Math.ceil((Date.parse(r[0])-td)/864e5);tag='<span class="tag go">D-'+n+'</span>'}
+    else tag='<span class="tag warn">예정</span>';
+    return '<li>'+tag+' <b>'+esc(d)+'</b><div class="m">'+esc(r[1])+'</div></li>'}).join('');
+})();
+
+/* ---------- 토큰 구조 바 ---------- */
+$('seg').innerHTML='<div style="width:25%;background:#2fbf71">TGE 25%</div><div style="width:37.5%;background:#f2b84b">Pre-IPO 37.5%</div><div style="width:37.5%;background:#8793a6">Post-IPO 37.5%</div>';
+
+/* ---------- 서버 데이터(유통량·스테이킹·뉴스) ---------- */
+function loadServer(){
+  return fetch(DATA_URL+'?t='+Math.floor(Date.now()/300000)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){
+    if(j.circ>1e6&&j.total>=j.circ)SUP.circ=j.circ,SUP.total=j.total;
+    if(j.staked>1e5&&j.staked<=SUP.circ*1.01)SUP.staked=j.staked;
+    SUP.note='공식 페이지 '+(j.updated||'').slice(0,16).replace('T',' ')+' UTC';
+    if(Array.isArray(j.news)&&j.news.length)renderNews(j.news.slice(0,12).map(function(n){return {d:String(n.d||'').slice(0,10),t:n.t,s:n.s,u:n.u}}),'Google News RSS 자동 수집 · '+(j.updated||'').slice(0,16).replace('T',' ')+' UTC');
+    $('upd').textContent='유통·스테이킹: '+SUP.note;
+  }).catch(function(){$('upd').textContent='유통·스테이킹: '+SUP.note+' (자동 갱신 대기)'});
+}
+
+connect();
+poll();
+reloadAll();
+loadDaily().then(renderStats);
+loadServer().then(renderStats);
+renderStats();
+})();
+</script>
+<script src="/nav/tabs.js?v=15"></script>
+</body>
+</html>
