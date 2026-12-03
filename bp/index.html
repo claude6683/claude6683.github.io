@@ -255,7 +255,7 @@ Panel.prototype.live=function(price){
 };
 Panel.prototype.load=function(){
   var self=this,step=TFS[state.tf],n=state.tf==='1d'?400:500,mySeq=this.seq=(this.seq||0)+1;
-  this.msg.style.display='flex';this.msg.textContent='불러오는 중…';
+  this.bars=[];this.msg.style.display='flex';this.msg.textContent='불러오는 중…';
   return getJ('https://api.backpack.exchange/api/v1/klines?symbol='+self.sym.k+'&interval='+state.tf+'&startTime='+(Math.floor(Date.now()/1000)-n*step))
     .then(function(j){
       if(mySeq!==self.seq)return;
@@ -281,6 +281,7 @@ Panel.prototype.pt=function(e){
   if(i==null||pr==null)return null;return {t:this.bars[i].time,p:this.inv(pr),i:i}};
 Panel.prototype.initDraw=function(){
   var self=this,ov=this.ov,cur=null;
+  ov.addEventListener('wheel',function(e){var old=ov.style.pointerEvents;ov.style.pointerEvents='none';var t=document.elementFromPoint(e.clientX,e.clientY);ov.style.pointerEvents=old;if(t&&t!==ov){e.preventDefault();t.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,clientX:e.clientX,clientY:e.clientY,deltaX:e.deltaX,deltaY:e.deltaY,deltaMode:e.deltaMode}))}},{passive:false});
   ov.addEventListener('pointerdown',function(e){
     if(!state.tool)return;state.last=self.i;var p=self.pt(e);if(!p)return;
     try{ov.setPointerCapture(e.pointerId)}catch(_){}
@@ -349,7 +350,7 @@ function onTick(sym,p,o){
   panels.forEach(function(pn){if(pn.sym.k===sym)pn.live(p)});renderStats();
 }
 function connect(){
-  try{ws=new WebSocket('wss://ws.backpack.exchange')}catch(e){return}
+  try{ws=new WebSocket('wss://ws.backpack.exchange')}catch(e){setTimeout(connect,5000);return}
   ws.onopen=function(){ws.send(JSON.stringify({method:'SUBSCRIBE',params:SYMS.map(function(s){return 'ticker.'+s.k})}))};
   ws.onmessage=function(e){var m;try{m=JSON.parse(e.data).data}catch(_){return}if(m&&m.s&&m.c)onTick(m.s,+m.c,+m.o)};
   ws.onclose=function(){setTimeout(connect,3000)};ws.onerror=function(){try{ws.close()}catch(_){}};
@@ -463,7 +464,7 @@ function loadServer(){
   return fetch(DATA_URL+'?t='+Math.floor(Date.now()/300000)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){
     if(j.circ>1e6&&j.total>=j.circ)SUP.circ=j.circ,SUP.total=j.total;
     if(j.staked>1e5&&j.staked<=SUP.circ*1.01)SUP.staked=j.staked;
-    SUP.note='공식 페이지 '+(j.updated||'').slice(0,16).replace('T',' ')+' UTC';
+    SUP.note=j.supply_ok?'공식 페이지 '+(j.supply_updated||j.updated||'').slice(0,16).replace('T',' ')+' UTC':'스냅샷 '+SNAP.asof+' (자동 수집 실패, 이전 값 유지)';
     if(Array.isArray(j.news)&&j.news.length)renderNews(j.news.slice(0,12).map(function(n){return {d:String(n.d||'').slice(0,10),t:n.t,s:n.s,u:n.u}}),'Google News RSS 자동 수집 · '+(j.updated||'').slice(0,16).replace('T',' ')+' UTC');
     $('upd').textContent='유통·스테이킹: '+SUP.note;
   }).catch(function(){$('upd').textContent='유통·스테이킹: '+SUP.note+' (자동 갱신 대기)'});

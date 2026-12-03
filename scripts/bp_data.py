@@ -103,7 +103,8 @@ def main():
         "circ": sc.get("circ", old.get("circ")),
         "total": sc.get("total", old.get("total")),
         "staked": sc.get("staked", old.get("staked")),
-        "supply_ok": bool(sc),
+        "supply_ok": bool(sc.get("circ") and sc.get("staked")),
+        "supply_updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if sc.get("circ") and sc.get("staked") else old.get("supply_updated"),
         "news": news() or old.get("news", []),
     }
     json.dump(res, open("bp.json", "w", encoding="utf-8"), ensure_ascii=False)
