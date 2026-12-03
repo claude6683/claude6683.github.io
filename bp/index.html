@@ -35,6 +35,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .cp canvas.ov.act{pointer-events:auto;touch-action:none;cursor:crosshair}
 .leg{position:absolute;left:8px;top:6px;z-index:4;pointer-events:none;font-size:12px;line-height:1.45;max-width:calc(100% - 80px);text-shadow:0 0 4px #10141b,0 0 4px #10141b}
 .leg b{font-size:13px}
+.pw{position:absolute;right:70px;top:4px;z-index:4;pointer-events:none;font-size:clamp(20px,5.5vw,28px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-shadow:0 0 6px #10141b,0 0 6px #10141b;background:none}
 .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mu);z-index:2;pointer-events:none;text-align:center;padding:12px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -77,8 +78,8 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
       <button id="reset">초기화</button>
     </div>
     <div class="charts">
-      <div class="cp" id="cp0"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="cmsg">불러오는 중…</div></div>
-      <div class="cp" id="cp1"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="cmsg">불러오는 중…</div></div>
+      <div class="cp" id="cp0"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
+      <div class="cp" id="cp1"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
     </div>
     <p class="note">기본은 가격 모드, [%]는 불러온 시점 가격 대비 변화율. 휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 시간은 KST. 시세 출처: Backpack Exchange (BP_USDC · BTC_USDC, USDC≈USD).</p>
   </div>
@@ -202,7 +203,7 @@ var panels=[];
 function Panel(i,sym){
   var self=this, root=$('cp'+i), host=root.querySelector('.host');
   this.i=i;this.sym=sym;this.bars=[];this.base=null;this.draws=ld('bp-draw-v1-'+sym.k)||[];this.meas=null;this.root=root;
-  this.ov=root.querySelector('canvas');this.leg=root.querySelector('.leg');this.msg=root.querySelector('.cmsg');
+  this.ov=root.querySelector('canvas');this.leg=root.querySelector('.leg');this.pw=root.querySelector('.pw');this.msg=root.querySelector('.cmsg');
   var LW=window.LightweightCharts;
   this.chart=LW.createChart(host,{width:host.clientWidth||300,height:host.clientHeight||300,
     layout:{background:{color:'#171d27'},textColor:'#8793a6',fontSize:11},
@@ -229,8 +230,11 @@ Panel.prototype.render=function(){
   var dec=this.sym.dec;
   this.series.applyOptions({priceFormat:{type:'custom',minMove:state.mode==='pct'?0.01:Math.pow(10,-dec),formatter:function(v){return self.fmtY(v)}}});
   this.series.setData(d);
-  this.draw();this.legend(this.bars[this.bars.length-1]);
+  this.draw();this.legend(this.bars[this.bars.length-1]);this.price();
 };
+Panel.prototype.price=function(){
+  var l=this.bars[this.bars.length-1];if(!l)return;var qq=q[this.sym.k],up=(qq&&qq.o>0)?l.close>=qq.o:l.close>=l.open;
+  this.pw.textContent=fmt(l.close,this.sym.dec);this.pw.style.color=up?UP:DN};
 Panel.prototype.legend=function(b){
   if(!b)return;var c=this.inv(this.disp(b.close)),r=(b.close/this.base-1)*100,cls=r>=0?'up':'dn';
   this.leg.innerHTML='<b>'+esc(this.sym.name)+'</b> <span class="mu">'+esc(state.tf)+' · '+esc(kst(b.time))+'</span><br>'+
@@ -249,7 +253,7 @@ Panel.prototype.live=function(price){
   if(start>l.time){l={time:start,open:price,high:price,low:price,close:price};this.bars.push(l)}
   else{l.close=price;if(price>l.high)l.high=price;if(price<l.low)l.low=price}
   this.series.update({time:l.time,open:this.disp(l.open),high:this.disp(l.high),low:this.disp(l.low),close:this.disp(l.close)});
-  this.legend(l);
+  this.legend(l);this.price();
 };
 Panel.prototype.load=function(){
   var self=this,step=TFS[state.tf],n=state.tf==='1d'?400:500,mySeq=this.seq=(this.seq||0)+1;
