@@ -35,7 +35,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .leg b{font-size:13px}
 .pw{position:absolute;left:8px;top:44px;z-index:4;pointer-events:none;font-size:clamp(15px,2.4vw,22px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
 .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mu);z-index:2;pointer-events:none;text-align:center;padding:12px}
-.rh{height:18px;margin-top:4px;border-radius:6px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;background:#1b2330;border:1px solid var(--line)}
+.rh{height:28px;margin-top:4px;border-radius:6px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;background:#1b2330;border:1px solid var(--line)}
 .rh:hover,.rh.drag{border-color:var(--gold)}
 .rh i{display:block;width:44px;height:4px;border-radius:2px;background:var(--mu)}
 .rh.drag i{background:var(--gold)}
@@ -174,7 +174,7 @@ var panels=[],q={up:{},bn:{},prev:{},fx:null},lastFeed=0;
 function Panel(i,cfg){
   var self=this,root=$('cp'+i),host=root.querySelector('.host'),LW=window.LightweightCharts;
   this.i=i;this.coin=cfg.coin||null;this.line=!cfg.coin;this.key=cfg.coin?cfg.coin.id:'PREM';
-  this.bars=[];this.base=null;this.draws=ld('bth-draw-v1-'+this.key)||[];this.meas=null;this.root=root;this.pl=null;
+  this.bars=[];this.base=null;this.draws=(function(d){return Array.isArray(d)?d:[]})(ld('bth-draw-v1-'+this.key));this.meas=null;this.root=root;this.pl=null;
   this.ov=root.querySelector('canvas');this.leg=root.querySelector('.leg');this.pw=root.querySelector('.pw');this.msg=root.querySelector('.cmsg');
   this.chart=LW.createChart(host,{width:host.clientWidth||300,height:host.clientHeight||300,
     layout:{background:{color:'#171d27'},textColor:'#8793a6',fontSize:11},
@@ -357,7 +357,7 @@ function buildPrem(bn,fx){
 }
 function reloadAll(){
   var tf=state.tf,seq=++loadSeq;
-  panels.forEach(function(p){p.bars=[];p.msg.style.display='flex';p.msg.textContent='불러오는 중…'});
+  panels.forEach(function(p){p.bars=[];p.meas=null;if(p.line){COINS.forEach(function(c){p.sers[c.id].setData([])})}else p.series.setData([]);p.draw();p.msg.style.display='flex';p.msg.textContent='불러오는 중…'});
   var pu=upBars(COINS[0],tf).then(function(a){return sleep(250).then(function(){return upBars(COINS[1],tf)}).then(function(b){return [a,b]})}).then(function(res){
     if(seq!==loadSeq)return null;
     COINS.forEach(function(c,i){CD[c.id]=res[i]});
