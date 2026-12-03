@@ -34,6 +34,19 @@ def scrape():
             v = num(m.group(1)) if m else None
             if v and 1e6 <= v <= 5e9:
                 out[key] = v
+        if "circ" not in out:
+            m = re.search(r"Circulat\w*(?:\s*Supply)?[^\d]{0,25}([\d.,]+\s*[MBK])", t, re.I) or \
+                re.search(r"([\d.,]+\s*[MBK])\s*(?:BP)?\s*Circulat", t, re.I)
+            v = num(m.group(1)) if m else None
+            if v and 1e6 <= v <= 5e9:
+                out["circ"] = v
+        if "circ" not in out and "staked" in out:
+            m = re.search(r"([\d.]+)\s*%\s*of\s*circulating", t, re.I)
+            if m and 1 < float(m.group(1)) <= 100:
+                out["circ"] = round(out["staked"] / (float(m.group(1)) / 100), -4)
+        if "circ" not in out:
+            i = t.lower().find("circul")
+            print("circ not found; snippet:", t[max(0, i - 80):i + 120] if i >= 0 else "(no 'circul')", file=sys.stderr)
     except Exception as e:
         print("scrape fail:", e, file=sys.stderr)
     return out
@@ -52,6 +65,8 @@ def news():
                 if not title or not link.startswith(("http://", "https://")):
                     continue
                 if not re.search(r"backpack|백팩", title, re.I):
+                    continue
+                if re.search(r"statistics|price prediction|trust score|how to buy|가격 전망", title, re.I):
                     continue
                 try:
                     dt = parsedate_to_datetime(it.findtext("pubDate")).astimezone(timezone.utc)
