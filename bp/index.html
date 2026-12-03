@@ -83,15 +83,6 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
     <p class="note">기본은 가격 모드, [%]는 불러온 시점 가격 대비 변화율. 휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 시간은 KST. 시세 출처: Backpack Exchange (BP_USDC · BTC_USDC, USDC≈USD).</p>
   </div>
 
-  <div class="sec">
-    <h2>면허 현황</h2>
-    <div class="tbl"><table>
-      <thead><tr><th>관할</th><th>면허·승인</th><th>규제기관 / 법인</th><th>시점</th><th>상태</th></tr></thead>
-      <tbody id="lic"></tbody>
-    </table></div>
-    <p class="note">공식 면허번호는 백팩 공시 페이지로 확인. 위 표는 공개 보도·공시를 정리한 것이며 면허 범위·지역 제한은 수시로 바뀔 수 있어요.</p>
-  </div>
-
   <div class="two">
     <div class="sec">
       <h2>실시간 뉴스</h2>
@@ -156,6 +147,15 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
       </ul>
       <p class="note">※ 지표 기반 일반 분석이며 투자 조언이 아니에요(저는 투자자문업자가 아님). 매수·매도 판단과 책임은 본인에게 있어요.</p>
     </div>
+  </div>
+
+  <div class="sec">
+    <h2>면허 현황</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>관할</th><th>면허·승인</th><th>규제기관 / 법인</th><th>시점</th><th>상태</th></tr></thead>
+      <tbody id="lic"></tbody>
+    </table></div>
+    <p class="note">공식 면허번호는 백팩 공시 페이지로 확인. 위 표는 공개 보도·공시를 정리한 것이며 면허 범위·지역 제한은 수시로 바뀔 수 있어요.</p>
   </div>
 
   <p class="note" style="margin-top:14px">데이터: Backpack Exchange 공개 API(시세·차트), backpack.exchange/bp(유통량·스테이킹), Google News RSS(헤드라인). 시총 = 현재가 × 유통량, FDV = 현재가 × 총공급.</p>
@@ -446,7 +446,9 @@ var SCH=[
 ];
 (function(){
   var today=new Date().toISOString().slice(0,10),td=Date.parse(today);
-  $('sch').innerHTML=SCH.map(function(r){
+  var up=SCH.filter(function(r){return r[2]!=='done'}).sort(function(a,b){return (a[0]||'9999')<(b[0]||'9999')?-1:1});   // 예정: 가까운 날짜 먼저, 날짜 미정은 그 뒤
+  var dn=SCH.filter(function(r){return r[2]==='done'}).sort(function(a,b){return a[0]<b[0]?1:-1});                       // 완료: 최신 날짜가 위
+  $('sch').innerHTML=up.concat(dn).map(function(r){
     var tag,d=r[0]?r[0]:'날짜 미정';
     if(r[2]==='done')tag='<span class="tag ok">완료</span>';
     else if(r[2]==='up'){var n=Math.ceil((Date.parse(r[0])-td)/864e5);tag='<span class="tag go">D-'+n+'</span>'}
