@@ -31,32 +31,45 @@ async def main():
         "burner", "-", "-", "-", cookies=f"auth_token={token}; ct0={ct0}"
     )
 
+    try:
+        for a in await api.pool.accounts_info():
+            print("계정 상태: active=%s locks=%s error=%s" % (a["active"], a.get("locks"), a.get("error_msg")))
+    except Exception as e:
+        print("계정 상태 조회 실패:", type(e).__name__)
+
     seen = {}
     ok_queries = 0
+
+    async def run_query(qd):
+        n = 0
+        async for t in api.search(qd["q"], limit=per):
+            n += 1
+            if t.id in seen:
+                continue
+            seen[t.id] = {
+                "id": str(t.id),
+                "group": qd["group"],
+                "user": t.user.username,
+                "name": t.user.displayname,
+                "text": t.rawContent,
+                "created": t.date.astimezone(datetime.timezone.utc).isoformat(),
+                "views": int(t.viewCount or 0),
+                "likes": int(t.likeCount or 0),
+                "rts": int(t.retweetCount or 0),
+                "replies": int(t.replyCount or 0),
+                "url": t.url,
+            }
+        return n
+
     for qd in cfg["queries"]:
         try:
-            n = 0
-            async for t in api.search(qd["q"], limit=per):
-                n += 1
-                if t.id in seen:
-                    continue
-                seen[t.id] = {
-                    "id": str(t.id),
-                    "group": qd["group"],
-                    "user": t.user.username,
-                    "name": t.user.displayname,
-                    "text": t.rawContent,
-                    "created": t.date.astimezone(datetime.timezone.utc).isoformat(),
-                    "views": int(t.viewCount or 0),
-                    "likes": int(t.likeCount or 0),
-                    "rts": int(t.retweetCount or 0),
-                    "replies": int(t.replyCount or 0),
-                    "url": t.url,
-                }
+            n = await asyncio.wait_for(run_query(qd), timeout=90)  # 계정 대기로 무한 정지 방지
             ok_queries += 1
             print(f"[{qd['group']}] {qd['q']} -> {n}")
+        except asyncio.TimeoutError:
+            print(f"[시간초과] {qd['q']}")
         except Exception as e:  # 한 검색어 실패가 전체를 막지 않게
-            print(f"[실패] {qd['q']}: {type(e).__name__}")
+            print(f"[실패] {qd['q']}: {type(e).__name__}: {str(e)[:150]}")
 
     if ok_queries == 0 or not seen:
         print("수집 결과 없음 — x.json 갱신 안 함")
