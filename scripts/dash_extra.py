@@ -132,7 +132,7 @@ def pc(v):
 
 # (표시 이름, 야후 티커 또는 None(백팩), 시세코드)
 TABLE = [
-    ("BTC", "BTC-USD", "CURRENCY:BTCUSD"), ("나스닥 선물", "NQ=F", "FUT:NQ=F"), ("S&P500 선물", "ES=F", "FUT:ES=F"),
+    ("BTC", "BTC-USD", "CURRENCY:BTCUSD"), ("ETH", "ETH-USD", "CURRENCY:ETHUSD"), ("나스닥 선물", "NQ=F", "FUT:NQ=F"), ("S&P500 선물", "ES=F", "FUT:ES=F"),
     ("금 선물", "GC=F", "FUT:GC=F"), ("원유 선물", "CL=F", "FUT:CL=F"), ("KOSPI", "^KS11", "KRX:KOSPI"),
     ("Samsung", "005930.KS", "KRX:005930"), ("Naver", "035420.KS", "KRX:035420"), ("Backpack", None, "COINGECKO:backpack"),
     ("환율", "KRW=X", "CURRENCY:USDKRW"), ("SCHD", "SCHD", "NYSEARCA:SCHD"), ("SCHG", "SCHG", "NYSEARCA:SCHG"),

@@ -12,7 +12,7 @@ import yfinance as yf
 
 # 시세코드(시트의 '시세코드' 열) -> 야후 티커
 YF = {
-    "CURRENCY:BTCUSD": "BTC-USD", "FUT:NQ=F": "NQ=F", "FUT:ES=F": "ES=F", "FUT:GC=F": "GC=F",
+    "CURRENCY:BTCUSD": "BTC-USD", "CURRENCY:ETHUSD": "ETH-USD", "FUT:NQ=F": "NQ=F", "FUT:ES=F": "ES=F", "FUT:GC=F": "GC=F",
     "FUT:CL=F": "CL=F", "KRX:KOSPI": "^KS11", "KRX:005930": "005930.KS", "KRX:035420": "035420.KS",
     "CURRENCY:USDKRW": "KRW=X", "NYSEARCA:SCHD": "SCHD", "NYSEARCA:SCHG": "SCHG",
 }
