@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install twscrape
+      - run: pip install "twscrape==0.21.1"
       - name: collect
         env:
           X_AUTH_TOKEN: ${{ secrets.X_AUTH_TOKEN }}
