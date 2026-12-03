@@ -103,15 +103,16 @@ function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 function fetchJ(u){
   var c=new AbortController(),t=setTimeout(function(){c.abort()},12000);
   function go(k){return fetch(u,{signal:c.signal}).then(function(r){
-    if(r.status===429&&k<3)return sleep(700*(k+1)).then(function(){return go(k+1)});
+    if(r.status===429&&k<2)return sleep(900*(k+1)).then(function(){return go(k+1)});
     if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
   return go(0).then(function(j){clearTimeout(t);return j},function(e){clearTimeout(t);throw e});
 }
 function getJ(url){return fetchJ(url).catch(function(){return fetchJ(WORKER+'/?u='+encodeURIComponent(url))})}
+function getW(url){return fetchJ(WORKER+'/?u='+encodeURIComponent(url)).catch(function(){return sleep(500).then(function(){return fetchJ(url)})})}   // 업비트: 직접 호출은 429가 잦아 Worker 우선
 
 function upBars(c,tf){
   var T=TFS[tf];
-  function page(to){return getJ('https://api.upbit.com/v1/candles/'+T.up+'?market='+c.up+'&count=200'+(to?'&to='+encodeURIComponent(to):''))}
+  function page(to){return getW('https://api.upbit.com/v1/candles/'+T.up+'?market='+c.up+'&count=200'+(to?'&to='+encodeURIComponent(to):''))}
   return page().then(function(a){
     if(a.length<200)return a;
     return sleep(150).then(function(){return page(a[a.length-1].candle_date_time_utc+'Z')}).then(function(b){return a.concat(b)},function(){return a});
@@ -357,7 +358,7 @@ function buildPrem(bn,fx){
 function reloadAll(){
   var tf=state.tf,seq=++loadSeq;
   panels.forEach(function(p){p.bars=[];p.msg.style.display='flex';p.msg.textContent='불러오는 중…'});
-  var pu=Promise.all(COINS.map(function(c){return upBars(c,tf)})).then(function(res){
+  var pu=upBars(COINS[0],tf).then(function(a){return sleep(250).then(function(){return upBars(COINS[1],tf)}).then(function(b){return [a,b]})}).then(function(res){
     if(seq!==loadSeq)return null;
     COINS.forEach(function(c,i){CD[c.id]=res[i]});
     panels[1].setBars(res[0]);panels[2].setBars(res[1]);renderStats();return res;
