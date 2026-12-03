@@ -8,6 +8,7 @@
     ['/fractal-chart/', 'F.chart','F.chart'],
     ['/ai/', 'AI','AI'],
     ['/bp/', 'BP','BP'],
+    ['/bth/', 'BTH','BTH'],
     ['/nasdaq-alert/', 'N.Alert','N.Alert'],
     ['/kospi-alert/', 'K.Alert','K.Alert'],
     ['/live/', 'T.View','T.View']
