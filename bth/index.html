@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BTH · BTC ETH 괴리율 · #6683</title>
+<title>BTH · BTC vs ETH · #6683</title>
 <style>
 :root{--bg:#10141b;--panel:#171d27;--line:#2a3342;--tx:#d7dde8;--mu:#8793a6;--gold:#f2b84b;--up:#e5484d;--dn:#4c8dff;--ok:#2fbf71}
 *{box-sizing:border-box}
@@ -45,14 +45,14 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 <body>
 <div class="wrap">
   <div class="head">
-    <h1>BTH · BTC ETH 괴리율</h1>
+    <h1>BTH · BTC vs ETH</h1>
     <span class="live" id="live">연결 중…</span>
   </div>
 
   <div class="stats" id="stats"></div>
 
   <div class="sec">
-    <h2>괴리율 (김프) · BTC / ETH</h2>
+    <h2>상승률 비교 · BTC vs ETH</h2>
     <div class="tb">
       <span id="tfs"></span>
       <span class="bar"></span>
@@ -64,7 +64,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     </div>
     <div class="cp" id="cp0"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="cmsg">불러오는 중…</div></div>
     <div class="rh" data-k="hp" title="위로 끌면 줄어들고 아래로 끌면 늘어나요 (더블클릭: 기본 높이)"><i></i></div>
-    <p class="note">괴리율 = 업비트 원화가 ÷ (바이낸스 USDT가 × 원/달러 환율) − 1. 0%보다 위면 업비트가 비싼 상태(프리미엄), 아래면 디스카운트.</p>
+    <p class="note">불러온 구간의 첫 봉을 0%로 맞춘 업비트 원화 기준 변동률이에요. 위에 있는 선이 더 많이 오른(덜 내린) 쪽이고, 흰 점선은 ETH − BTC 차이(%p)로 0 위면 ETH가 앞서고 0 아래면 BTC가 앞서요. 5m·15m·1h·4h·1d로 비교 기간을 바꿔요.</p>
   </div>
 
   <div class="sec">
@@ -77,7 +77,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     <p class="note">휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 기본은 [%] 모드이고 0% 점선은 불러온 시점의 마지막 종가예요. 아래 막대를 위로 끌면 차트가 낮아지고 아래로 끌면 높아져요. 시간은 KST.</p>
   </div>
 
-  <p class="note" style="margin-top:14px">데이터: Upbit(KRW-BTC·KRW-ETH 캔들·실시간), Binance(BTCUSDT·ETHUSDT 캔들·실시간), Yahoo Finance(USD/KRW 환율, 시세 중계 Worker 경유). 학습·참고용이며 투자 권유가 아니에요.</p>
+  <p class="note" style="margin-top:14px">데이터: Upbit(KRW-BTC·KRW-ETH 캔들·실시간, 시세 중계 Worker 경유). 학습·참고용이며 투자 권유가 아니에요.</p>
 </div>
 
 <script src="./lw.js"></script>
@@ -125,22 +125,6 @@ function upBars(c,tf){
     if(!out.length)throw new Error('업비트 데이터 없음');return out;
   });
 }
-function bnCloses(c,tf){
-  return getJ('https://api.binance.com/api/v3/klines?symbol='+c.bn+'&interval='+TFS[tf].bn+'&limit=500').then(function(j){
-    var m={};j.forEach(function(x){var v=+x[4];if(isFinite(v))m[Math.floor(x[0]/1000)]=v});return m});
-}
-function fxBars(tf){
-  var r=TFS[tf].fx;
-  return getJ('https://query1.finance.yahoo.com/v8/finance/chart/KRW%3DX?range='+r[0]+'&interval='+r[1]).then(function(j){
-    var res=j.chart.result[0],ts=res.timestamp||[],cl=res.indicators.quote[0].close||[],out=[];
-    ts.forEach(function(t,i){if(cl[i]!=null&&isFinite(cl[i]))out.push({t:t,c:cl[i]})});
-    if(!out.length)throw new Error('환율 데이터 없음');return out});
-}
-function fxAt(fx,t){
-  var lo=0,hi=fx.length-1;if(t<fx[0].t)return fx[0].c;
-  while(lo<hi){var m=(lo+hi+1)>>1;if(fx[m].t<=t)lo=m;else hi=m-1}return fx[lo].c;
-}
-
 /* ---------- 컨트롤 ---------- */
 function btn(parent,label,on,fn){var b=document.createElement('button');b.textContent=label;if(on)b.className='on';b.onclick=fn;parent.appendChild(b);return b}
 var tfBtns={},modeBtns={},toolBtns={};
@@ -188,6 +172,8 @@ function Panel(i,cfg){
     this.sers={};
     COINS.forEach(function(c){self.sers[c.id]=self.chart.addLineSeries({color:c.color,lineWidth:2,priceLineVisible:false,lastValueVisible:true,
       priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pc(v)}}})});
+    this.sers.GAP=this.chart.addLineSeries({color:'#cfd6e4',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:true,
+      priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pc(v)}}});
     this.series=this.sers.BTC;
   }else{
     this.series=this.chart.addCandlestickSeries({upColor:UP,downColor:DN,borderUpColor:UP,borderDownColor:DN,wickUpColor:UP,wickDownColor:DN});
@@ -211,7 +197,7 @@ Panel.prototype.fail=function(t){this.bars=[];this.msg.style.display='flex';this
 Panel.prototype.render=function(){
   var self=this;if(!this.bars.length)return;
   if(this.line){
-    COINS.forEach(function(c){self.sers[c.id].setData(self.bars.filter(function(r){return r[c.id]!=null}).map(function(r){return {time:r.time,value:r[c.id]}}))});
+    COINS.concat([{id:'GAP'}]).forEach(function(c){self.sers[c.id].setData(self.bars.filter(function(r){return r[c.id]!=null}).map(function(r){return {time:r.time,value:r[c.id]}}))});
     if(this.pl){try{this.sers.BTC.removePriceLine(this.pl)}catch(e){}}
     this.pl=this.sers.BTC.createPriceLine({price:0,color:'#6b7689',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
     this.draw();this.legend(null);return;
@@ -230,11 +216,10 @@ Panel.prototype.price=function(){
 Panel.prototype.legend=function(b){
   var tf=state.tf;
   if(this.line){
-    var last=this.bars[this.bars.length-1],h='<b>괴리율</b> <span class="mu">'+esc(tf)+(b?' · '+esc(kst(b.time)):'')+'</span>';
-    var r=b||last;if(!r){this.leg.innerHTML=h;return}
-    COINS.forEach(function(c){var v=r[c.id];if(v==null)return;
-      var dd=(b&&last&&last[c.id]!=null&&b!==last)?' <span class="mu">(최근 대비 '+(v-last[c.id]>0?'+':'')+(v-last[c.id]).toFixed(2)+'%p)</span>':'';
-      h+=' &nbsp;<span style="color:'+c.color+'">'+c.id+' '+(v>0?'+':'')+v.toFixed(2)+'%</span>'+dd});
+    var r=b||this.bars[this.bars.length-1],h='<b>상승률</b> <span class="mu">'+esc(tf)+(b?' · '+esc(kst(b.time)):'')+'</span>';
+    if(!r){this.leg.innerHTML=h;return}
+    COINS.forEach(function(c){var v=r[c.id];if(v==null)return;h+=' &nbsp;<span style="color:'+c.color+'">'+c.id+' '+pc(v)+'</span>'});
+    if(r.GAP!=null)h+=' &nbsp;<span class="mu">ETH−BTC '+(r.GAP>0?'+':'')+r.GAP.toFixed(2)+'%p · '+(r.GAP>0?'ETH 우세':r.GAP<0?'BTC 우세':'동률')+'</span>';
     this.leg.innerHTML=h;return;
   }
   if(!b)return;var r=(b.close/this.base-1)*100,cls=r>=0?'up':'dn';
@@ -259,11 +244,13 @@ Panel.prototype.live=function(price){
   this.series.update({time:l.time,open:this.disp(l.open),high:this.disp(l.high),low:this.disp(l.low),close:this.disp(l.close)});
   this.legend(l);this.price();
 };
-Panel.prototype.livePrem=function(id,v){
+Panel.prototype.liveRel=function(id,v){
   if(!this.line||!this.bars.length||!isFinite(v))return;
   var start=this.startFor(),l=this.bars[this.bars.length-1];
   if(start>l.time){l={u:start-SH,time:start};this.bars.push(l)}
-  l[id]=v;this.sers[id].update({time:l.time,value:v});this.legend(null);
+  l[id]=v;this.sers[id].update({time:l.time,value:v});
+  if(l.BTC!=null&&l.ETH!=null){l.GAP=l.ETH-l.BTC;this.sers.GAP.update({time:l.time,value:l.GAP})}
+  this.legend(null);
 };
 
 /* ---------- 그리기 ---------- */
@@ -344,37 +331,35 @@ panels=[new Panel(0,{}),new Panel(1,{coin:COINS[0]}),new Panel(2,{coin:COINS[1]}
 
 /* ---------- 불러오기 ---------- */
 var loadSeq=0,CD={};
-function buildPrem(bn,fx){
-  var times={},rows;
-  COINS.forEach(function(c){CD[c.id].forEach(function(b){times[b.u]=1})});
-  var maps={};COINS.forEach(function(c){maps[c.id]={};CD[c.id].forEach(function(b){maps[c.id][b.u]=b.close})});
-  rows=Object.keys(times).map(Number).sort(function(a,b){return a-b}).map(function(u){
-    var r={u:u,time:u+SH},f=fxAt(fx,u),any=false;
-    COINS.forEach(function(c,i){var k=maps[c.id][u],n=bn[i][u];if(k>0&&n>0&&f>0){r[c.id]=(k/(n*f)-1)*100;any=true}});
-    return any?r:null}).filter(function(r){return r});
-  if(!rows.length)throw new Error('괴리율을 계산할 데이터가 없어요');
+function buildRel(){
+  var m={},t={},c0={};
+  COINS.forEach(function(c){m[c.id]={};CD[c.id].forEach(function(b){m[c.id][b.u]=b.close;t[b.u]=1});c0[c.id]=CD[c.id][0].close});
+  var rows=Object.keys(t).map(Number).sort(function(a,b){return a-b}).filter(function(u){return m.BTC[u]>0&&m.ETH[u]>0}).map(function(u){
+    var r={u:u,time:u+SH};COINS.forEach(function(c){r[c.id]=(m[c.id][u]/c0[c.id]-1)*100});r.GAP=r.ETH-r.BTC;return r});
+  if(!rows.length)throw new Error('비교할 데이터가 없어요');
+  // 공통 시작점(두 코인 모두 있는 첫 봉)을 0%로 다시 맞춤
+  var f=rows[0];rows.forEach(function(r){COINS.forEach(function(c){r[c.id]=((1+r[c.id]/100)/(1+f[c.id]/100)-1)*100});r.GAP=r.ETH-r.BTC});
+  REL0={BTC:m.BTC[f.u],ETH:m.ETH[f.u]};
   panels[0].setBars(rows);
 }
+var REL0=null;
 function reloadAll(){
   var tf=state.tf,seq=++loadSeq;
-  panels.forEach(function(p){p.bars=[];p.meas=null;if(p.line){COINS.forEach(function(c){p.sers[c.id].setData([])})}else p.series.setData([]);p.draw();p.msg.style.display='flex';p.msg.textContent='불러오는 중…'});
-  var pu=upBars(COINS[0],tf).then(function(a){return sleep(250).then(function(){return upBars(COINS[1],tf)}).then(function(b){return [a,b]})}).then(function(res){
-    if(seq!==loadSeq)return null;
+  panels.forEach(function(p){p.bars=[];p.meas=null;if(p.line){COINS.concat([{id:'GAP'}]).forEach(function(c){p.sers[c.id].setData([])})}else p.series.setData([]);p.draw();p.msg.style.display='flex';p.msg.textContent='불러오는 중…'});
+  upBars(COINS[0],tf).then(function(a){return sleep(250).then(function(){return upBars(COINS[1],tf)}).then(function(b){return [a,b]})}).then(function(res){
+    if(seq!==loadSeq)return;
     COINS.forEach(function(c,i){CD[c.id]=res[i]});
-    panels[1].setBars(res[0]);panels[2].setBars(res[1]);renderStats();return res;
-  });
-  pu.catch(function(e){if(seq!==loadSeq)return;[1,2].forEach(function(i){panels[i].fail('업비트 차트를 불러오지 못했어요 ('+e.message+')')})});
-  var fxp=fxBars(tf).then(function(fx){if(fx.length&&!q.fx)q.fx=fx[fx.length-1].c;return fx});
-  Promise.all([pu,Promise.all(COINS.map(function(c){return bnCloses(c,tf)})),fxp]).then(function(r){
-    if(seq!==loadSeq||!r[0])return;buildPrem(r[1],r[2]);renderStats();
-  }).catch(function(e){if(seq!==loadSeq)return;panels[0].fail('괴리율을 불러오지 못했어요 ('+e.message+')')});
+    panels[1].setBars(res[0]);panels[2].setBars(res[1]);
+    try{buildRel()}catch(e){panels[0].fail('비교 차트를 만들지 못했어요 ('+e.message+')')}
+    renderStats();
+  }).catch(function(e){if(seq!==loadSeq)return;panels.forEach(function(p){p.fail('업비트 차트를 불러오지 못했어요 ('+e.message+')')})});
 }
 
-/* ---------- 실시간 ---------- */
-function premOf(id){var u=q.up[id],b=q.bn[id],f=q.fx;return (u>0&&b>0&&f>0)?(u/(b*f)-1)*100:null}
+/* ---------- 실시간 (업비트 웹소켓) ---------- */
+function relOf(id){var u=q.up[id];return (u>0&&REL0&&REL0[id]>0)?(u/REL0[id]-1)*100:null}
 function onTick(id){
   lastFeed=Date.now();
-  var v=premOf(id);if(v!=null)panels[0].livePrem(id,v);
+  var v=relOf(id);if(v!=null)panels[0].liveRel(id,v);
   renderStats();
 }
 function wsUp(){
@@ -385,33 +370,23 @@ function wsUp(){
     COINS.forEach(function(c,i){if(m.code===c.up&&m.trade_price>0){q.up[c.id]=m.trade_price;q.prev[c.id]=m.prev_closing_price;panels[i+1].live(m.trade_price);onTick(c.id)}})};
   w.onclose=function(){setTimeout(wsUp,3000)};w.onerror=function(){try{w.close()}catch(_){}};
 }
-function wsBn(){
-  var w;try{w=new WebSocket('wss://stream.binance.com:9443/stream?streams='+COINS.map(function(c){return c.bn.toLowerCase()+'@ticker'}).join('/'))}catch(e){setTimeout(wsBn,5000);return}
-  w.onmessage=function(e){var m;try{m=JSON.parse(e.data).data}catch(_){return}
-    COINS.forEach(function(c){if(m&&m.s===c.bn&&+m.c>0){q.bn[c.id]=+m.c;onTick(c.id)}})};
-  w.onclose=function(){setTimeout(wsBn,3000)};w.onerror=function(){try{w.close()}catch(_){}};
-}
-function pollFx(){
-  fetch(WORKER+'/?q='+encodeURIComponent('KRW=X')).then(function(r){return r.json()}).then(function(j){var v=j['KRW=X'];if(v&&v.p>0){q.fx=v.p;renderStats()}}).catch(function(){});
-}
-setInterval(pollFx,15000);
 setInterval(function(){var el=$('live'),age=Date.now()-lastFeed;
   if(lastFeed&&age<20000){el.textContent='● LIVE';el.className='live on'}else{el.textContent=lastFeed?'● 지연':'연결 중…';el.className='live '+(lastFeed?'off':'')}},1000);
 
 /* ---------- 상단 숫자 ---------- */
-function lastPrem(id){var b=panels[0]&&panels[0].bars,l=b&&b[b.length-1];return l&&l[id]!=null?l[id]:null}
+function lastRel(){var b=panels[0]&&panels[0].bars;return b&&b.length?b[b.length-1]:null}
 function renderStats(){
-  var items=[];
-  COINS.forEach(function(c){var v=premOf(c.id);if(v==null)v=lastPrem(c.id);
-    items.push([c.id+' 괴리율',v==null?'-':pc(v),'<small>업비트 vs 바이낸스×환율</small>',v==null?'':(v>=0?'up':'dn')])});
-  items.push(['원/달러',q.fx?fmt(q.fx,2):'-','<small>Yahoo USD/KRW</small>','']);
+  var l=lastRel(),items=[];
+  COINS.forEach(function(c){var v=l&&l[c.id]!=null?l[c.id]:null;
+    items.push([c.id+' 변동률',v==null?'-':pc(v),'<small>비교 구간 시작 대비</small>',v==null?'':(v>=0?'up':'dn')])});
+  var g=l&&l.GAP!=null?l.GAP:null;
+  items.push(['ETH − BTC',g==null?'-':(g>0?'+':'')+g.toFixed(2)+'%p','<small>'+(g==null?'':g>0?'ETH가 더 상승/덜 하락':g<0?'BTC가 더 상승/덜 하락':'동률')+'</small>',g==null?'':(g>=0?'up':'dn')]);
   COINS.forEach(function(c){var u=q.up[c.id],pv=q.prev[c.id],ch=(u>0&&pv>0)?(u/pv-1)*100:null;
-    items.push([c.id+' 업비트',u>0?'₩'+fmt(u,0):'-',ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">전일 종가 대비 '+pc(ch)+'</small>','']);
-    items.push([c.id+' 바이낸스',q.bn[c.id]>0?'$'+fmt(q.bn[c.id],2):'-','<small>USDT</small>',''])});
+    items.push([c.id+' 업비트',u>0?'₩'+fmt(u,0):'-',ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">전일 종가 대비 '+pc(ch)+'</small>',''])});
   $('stats').innerHTML=items.map(function(i){return '<div class="stat"><span>'+esc(i[0])+'</span><b class="'+i[3]+'">'+esc(i[1])+'</b>'+i[2]+'</div>'}).join('');
 }
 
-wsUp();wsBn();pollFx();renderStats();reloadAll();
+wsUp();renderStats();reloadAll();
 })();
 </script>
 <script src="/nav/tabs.js?v=16"></script>
