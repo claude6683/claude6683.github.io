@@ -35,7 +35,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .cp canvas.ov.act{pointer-events:auto;touch-action:none;cursor:crosshair}
 .leg{position:absolute;left:8px;top:6px;z-index:4;pointer-events:none;font-size:12px;line-height:1.45;max-width:calc(100% - 80px);text-shadow:0 0 4px #10141b,0 0 4px #10141b}
 .leg b{font-size:13px}
-.pw{position:absolute;right:70px;top:4px;z-index:4;pointer-events:none;font-size:clamp(20px,5.5vw,28px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-shadow:0 0 6px #10141b,0 0 6px #10141b;background:none}
+.pw{position:absolute;right:70px;top:4px;z-index:4;pointer-events:none;font-size:clamp(20px,5.5vw,28px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-align:right;line-height:1.15;text-shadow:0 0 6px #10141b,0 0 6px #10141b;background:none}
 .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mu);z-index:2;pointer-events:none;text-align:center;padding:12px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -169,7 +169,7 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
 (function(){
 'use strict';
 var UP='#e5484d', DN='#4c8dff', SH=9*3600;
-var SYMS=[{k:'BP_USDC',name:'BPUSD',dec:4},{k:'BTC_USDC',name:'BTCUSD',dec:0},{k:'xyz:XYZ100',name:'NASDAQ100 (HL)',dec:2,src:'hl'},{k:'ETH_USDC',name:'ETHUSD',dec:2}];
+var SYMS=[{k:'BP_USDC',name:'BPUSD',dec:4},{k:'BTC_USDC',name:'BTCUSD',dec:0},{k:'xyz:XYZ100',name:'NASDAQ100 (HL)',dec:0,src:'hl'},{k:'ETH_USDC',name:'ETHUSD',dec:0}];
 var BPS=SYMS.filter(function(s){return s.src!=='hl'}),HLS=SYMS.filter(function(s){return s.src==='hl'});
 var TFS={'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400};
 var WORKER='https://live-quotes.nikemix99.workers.dev';   // 백팩 API는 CORS 미지원 → 허용 목록 Worker로 중계(live 탭과 동일)
@@ -202,7 +202,7 @@ function setTool(t){state.tool=t;mark(toolBtns,t);panels.forEach(function(p){p.o
 function setMode(m){state.mode=m;mark(modeBtns,m);panels.forEach(function(p){p.render()})}
 
 /* ---------- 차트 패널 ---------- */
-var panels=[];
+var panels=[],prevC={};   // 전일 종가(당일 등락률 기준)
 function Panel(i,sym){
   var self=this, root=$('cp'+i), host=root.querySelector('.host');
   this.i=i;this.sym=sym;this.bars=[];this.base=null;this.draws=ld('bp-draw-v1-'+sym.k)||[];this.meas=null;this.root=root;
@@ -236,8 +236,9 @@ Panel.prototype.render=function(){
   this.draw();this.legend(this.bars[this.bars.length-1]);this.price();
 };
 Panel.prototype.price=function(){
-  var l=this.bars[this.bars.length-1];if(!l)return;var qq=q[this.sym.k],up=(qq&&qq.o>0)?l.close>=qq.o:l.close>=l.open;
-  this.pw.textContent=fmt(l.close,this.sym.dec);this.pw.style.color=up?UP:DN};
+  var l=this.bars[this.bars.length-1];if(!l)return;var qq=q[this.sym.k],r=prevC[this.sym.k],pct=r>0?(l.close/r-1)*100:null,
+    up=pct!=null?pct>=0:((qq&&qq.o>0)?l.close>=qq.o:l.close>=l.open);
+  this.pw.innerHTML=esc(fmt(l.close,this.sym.dec))+(pct==null?'':'<div style="font-size:50%;font-weight:700">'+esc(pc(pct))+'</div>');this.pw.style.color=up?UP:DN};
 Panel.prototype.legend=function(b){
   if(!b)return;var c=this.inv(this.disp(b.close)),r=(b.close/this.base-1)*100,cls=r>=0?'up':'dn';
   this.leg.innerHTML='<b>'+esc(this.sym.name)+'</b> <span class="mu">'+esc(state.tf)+' · '+esc(kst(b.time))+'</span>'+
@@ -400,6 +401,13 @@ function renderStats(){
 function rsi(c,n){if(c.length<n+1)return null;var g=0,l=0,i,d;for(i=1;i<=n;i++){d=c[i]-c[i-1];if(d>=0)g+=d;else l-=d}g/=n;l/=n;
   for(i=n+1;i<c.length;i++){d=c[i]-c[i-1];g=(g*(n-1)+(d>0?d:0))/n;l=(l*(n-1)+(d<0?-d:0))/n}return l===0?100:100-100/(1+g/l)}
 function sma(c,n){if(c.length<n)return null;var s=0;for(var i=c.length-n;i<c.length;i++)s+=c[i];return s/n}
+function loadPrev(){
+  return Promise.all(SYMS.map(function(s){
+    var p=s.src==='hl'
+      ?fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:s.k,interval:'1d',startTime:Date.now()-5*864e5,endTime:Date.now()}})}).then(function(r){return r.json()}).then(function(j){return j.length>=2?+j[j.length-2].c:null})
+      :getJ('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-5*86400)).then(function(j){return j.length>=2?+j[j.length-2].close:null});
+    return p.then(function(v){if(v>0)prevC[s.k]=v}).catch(function(){})})).then(function(){panels.forEach(function(p){p.price()})});
+}
 function loadDaily(){
   return Promise.all(BPS.map(function(s){
     return getJ('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-400*86400)).then(function(j){
@@ -500,6 +508,7 @@ connect();
 connectHL();
 poll();
 reloadAll();
+loadPrev();setInterval(loadPrev,600000);
 loadDaily().then(renderStats);
 loadServer().then(renderStats);
 renderStats();
