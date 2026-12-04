@@ -43,4 +43,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$ZKEY" ]; then echo "ZERION_API_KEY 없음 - 키 등록 건너뜀"; exit 0; fi
-          printf '%s' "$ZKEY" | npx --yes wrangler@3 secret put ZERION_KEY --name find-proxy >/dev/null 2>&1 && echo "ZERION_KEY 등록 완료" || { echo "::error::키 등록 실패"; exit 1; }
+          printf '%s' "$ZKEY" | npx --yes wrangler@3.114.0 secret put ZERION_KEY --name find-proxy >/dev/null 2>&1 && echo "ZERION_KEY 등록 완료" || { echo "::error::키 등록 실패"; exit 1; }

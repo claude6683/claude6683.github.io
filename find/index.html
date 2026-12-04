@@ -123,7 +123,7 @@ function qty(v){if(v==null||!isFinite(v))return '-';var a=Math.abs(v);return v.t
 function pct(v){if(v==null||!isFinite(v))return null;return (v>0?'+':'')+v.toFixed(2)+'%'}
 function cls(v){return v>0?'up':v<0?'dn':'mu'}
 function when(t){if(!t)return '대기중';var d=new Date(t);if(isNaN(d))return '-';var p=function(n){return n<10?'0'+n:n};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
-var OPK={trade:'교환',send:'보냄',receive:'받음',approve:'승인',mint:'발행',burn:'소각',deposit:'예치',withdraw:'출금',execute:'실행',claim:'수령',deploy:'배포'};
+var OPK={self:'자기이체',trade:'교환',send:'보냄',receive:'받음',approve:'승인',mint:'발행',burn:'소각',deposit:'예치',withdraw:'출금',execute:'실행',claim:'수령',deploy:'배포'};
 function say(t,err){var m=$('msg');m.hidden=!t;m.textContent=t||'';m.className='msg'+(err?' err':'')}
 
 function recent(add){var l=[];try{l=JSON.parse(localStorage.getItem(RK)||'[]');if(!Array.isArray(l))l=[]}catch(e){l=[]}
@@ -157,7 +157,7 @@ function render(d){
 function addTxs(d){state.txs=state.txs.concat(d.txs||[]);state.next=d.next||null;drawTx();drawCp()}
 
 function dirOf(t){var m=t.moves||[];var i=0,o=0;m.forEach(function(x){if(x.dir==='in')i++;else if(x.dir==='out')o++});
-  if(t.op==='receive'||(i&&!o))return 'in';if(t.op==='send'||(o&&!i))return 'out';return 'both'}
+  if(t.op==='receive')return 'in';if(t.op==='send')return 'out';if(t.op==='trade')return 'both';if(i&&!o)return 'in';if(o&&!i)return 'out';return 'both'}
 function cpOf(t){var me=state.addr.toLowerCase();var a=[];
   if(t.cp&&t.cp.length)return t.cp;
   var f=String(t.from||''),to=String(t.to||'');

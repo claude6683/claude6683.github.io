@@ -4,7 +4,7 @@
 //  주소 형식을 정규식으로 검증한 값만 외부로 보낸다 (임의 URL 중계 없음). 허용 출처 외 CORS 거부.
 const ORIGINS = ["https://claude6683.github.io"];
 const RE_EVM = /^0x[0-9a-fA-F]{40}$/;
-const RE_BTC = /^(bc1[0-9a-z]{25,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/;
+const RE_BTC = /^(bc1[02-9ac-hj-np-z]{25,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/;
 const RE_SOL = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const RE_TOKEN = /^[A-Za-z0-9_=.\-]{1,400}$/;
 const UA = { "user-agent": "Mozilla/5.0 (compatible; FindTab/1.0)" };
@@ -93,20 +93,24 @@ async function viaBtc(addr, after) {
   if (!rs[0].ok) throw { code: "upstream", msg: "mempool.space 응답 오류 " + rs[0].status };
   const list = await rs[0].json();
   const txs = (list || []).map((tx) => {
-    let inn = 0, out = 0; const others = new Set();
-    (tx.vin || []).forEach((v) => { const p = v.prevout || {}; if (p.scriptpubkey_address === addr) inn += p.value || 0; else if (p.scriptpubkey_address) others.add(p.scriptpubkey_address); });
-    (tx.vout || []).forEach((v) => { if (v.scriptpubkey_address === addr) out += v.value || 0; else if (v.scriptpubkey_address) others.add(v.scriptpubkey_address); });
-    const net = (out - inn) / 1e8, o = [...others];
+    let inn = 0, out = 0; const ins = new Set(), outs = new Set();
+    (tx.vin || []).forEach((v) => { const p = v.prevout || {}; if (p.scriptpubkey_address === addr) inn += p.value || 0; else if (p.scriptpubkey_address) ins.add(p.scriptpubkey_address); });
+    (tx.vout || []).forEach((v) => { if (v.scriptpubkey_address === addr) out += v.value || 0; else if (v.scriptpubkey_address) outs.add(v.scriptpubkey_address); });
+    const net = (out - inn) / 1e8;
+    // 받음: 보낸 쪽(입력) 주소 / 보냄: 입력에 없던 출력 주소(거스름돈 제외)
+    let o = net > 0 ? [...ins] : [...outs].filter((x) => !ins.has(x));
+    if (!o.length) o = net > 0 ? [...outs] : [...ins];
+    const op = net > 0 ? "receive" : net < 0 ? "send" : "self";
     return {
       t: tx.status && tx.status.block_time ? new Date(tx.status.block_time * 1000).toISOString() : null,
-      op: net >= 0 ? "receive" : "send", status: tx.status && tx.status.confirmed ? "confirmed" : "pending",
-      hash: String(tx.txid || ""), chain: "bitcoin", from: net >= 0 ? (o[0] || "") : addr, to: net >= 0 ? addr : (o[0] || ""),
-      moves: [{ dir: net >= 0 ? "in" : "out", sym: "BTC", qty: Math.abs(net), usd: null }],
+      op, status: tx.status && tx.status.confirmed ? "confirmed" : "pending",
+      hash: String(tx.txid || ""), chain: "bitcoin", from: net > 0 ? (o[0] || "") : addr, to: net > 0 ? addr : (o[0] || ""),
+      moves: [{ dir: net > 0 ? "in" : net < 0 ? "out" : "", sym: "BTC", qty: Math.abs(net), usd: null }],
       fee: null, cp: o.slice(0, 8),
     };
   });
-  const last = list && list.length ? list[list.length - 1] : null;
-  const next = last && list.length >= 25 && last.status && last.status.confirmed ? last.txid : null;
+  const conf = (list || []).filter((x) => x.status && x.status.confirmed);
+  const next = conf.length >= 25 ? conf[conf.length - 1].txid : null;
   if (after) return { kind: "btc", address: addr, txs, next };
   if (!rs[1].ok) throw { code: "upstream", msg: "mempool.space 응답 오류 " + rs[1].status };
   const info = await rs[1].json();
@@ -124,7 +128,7 @@ export default {
   async fetch(req, env) {
     const origin = req.headers.get("origin") || "";
     const cors = {
-      "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "*", "vary": "origin",
+      "access-control-allow-methods": "GET, OPTIONS", "access-control-max-age": "86400", "vary": "origin",
     };
     if (ORIGINS.indexOf(origin) >= 0) cors["access-control-allow-origin"] = origin;
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
