@@ -29,7 +29,7 @@ async function zerion(path, key) {
     await sleep(700 + i * 400); // 무료 플랜 초당 요청 제한 -> 잠깐 쉬고 재시도
   }
   if (r.status === 401 || r.status === 403) throw { code: "bad_key", msg: "Zerion 키가 거부됨(만료·오타 확인)" };
-  if (r.status === 429) throw { code: "rate", msg: "Zerion 요청 한도 초과(무료: 초당 3건·하루 2,000건) — 잠시 뒤 다시" };
+  if (r.status === 429) { const hd = ["RateLimit-Org-Second-Limit", "RateLimit-Org-Second-Remaining", "RateLimit-Org-Day-Limit", "RateLimit-Org-Day-Remaining", "Retry-After"].map((k) => k.replace("RateLimit-Org-", "") + "=" + (r.headers.get(k) || "-")).join(" "); let b = ""; try { b = (await r.text()).slice(0, 120); } catch (e) { b = ""; } throw { code: "rate", msg: "Zerion 요청 한도 초과 [" + path.split("?")[0].split("/").slice(-2).join("/") + "] " + hd + " " + b }; }
   if (r.status === 400) throw { code: "bad_addr", msg: "주소를 확인해 줘" };
   if (!r.ok) throw { code: "upstream", msg: "Zerion 응답 오류 " + r.status };
   return r.json();
