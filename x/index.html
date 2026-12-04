@@ -293,19 +293,19 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
   function show(d, src){ state.data = d; state.src = src; render(); }
   function boot(){
     var d = loadLocal();
-    if (d){ show(d, '이 브라우저에 저장됨'); return; }
+    if (d) show(d, '이 브라우저에 저장됨');
     loadRemote().then(function(r){
-        if (state.data) return;
-        var c = clean(r);
-        if (!c) throw new Error('형식 오류');
-        show({ts:0, updated:String(r.updated||'').slice(0,60), q:c.q, items:c.items}, '샘플(서버)');
-      })
-      .catch(function(e){
-        $('meta').textContent = '';
-        $('list').textContent = '';
-        $('list').appendChild(el('div','msg err','저장된 데이터가 없어 ('+e.message+'). 🔄 업데이트로 가져와줘.'));
-        state.data = {items:[]}; renderTb();
-      });
+      var c = clean(r);
+      if (!c) throw new Error('형식 오류');
+      var rd = {ts:Number(r.ts)||0, updated:String(r.updated||'').slice(0,60), q:c.q, items:c.items};
+      if (!state.data || rd.ts > (state.data.ts||0)) show(rd, '서버(Claude가 수집)');
+    }).catch(function(e){
+      if (state.data) return;
+      $('meta').textContent = '';
+      $('list').textContent = '';
+      $('list').appendChild(el('div','msg err','저장된 데이터가 없어 ('+e.message+'). 🔄 업데이트로 가져와줘.'));
+      state.data = {items:[]}; renderTb();
+    });
   }
 
   /* ---------- 업데이트 패널 ---------- */
