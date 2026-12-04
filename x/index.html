@@ -72,7 +72,7 @@ button.tr{padding:1px 8px;font-size:12px;border-radius:12px}
       <li>그 화면에서 북마크바의 <b>📥 X수집</b>을 눌러. 자동으로 스크롤하며 모아(최대 30초).</li>
       <li>이 페이지로 돌아오면 <b>저장</b>을 눌러 확정. 데이터는 이 브라우저에만 저장돼.</li>
     </ol>
-    <div class="hint">아이패드: 아무 페이지나 북마크로 추가 → 그 북마크 주소를 <b>코드 복사</b> 내용으로 바꾸기. X는 부계정으로 로그인돼 있어야 해.</div>
+    <div class="hint">🌐 번역 버튼은 해당 글(공개 글) 내용을 Google·MyMemory 번역 서비스로 보내 번역해(Claude 토큰 안 씀). 아이패드: 아무 페이지나 북마크로 추가 → 그 북마크 주소를 <b>코드 복사</b> 내용으로 바꾸기. X는 부계정으로 로그인돼 있어야 해.</div>
   </div>
 
   <div id="list"></div>
@@ -283,18 +283,25 @@ button.tr{padding:1px 8px;font-size:12px;border-radius:12px}
     return await tr.translate(t);
   }
   async function trGoogle(t){
-    var r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ko&dt=t&q='+encodeURIComponent(t));
-    if (!r.ok) throw new Error('g '+r.status);
-    var j = await r.json();
-    return j[0].map(function(x){ return x[0]; }).join('');
+    var ac = new AbortController(), tm = setTimeout(function(){ ac.abort(); }, 8000);
+    try{
+      var r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ko&dt=t&q='+encodeURIComponent(t), {signal:ac.signal});
+      if (!r.ok) throw new Error('g '+r.status);
+      var j = await r.json();
+      if (!Array.isArray(j) || !Array.isArray(j[0])) throw new Error('g shape');
+      return j[0].map(function(x){ return x && x[0] ? x[0] : ''; }).join('');
+    } finally { clearTimeout(tm); }
   }
   async function trMyMemory(t){
-    var r = await fetch('https://api.mymemory.translated.net/get?langpair=en%7Cko&q='+encodeURIComponent(t.slice(0,450)));
-    if (!r.ok) throw new Error('m '+r.status);
-    var j = await r.json();
-    var out = j && j.responseData && j.responseData.translatedText;
-    if (!out || j.responseStatus != 200) throw new Error('m fail');
-    return out;
+    var ac = new AbortController(), tm = setTimeout(function(){ ac.abort(); }, 8000);
+    try{
+      var r = await fetch('https://api.mymemory.translated.net/get?langpair=en%7Cko&q='+encodeURIComponent(t.slice(0,450)), {signal:ac.signal});
+      if (!r.ok) throw new Error('m '+r.status);
+      var j = await r.json();
+      var out = j && j.responseData && j.responseData.translatedText;
+      if (!out || j.responseStatus != 200) throw new Error('m fail');
+      return out;
+    } finally { clearTimeout(tm); }
   }
   async function translate(t){
     var fns = [trBuiltin, trGoogle, trMyMemory];
@@ -344,6 +351,7 @@ button.tr{padding:1px 8px;font-size:12px;border-radius:12px}
       var needTr = !it.ko && /[A-Za-z]{3}/.test(it.text||'') && !/[가-힣]/.test(it.text||'');
       if (needTr){
         var tb2 = el('button','tr','');
+        tb2.title = '글 내용을 Google/MyMemory 번역 서비스로 보내 번역해';
         var lab = function(){ tb2.textContent = state.tr[it.id] ? (state.trOn[it.id] ? '원문 보기' : '번역 보기') : '🌐 번역'; };
         lab();
         tb2.onclick = function(){
