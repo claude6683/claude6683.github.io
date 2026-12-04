@@ -295,7 +295,7 @@ async function viaHelius(addr, after, key) {
   const cur = after ? after.replace(/^hl\./, "") : "";
   const hq = "/v1/wallet/" + a + "/history?limit=50&tokenAccounts=balanceChanged" + (cur ? "&before=" + encodeURIComponent(cur) : "");
   const [bal, his] = await Promise.all([after ? null : heliusGet(key, "/v1/wallet/" + a + "/balances?limit=100&showNative=true&showZeroBalance=false"), heliusGet(key, hq)]);
-  if (!bal && !his) throw { code: "upstream", msg: "Helius 응답 없음" };
+  if ((!after && !bal) || !his) throw { code: "upstream", msg: "Helius 응답 없음" };
   const sym = {}; sym[SOLMINT] = "SOL";
   const tokens = [];
   ((bal && bal.balances) || []).forEach((b) => {
