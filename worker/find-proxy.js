@@ -219,9 +219,10 @@ async function labelOne(addr, kind) {
         { headers: { ...UA, accept: "application/json" }, signal: c.signal });
       if (!r.ok) return;
       const d = await r.json();
-      const en = d && d.entity && d.entity.name ? cut(d.entity.name, 60) : "";
-      const lb = ((d && d.labels) || []).slice(0, 3).map((l) => cut(l.readableType || l.type, 40)).filter(Boolean);
-      if (en || lb.length) { out.name = out.name || en; out.tags = out.tags.concat(lb); out.src.push("CryptoLabel"); }
+      let en = d && d.entity && d.entity.name ? cut(d.entity.name, 60) : "";
+      if (/^unknown$/i.test(en)) en = "";
+      const lb = ((d && d.labels) || []).slice(0, 3).map((l) => cut(l.readableType || l.type, 40)).filter((x) => x && !/^unknown$/i.test(x));
+      if (en || lb.some((x) => !/^high volume$/i.test(x))) { out.name = out.name || en; out.tags = out.tags.concat(lb); out.src.push("CryptoLabel"); }
     } catch (e) { /* 무시 */ } finally { clearTimeout(tm); }
   })());
   await Promise.all(jobs);
