@@ -183,7 +183,7 @@ function api(a,after){var u=WORKER+'/?a='+encodeURIComponent(a)+(after?'&after='
   return fetch(u).then(function(r){return r.json().catch(function(){return {error:'upstream',msg:'응답을 읽을 수 없어'}}).then(function(j){if(!r.ok||j.error){var e=new Error(j.msg||'조회 실패');throw e}return j})})}
 function look(a){a=String(a||'').trim();if(!a)return;if(state.busy)return;
   state.busy=true;var my=++state.seq;$('go').disabled=true;say('조회 중…');
-  api(a).then(function(d){if(my!==state.seq)return;state.addr=d.address;state.kind=d.kind;say('');render(d);recent(d.address);if(d.src==='blockscout')say('대체 경로(Blockscout)로 조회 — 이더리움·베이스·옵티미즘·아비트럼·폴리곤만, 가격 있는 토큰만 표시');
+  api(a).then(function(d){if(my!==state.seq)return;state.addr=d.address;state.kind=d.kind;say('');render(d);recent(d.address);if(d.src==='blockscout')say('대체 경로(Blockscout)로 조회 — 이더리움·베이스·옵티미즘·아비트럼·폴리곤만, 가격 있는 토큰만 표시'+(d.failed&&d.failed.length?' · 응답 없던 체인: '+d.failed.join(', ').replace(/[^a-z, \-]/g,''):''));
     try{history.replaceState(null,'','?a='+encodeURIComponent(d.address))}catch(e){}})
   .catch(function(e){if(my!==state.seq)return;$('out').hidden=true;say((e&&e.message)||'조회 실패',true)})
   .then(function(){state.busy=false;$('go').disabled=false;drawTx()})}

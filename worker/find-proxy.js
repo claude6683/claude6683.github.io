@@ -26,6 +26,7 @@ async function zerion(path, key) {
       headers: { ...UA, accept: "application/json", authorization: "Basic " + btoa(key + ":") },
     });
     if (r.status !== 429) break;
+    if (Number(r.headers.get("Retry-After") || 0) > 5) break; // 한참 막힌 경우엔 재시도 없이 바로 대체 경로로
     await sleep(700 + i * 400); // 무료 플랜 초당 요청 제한 -> 잠깐 쉬고 재시도
   }
   if (r.status === 401 || r.status === 403) throw { code: "bad_key", msg: "Zerion 키가 거부됨(만료·오타 확인)" };
@@ -151,7 +152,7 @@ async function viaBlockscout(addr, after) {
   const chains = {}; res.forEach((r) => { if (r.native > 0) chains[r.chain] = r.native; });
   const tokens = res.flatMap((r) => r.tokens).sort((a, b) => (b.value || 0) - (a.value || 0));
   const total = tokens.reduce((s, t) => s + (t.value || 0), 0);
-  return { kind: "evm", address: addr, total, change1d: null, chains, tokens, txs, next, src: "blockscout" };
+  return { kind: "evm", address: addr, total, change1d: null, chains, tokens, txs, next, src: "blockscout", failed: res.filter((r) => !r.ok).map((r) => r.chain) };
 }
 
 // ---------- Bitcoin (mempool.space) ----------
