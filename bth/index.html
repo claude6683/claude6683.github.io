@@ -46,6 +46,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
 #btStats .stat span{font-size:clamp(10px,1.2vw,12px)}
 #btStats .stat b{font-size:clamp(12px,1.5vw,17px);white-space:nowrap}
 #btStats .stat small{display:block;font-size:clamp(9.5px,1.1vw,11px);line-height:1.4}
+#btStats .stat.gap b{font-size:clamp(15px,3vw,28px)}
 #btStats small.up{color:var(--up)}#btStats small.dn{color:var(--dn)}
 .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mu);z-index:2;pointer-events:none;text-align:center;padding:12px}
 .rh{height:28px;margin-top:4px;border-radius:6px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;background:#1b2330;border:1px solid var(--line)}
@@ -91,11 +92,12 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
   </div>
 
   <div class="sec" id="bt">
-    <h2>5년 백테스트 · 갈아타기 vs 그냥 보유</h2>
+    <h2>백테스트 · 갈아타기 vs 그냥 보유</h2>
     <div class="tb">
       <span class="mu">시작: 1억원 BTC 매수</span>
       <span class="bar"></span>
-      <label class="mu">갈아타기 기준 <input id="btThr" type="number" step="0.1" min="0.1" value="1"> %p</label>
+      <label class="mu">기간 <input id="btDays" type="number" step="1" min="30" max="1825" value="730"> 일</label>
+      <label class="mu">갈아타기 기준 <input id="btThr" type="number" step="0.1" min="0.1" value="2"> %p</label>
       <label class="mu">수수료(편도) <input id="btFee" type="number" step="0.01" min="0" value="0.05"> %</label>
       <button id="btRun">다시 계산</button>
       <span class="bar"></span>
@@ -106,7 +108,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
     <div class="stats" id="btStats"></div>
     <div class="cp" id="btCp" style="height:380px"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="cmsg">불러오는 중…</div></div>
     <p class="note" id="btSum"></p>
-    <p class="note">규칙(일봉 종가 기준): 처음에 BTC 1억원어치를 사요. BTC를 들고 있을 때 그날 BTC가 ETH보다 기준(기본 1%p) 이상 더 오르면 종가에 BTC를 팔고 ETH를 사요. ETH를 들고 있을 때 ETH가 BTC보다 기준 이상 더 오르면 ETH를 팔고 BTC를 사요. 업비트 원화 일봉 5년치, 마지막 봉은 오늘 현재가예요. 수수료는 사고팔 때마다 편도로 적용하고 슬리피지·세금은 빼요. 과거 결과이며 투자 권유가 아니에요.</p>
+    <p class="note">규칙(일봉 종가 기준): 처음에 BTC 1억원어치를 사요. BTC를 들고 있을 때 그날 BTC가 ETH보다 기준(기본 1%p) 이상 더 오르면 종가에 BTC를 팔고 ETH를 사요. ETH를 들고 있을 때 ETH가 BTC보다 기준 이상 더 오르면 ETH를 팔고 BTC를 사요. 업비트 원화 일봉(최대 5년치를 불러와 입력한 일수만큼만 써요), 마지막 봉은 오늘 현재가예요. 수수료는 사고팔 때마다 편도로 적용하고 슬리피지·세금은 빼요. 과거 결과이며 투자 권유가 아니에요.</p>
     <details><summary>매매 내역 보기</summary><div id="btLog"></div></details>
   </div>
 
@@ -465,13 +467,13 @@ function btMake(){
   BT.btM.px=btn($('btModes'),'금액',false,function(){btMode('px')});
   BT.btM.pct=btn($('btModes'),'%',true,function(){btMode('pct')});
   BT.btSig=btn($('btModes'),'신호선',false,function(){BT.sig=!BT.sig;BT.btSig.className=BT.sig?'on':'';btDraw()});BT.btSig.title='갈아타기 조건이 맞은 날을 약한 수직 점선으로 표시';
-  $('btRun').onclick=btApply;$('btThr').onchange=btApply;$('btFee').onchange=btApply;
+  $('btRun').onclick=btApply;$('btDays').onchange=btApply;$('btThr').onchange=btApply;$('btFee').onchange=btApply;
 }
 function btMode(m){BT.mode=m;mark(BT.btM,m);if(BT.res)btRender()}
 function mdd(a){var p=a[0],m=0;a.forEach(function(x){if(x>p)p=x;var d=x/p-1;if(d<m)m=d});return m*100}
 function btCalc(){
   var rows=BT.rows,n=rows.length,t=parseFloat($('btThr').value),f=parseFloat($('btFee').value);
-  var thr=(isFinite(t)&&t>0?t:1)/100,fee=(isFinite(f)&&f>=0?f:0.05)/100,k=1-fee;
+  var thr=(isFinite(t)&&t>0?t:2)/100,fee=(isFinite(f)&&f>=0?f:0.05)/100,k=1-fee;
   var S=[V0*k],B=[V0*k],E=[V0*k],tr=[],days={B:0,E:0},hold='B',v=V0*k,b=V0*k,e=V0*k;
   for(var i=1;i<n;i++){
     var rb=rows[i].B/rows[i-1].B-1,re=rows[i].E/rows[i-1].E-1;
@@ -510,20 +512,24 @@ function btShow(){
   $('btStats').innerHTML=BTS.map(function(s){var a=R[s.id],f=a[n-1],ret=(f/V0-1)*100;
     var ex=s.id==='S'?'<small>매매 '+R.tr.length+'회</small>':'';
     return '<div class="stat"><span style="color:'+s.color+'">'+esc(s.name)+'</span><b>₩'+esc(fmt(f/1e8,2))+'억</b><small class="'+cls(ret)+'">수익 '+esc(pc(ret))+'</small><small>낙폭 '+esc(pc(mdd(a)))+'</small>'+ex+'</div>'}).join('')
-   +(function(){var dd=function(x,y){return (x/y-1)*100},dB=dd(R.S[n-1],R.B[n-1]),dE=dd(R.S[n-1],R.E[n-1]);
-     return '<div class="stat"><span>갈아타기 차이</span><small class="'+cls(dB)+'">vs BTC '+esc(pc(dB))+'</small><small class="'+cls(dE)+'">vs ETH '+esc(pc(dE))+'</small></div>'})();
+   +(function(){var A=BT.all,m=A.length-1,i0=Math.max(0,m-365),g=(A[m].E/A[i0].E-1)*100-(A[m].B/A[i0].B-1)*100;
+     return '<div class="stat gap"><span>최근 1년 ETH−BTC</span><b class="'+cls(g)+'">'+esc(pc(g))+'</b></div>'})();
   var fS=R.S[n-1],fB=R.B[n-1],fE=R.E[n-1],d=function(x,y){var q=(x/y-1)*100;return (q>0?'+':'')+q.toFixed(2)+'%'};
   $('btSum').textContent=kst(rows[0].time).slice(0,10)+' 시작(BTC ₩'+fmt(rows[0].B,0)+' · ETH ₩'+fmt(rows[0].E,0)+') → 오늘. 갈아타기 최종금액은 BTC만 보유 대비 '+d(fS,fB)+', ETH만 보유 대비 '+d(fS,fE)+'예요. 기준 '+(R.thr*100).toFixed(2)+'%p · 수수료 '+(R.fee*100).toFixed(3)+'% 적용.';
   var L=R.tr.slice().reverse().slice(0,300);
   $('btLog').innerHTML=L.length?'<table class="lg"><tr><th>날짜</th><th>갈아탐</th><th>평가금액</th></tr>'+L.map(function(t){return '<tr><td>'+esc(kst(rows[t.i].time).slice(0,10))+'</td><td>'+(t.to==='E'?'BTC → ETH':'ETH → BTC')+'</td><td>₩'+esc(fmt(t.v,0))+'</td></tr>'}).join('')+'</table>'+(R.tr.length>300?'<p class="note">최근 300건만 표시해요.</p>':''):'<p class="note">갈아탄 기록이 없어요.</p>';
 }
-function btApply(){if(!BT.rows.length)return;btCalc();btShow();btRender()}
+function btApply(){
+  var all=BT.all;if(!all||!all.length)return;
+  var d=parseInt($('btDays').value,10),mx=all.length-1;if(!isFinite(d)||d<=0)d=730;d=Math.max(30,Math.min(mx,d));$('btDays').value=d;
+  BT.rows=all.slice(all.length-1-d);btCalc();btShow();btRender();
+}
 function btLoad(){
   var ago=new Date();ago.setFullYear(ago.getFullYear()-5);var startU=Math.floor(ago.getTime()/1000);
   dayBars(COINS[0],startU).then(function(a){return sleep(250).then(function(){return dayBars(COINS[1],startU)}).then(function(b){return [a,b]})}).then(function(res){
     var m={};res[1].forEach(function(x){m[x.u]=x});
-    BT.rows=res[0].filter(function(x){return x.u>=startU&&m[x.u]}).map(function(x){return {u:x.u,time:x.time,B:x.close,E:m[x.u].close}});
-    if(BT.rows.length<30)throw new Error('데이터가 부족해요');
+    BT.all=res[0].filter(function(x){return x.u>=startU&&m[x.u]}).map(function(x){return {u:x.u,time:x.time,B:x.close,E:m[x.u].close}});
+    if(BT.all.length<60)throw new Error('데이터가 부족해요');
     BT.msg.style.display='none';btApply();
   }).catch(function(e){BT.msg.style.display='flex';BT.msg.textContent='백테스트 데이터를 불러오지 못했어요 ('+e.message+')'});
 }
