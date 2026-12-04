@@ -53,3 +53,12 @@ jobs:
         run: |
           if [ -z "$AKEY" ]; then echo "ALCHEMY_KEY 없음 - 키 등록 건너뜀"; exit 0; fi
           printf '%s' "$AKEY" | npx --yes wrangler@3.114.0 secret put ALCHEMY_KEY --name find-proxy >/dev/null 2>&1 && echo "ALCHEMY_KEY 등록 완료" || { echo "::error::키 등록 실패"; exit 1; }
+      - name: Helius 키 등록 (값은 로그에 출력되지 않음)
+        if: env.SKIP != '1'
+        env:
+          HKEY: ${{ secrets.HELIUS_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$HKEY" ]; then echo "HELIUS_KEY 없음 - 키 등록 건너뜀"; exit 0; fi
+          printf '%s' "$HKEY" | npx --yes wrangler@3.114.0 secret put HELIUS_KEY --name find-proxy >/dev/null 2>&1 && echo "HELIUS_KEY 등록 완료" || { echo "::error::키 등록 실패"; exit 1; }

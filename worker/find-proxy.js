@@ -276,6 +276,65 @@ async function viaAlchemy(addr, after, key) {
   return { kind: "evm", address: addr, total, change1d: null, chains, tokens, txs: tr.txs, next: tr.next, src: "alchemy", failed: tk.map((r, i) => (r ? null : "그룹" + (i + 1))).filter(Boolean) };
 }
 
+// ---------- 솔라나 1순위: Helius Wallet API (무료 키) ----------
+const SOLMINT = "So11111111111111111111111111111111111111112";
+async function heliusGet(key, path) {
+  const c = new AbortController(); const tm = setTimeout(() => c.abort(), 12000);
+  try {
+    const r = await fetch("https://api.helius.xyz" + path, { headers: { ...UA, "x-api-key": key, accept: "application/json" }, signal: c.signal });
+    if (r.status === 429) throw { code: "rate", msg: "Helius 한도 초과" };
+    if (r.status === 401 || r.status === 403) throw { code: "bad_key", msg: "Helius 키 거부됨" };
+    if (r.status === 400) throw { code: "bad_addr", msg: "주소를 확인해 줘" };
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) { if (e && e.code) throw e; return null; } finally { clearTimeout(tm); }
+}
+async function viaHelius(addr, after, key) {
+  if (!/^[A-Za-z0-9_\-]{10,80}$/.test(key)) throw { code: "bad_key", msg: "Helius 키 형식 이상" };
+  const a = encodeURIComponent(addr);
+  const cur = after ? after.replace(/^hl\./, "") : "";
+  const hq = "/v1/wallet/" + a + "/history?limit=50&tokenAccounts=balanceChanged" + (cur ? "&before=" + encodeURIComponent(cur) : "");
+  const [bal, his] = await Promise.all([after ? null : heliusGet(key, "/v1/wallet/" + a + "/balances?limit=100&showNative=true&showZeroBalance=false"), heliusGet(key, hq)]);
+  if (!bal && !his) throw { code: "upstream", msg: "Helius 응답 없음" };
+  const sym = {}; sym[SOLMINT] = "SOL";
+  const tokens = [];
+  ((bal && bal.balances) || []).forEach((b) => {
+    const mint = String(b.mint || ""); const s2 = String(b.symbol || "").slice(0, 20) || (mint === SOLMINT ? "SOL" : mint.slice(0, 4) + "…");
+    sym[mint] = s2;
+    const q = n0(b.balance), v = n0(b.usdValue), px = b.pricePerToken != null ? n0(b.pricePerToken) : null;
+    if (!(q > 0) || !(v > 0)) return;
+    tokens.push({ sym: s2, name: String(b.name || "").slice(0, 60), chain: "solana", qty: q, price: px, value: v, ch1d: null });
+  });
+  const txs = ((his && his.data) || []).map((t) => {
+    const ch = (t.balanceChanges || []).filter((c) => c && n0(c.amount) !== 0);
+    const fee = n0(t.fee);
+    const mv = ch.filter((c) => !(c.mint === SOLMINT && Math.abs(Math.abs(n0(c.amount)) - fee) < 1e-9)).map((c) => ({ dir: n0(c.amount) > 0 ? "in" : "out", sym: sym[c.mint] || String(c.mint || "?").slice(0, 4) + "…", qty: Math.abs(n0(c.amount)), usd: null })).slice(0, 4);
+    const hi = mv.some((m) => m.dir === "in"), ho = mv.some((m) => m.dir === "out");
+    return {
+      t: t.timestamp ? new Date(Number(t.timestamp) * 1000).toISOString() : null,
+      op: hi && ho ? "trade" : hi ? "receive" : ho ? "send" : "execute", status: t.error ? "failed" : "confirmed",
+      hash: String(t.signature || ""), chain: "solana", from: "", to: "", moves: mv, fee: fee || null,
+    };
+  });
+  const pg = (his && his.pagination) || {};
+  const next = pg.hasMore && pg.nextCursor && /^[A-Za-z0-9_=.\-]{1,1400}$/.test(String(pg.nextCursor)) ? "hl." + pg.nextCursor : null;
+  if (after) return { kind: "sol", address: addr, txs, next, src: "helius" };
+  tokens.sort((x, y) => (y.value || 0) - (x.value || 0));
+  const total = tokens.reduce((s2, t) => s2 + (t.value || 0), 0);
+  return { kind: "sol", address: addr, total, change1d: null, chains: { solana: total }, tokens, txs, next, src: "helius" };
+}
+async function solLookup(addr, after, env) {
+  const hk = String(env.HELIUS_KEY || "").trim(), zk = String(env.ZERION_KEY || "").trim();
+  if (after.startsWith("hl.")) return viaHelius(addr, after, hk);
+  if (after) { if (!zk) throw { code: "no_key", msg: "솔라나 조회에는 키가 필요해" }; return viaZerion(addr, "sol", after, zk); }
+  if (hk) {
+    try { return await viaHelius(addr, after, hk); }
+    catch (e) { if (!zk || (e && e.code === "bad_addr")) throw e; }
+  }
+  if (!zk) throw { code: "no_key", msg: "솔라나 조회에는 Helius 또는 Zerion 키가 필요해" };
+  return viaZerion(addr, "sol", after, zk);
+}
+
 // ---------- Bitcoin (mempool.space) ----------
 async function viaBtc(addr, after) {
   const base = "https://mempool.space/api";
@@ -419,7 +478,7 @@ export default {
         try { out = await viaBtc(addr, after); }
         catch (e) {
           // 1/3 로 시작하는 32~35자 솔라나 주소와 겹칠 때는 솔라나로 재시도
-          if (e && e.code === "bad_addr" && RE_SOL.test(addr)) { kind = "sol"; if (!key) throw { code: "no_key", msg: "Zerion 키가 아직 설정되지 않음" }; out = await viaZerion(addr, "sol", after, key); }
+          if (e && e.code === "bad_addr" && RE_SOL.test(addr)) { kind = "sol"; out = await solLookup(addr, after, env); }
           else throw e;
         }
       } else {
@@ -444,8 +503,7 @@ export default {
             catch (e) { if (!after && e && (e.code === "rate" || e.code === "upstream")) out = await viaBlockscout(addr, after); else throw e; }
           }
         } else {
-          if (!key) throw { code: "no_key", msg: "솔라나 조회에는 Zerion 키가 필요해" };
-          out = await viaZerion(addr, kind, after, key);
+          out = await solLookup(addr, after, env);
         }
       }
       const body = JSON.stringify(out);
