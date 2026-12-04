@@ -9,6 +9,7 @@
     ['/ai/', 'AI','AI'],
     ['/bp/', 'BP','BP'],
     ['/bth/', 'BTH','BTH'],
+    ['/find/', 'Find','Find'],
     ['/nasdaq-alert/', 'N.Alert','N.Alert'],
     ['/kospi-alert/', 'K.Alert','K.Alert'],
     ['/live/', 'T.View','T.View'],

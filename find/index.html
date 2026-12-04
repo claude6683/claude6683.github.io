@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Find · 지갑 조회 · #6683</title>
+<style>
+:root{--bg:#10141b;--panel:#171d27;--line:#2a3342;--tx:#d7dde8;--mu:#8793a6;--gold:#f2b84b;--up:#e5484d;--dn:#4c8dff;--ok:#2fbf71}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;font-size:14px;line-height:1.5}
+.wrap{max-width:1200px;margin:0 auto;padding:12px 12px 40px}
+h1{font-size:20px;margin:6px 0}
+h2{font-size:16px;margin:0 0 8px;color:#fff}
+.up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mu)}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
+.search{display:flex;gap:6px;flex-wrap:wrap}
+.search input{flex:1;min-width:220px;background:#0e1219;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:9px 10px;font-size:14px;font-family:ui-monospace,Consolas,monospace}
+.search input:focus{outline:none;border-color:var(--gold)}
+button{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:7px 12px;font-size:13px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--mu)}
+button.go{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:700}
+button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+.recent{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12px;padding:2px 9px;border:1px solid var(--line);border-radius:12px;color:var(--mu);cursor:pointer;font-family:ui-monospace,Consolas,monospace}
+.chip:hover{border-color:var(--gold);color:var(--tx)}
+.msg{margin-top:10px;padding:9px 11px;border-radius:8px;border:1px solid var(--line);color:var(--mu)}
+.msg.err{border-color:var(--up);color:#ffb4b6}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 4px}
+.stat{background:#0e1219;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.stat span{display:block;color:var(--mu);font-size:12px}
+.stat b{display:block;font-size:18px;margin-top:2px;font-variant-numeric:tabular-nums}
+.addr{font-family:ui-monospace,Consolas,monospace;font-size:13px;word-break:break-all}
+.tag{display:inline-block;padding:0 7px;border-radius:10px;font-size:11px;border:1px solid var(--line);color:var(--mu);white-space:nowrap}
+.tag.in{color:var(--up);border-color:var(--up)}.tag.out{color:var(--dn);border-color:var(--dn)}.tag.bad{color:var(--gold);border-color:var(--gold)}
+.dist{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#0e1219;margin:6px 0}
+.dist i{display:block;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mu)}
+.leg b{color:var(--tx);font-weight:500}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:baseline}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mu);font-weight:500;white-space:nowrap}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+td.nw{white-space:nowrap}
+a{color:#8fb6ff;text-decoration:none}a:hover{text-decoration:underline}
+.tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
+.tb input{background:#0e1219;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:13px;min-width:150px}
+.tb .sp{flex:1}
+.cp{cursor:pointer;color:#8fb6ff;font-family:ui-monospace,Consolas,monospace}
+.cp:hover{text-decoration:underline}
+footer{margin-top:18px;color:var(--mu);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Find · 지갑 조회</h1>
+  <div class="mu" style="font-size:12px">주소만 입력하면 잔액·보유 토큰·거래내역을 보여줘 (EVM 전체 체인 · 솔라나 · 비트코인). 개인키·시드는 절대 입력하지 마.</div>
+
+  <div class="sec">
+    <form class="search" id="f" autocomplete="off">
+      <input id="q" type="text" inputmode="text" spellcheck="false" placeholder="지갑 주소 (0x… / bc1… / 솔라나)" maxlength="100" aria-label="지갑 주소">
+      <button class="go" id="go" type="submit">조회</button>
+    </form>
+    <div class="recent" id="recent"></div>
+    <div class="msg" id="msg" hidden></div>
+  </div>
+
+  <div id="out" hidden>
+    <div class="sec">
+      <div class="addr" id="addr"></div>
+      <div class="stats" style="margin-top:8px" id="stats"></div>
+      <div id="distWrap" hidden>
+        <div class="mu" style="font-size:12px;margin-top:8px">체인별 분포</div>
+        <div class="dist" id="dist"></div>
+        <div class="leg" id="leg"></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>보유 토큰 <span class="mu" id="tokN" style="font-size:12px"></span></h2>
+      <div class="tbl"><table><thead><tr><th>토큰</th><th>체인</th><th class="r">수량</th><th class="r">가격</th><th class="r">24h</th><th class="r">평가액</th></tr></thead><tbody id="tok"></tbody></table></div>
+      <div class="mu" id="tokEmpty" hidden style="padding:8px 0">보유 토큰이 없거나 조회되지 않았어</div>
+    </div>
+
+    <div class="sec">
+      <h2>거래내역 <span class="mu" id="txN" style="font-size:12px"></span></h2>
+      <div class="tb">
+        <button data-d="all" class="on">전체</button><button data-d="in">받음</button><button data-d="out">보냄</button>
+        <input id="fq" type="text" placeholder="토큰·주소·해시 검색" maxlength="80" aria-label="거래 검색">
+        <span class="sp"></span>
+        <button id="csv">CSV 저장</button>
+      </div>
+      <div class="tbl"><table><thead><tr><th>시각</th><th>구분</th><th>체인</th><th>내용</th><th>상대 주소</th><th class="r">금액($)</th><th>해시</th></tr></thead><tbody id="txs"></tbody></table></div>
+      <div style="margin-top:8px"><button id="more" hidden>더 보기</button></div>
+    </div>
+
+    <div class="sec">
+      <h2>자주 거래한 상대 주소 <span class="mu" style="font-size:12px">(불러온 거래 기준 · 누르면 그 주소 조회)</span></h2>
+      <div class="tbl"><table><thead><tr><th>주소</th><th class="r">횟수</th></tr></thead><tbody id="cps"></tbody></table></div>
+      <div class="mu" id="cpsEmpty" hidden style="padding:8px 0">상대 주소 정보가 없어</div>
+    </div>
+  </div>
+
+  <footer>데이터: Zerion(EVM·솔라나) · mempool.space(비트코인). 가격·평가액은 참고용이며 투자 권유가 아닙니다. 아캄 같은 주체 라벨(거래소·고래 이름)은 제공하지 않아.</footer>
+</div>
+
+<script>
+(function(){
+var WORKER=window.FIND_WORKER||'https://find-proxy.nikemix99.workers.dev';
+var $=function(i){return document.getElementById(i)};
+var RK='6683-find-recent';
+var COL=['#f2b84b','#4c8dff','#2fbf71','#e5484d','#b07cff','#3fd0d0','#ff8a4c','#9aa4b5'];
+var EXP={ethereum:'https://etherscan.io/tx/',base:'https://basescan.org/tx/',arbitrum:'https://arbiscan.io/tx/',optimism:'https://optimistic.etherscan.io/tx/',polygon:'https://polygonscan.com/tx/','binance-smart-chain':'https://bscscan.com/tx/',solana:'https://solscan.io/tx/',bitcoin:'https://mempool.space/tx/'};
+var state={addr:'',kind:'',txs:[],next:null,dir:'all',busy:false,seq:0};
+
+function h(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var k in attrs){if(k==='text')e.textContent=attrs[k];else if(k==='cls')e.className=attrs[k];else e.setAttribute(k,attrs[k]);}
+  (kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==='string'?document.createTextNode(c):c)});return e}
+function short(a){a=String(a||'');return a.length>14?a.slice(0,6)+'…'+a.slice(-4):a}
+function usd(v){if(v==null||!isFinite(v))return '-';var a=Math.abs(v);return '$'+v.toLocaleString('en-US',{maximumFractionDigits:a>=100?0:a>=1?2:4})}
+function qty(v){if(v==null||!isFinite(v))return '-';var a=Math.abs(v);return v.toLocaleString('en-US',{maximumFractionDigits:a>=1000?2:a>=1?4:8})}
+function pct(v){if(v==null||!isFinite(v))return null;return (v>0?'+':'')+v.toFixed(2)+'%'}
+function cls(v){return v>0?'up':v<0?'dn':'mu'}
+function when(t){if(!t)return '대기중';var d=new Date(t);if(isNaN(d))return '-';var p=function(n){return n<10?'0'+n:n};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
+var OPK={trade:'교환',send:'보냄',receive:'받음',approve:'승인',mint:'발행',burn:'소각',deposit:'예치',withdraw:'출금',execute:'실행',claim:'수령',deploy:'배포'};
+function say(t,err){var m=$('msg');m.hidden=!t;m.textContent=t||'';m.className='msg'+(err?' err':'')}
+
+function recent(add){var l=[];try{l=JSON.parse(localStorage.getItem(RK)||'[]');if(!Array.isArray(l))l=[]}catch(e){l=[]}
+  if(add){l=[add].concat(l.filter(function(x){return x!==add})).slice(0,8);try{localStorage.setItem(RK,JSON.stringify(l))}catch(e){}}
+  var box=$('recent');box.textContent='';l.forEach(function(a){if(typeof a!=='string'||a.length>100)return;var c=h('span',{cls:'chip',text:short(a),title:a});c.onclick=function(){$('q').value=a;look(a)};box.appendChild(c)})}
+
+function render(d){
+  $('out').hidden=false;
+  $('addr').textContent=d.address+'  ';
+  var kt={evm:'EVM',sol:'솔라나',btc:'비트코인'}[d.kind]||d.kind;
+  $('addr').appendChild(h('span',{cls:'tag',text:kt}));
+  var st=$('stats');st.textContent='';
+  function stat(l,v,c,sub){var b=h('b',{text:v});if(c)b.className=c;st.appendChild(h('div',{cls:'stat'},[h('span',{text:l}),b,sub?h('span',{text:sub}):null]))}
+  stat('총 자산(추정)',usd(d.total));
+  if(d.change1d&&d.change1d.pct!=null)stat('24시간 변동',pct(d.change1d.pct),cls(d.change1d.pct),d.change1d.abs!=null?(d.change1d.abs>0?'+':'')+usd(d.change1d.abs):'');
+  stat('보유 토큰',String((d.tokens||[]).length)+'종');
+  var cn=Object.keys(d.chains||{}).filter(function(k){return d.chains[k]>0}).length;if(cn)stat('자산 있는 체인',cn+'개');
+  if(d.txCount!=null)stat('전체 거래 수',String(d.txCount));
+  // 체인 분포
+  var ents=Object.keys(d.chains||{}).map(function(k){return [k,d.chains[k]]}).filter(function(x){return x[1]>0}).sort(function(a,b){return b[1]-a[1]});
+  var tot=ents.reduce(function(s,x){return s+x[1]},0);
+  $('distWrap').hidden=!tot;var dist=$('dist'),leg=$('leg');dist.textContent='';leg.textContent='';
+  ents.slice(0,8).forEach(function(x,i){var w=Math.max(x[1]/tot*100,0.5);var bar=h('i');bar.style.width=w+'%';bar.style.background=COL[i%COL.length];dist.appendChild(bar);
+    var s=h('span',{},[h('span',{cls:'sw'}),h('b',{text:x[0]}),' '+usd(x[1])+' ('+(x[1]/tot*100).toFixed(1)+'%)']);s.firstChild.style.background=COL[i%COL.length];leg.appendChild(s)});
+  // 토큰
+  var tb=$('tok');tb.textContent='';var toks=d.tokens||[];
+  $('tokN').textContent=toks.length?'('+toks.length+')':'';$('tokEmpty').hidden=toks.length>0;
+  toks.forEach(function(t){var c=pct(t.ch1d);tb.appendChild(h('tr',{},[h('td',{text:t.sym+(t.name&&t.name!==t.sym?'  '+t.name:'')}),h('td',{cls:'mu',text:t.chain||'-'}),h('td',{cls:'r',text:qty(t.qty)}),h('td',{cls:'r',text:usd(t.price)}),h('td',{cls:'r '+cls(t.ch1d),text:c||'-'}),h('td',{cls:'r',text:usd(t.value)})]))});
+  state.txs=[];state.next=null;addTxs(d);
+}
+function addTxs(d){state.txs=state.txs.concat(d.txs||[]);state.next=d.next||null;drawTx();drawCp()}
+
+function dirOf(t){var m=t.moves||[];var i=0,o=0;m.forEach(function(x){if(x.dir==='in')i++;else if(x.dir==='out')o++});
+  if(t.op==='receive'||(i&&!o))return 'in';if(t.op==='send'||(o&&!i))return 'out';return 'both'}
+function cpOf(t){var me=state.addr.toLowerCase();var a=[];
+  if(t.cp&&t.cp.length)return t.cp;
+  var f=String(t.from||''),to=String(t.to||'');
+  if(f&&f.toLowerCase()!==me)a.push(f);if(to&&to.toLowerCase()!==me&&a.indexOf(to)<0)a.push(to);return a}
+function filtered(){var q=$('fq').value.trim().toLowerCase();
+  return state.txs.filter(function(t){var d=dirOf(t);if(state.dir==='in'&&d!=='in'&&d!=='both')return false;if(state.dir==='out'&&d!=='out'&&d!=='both')return false;
+    if(!q)return true;var s=(t.hash+' '+t.from+' '+t.to+' '+(t.moves||[]).map(function(m){return m.sym}).join(' ')+' '+t.op+' '+(t.chain||'')).toLowerCase();return s.indexOf(q)>=0})}
+function txLink(t){var base=EXP[t.chain];var hs=String(t.hash||'');var ok=/^(0x[0-9a-fA-F]{64}|[1-9A-HJ-NP-Za-km-z]{60,100}|[0-9a-f]{64})$/.test(hs);
+  if(base&&ok)return h('a',{href:base+encodeURIComponent(hs),target:'_blank',rel:'noopener noreferrer',text:short(hs)});return h('span',{cls:'mu',text:short(hs)})}
+function drawTx(){var rows=filtered();var tb=$('txs');tb.textContent='';
+  $('txN').textContent='('+rows.length+(rows.length!==state.txs.length?' / '+state.txs.length:'')+')';
+  rows.forEach(function(t){var d=dirOf(t);var mv=(t.moves||[]).map(function(m){return (m.dir==='in'?'+':m.dir==='out'?'−':'')+qty(m.qty)+' '+m.sym}).join(', ');
+    var tot=(t.moves||[]).reduce(function(s,m){return s+(m.usd||0)},0)||null;var cps=cpOf(t);
+    var cp=cps.length?h('span',{cls:'cp',title:cps[0],text:short(cps[0])+(cps.length>1?' +'+(cps.length-1):'')}):h('span',{cls:'mu',text:'-'});
+    if(cps.length){(function(a){cp.onclick=function(){$('q').value=a;look(a)}})(cps[0])}
+    tb.appendChild(h('tr',{},[h('td',{cls:'nw',text:when(t.t)}),h('td',{},[h('span',{cls:'tag '+(d==='in'?'in':d==='out'?'out':''),text:OPK[t.op]||t.op||'-'}),t.status==='failed'?h('span',{cls:'tag bad',text:'실패'}):null]),h('td',{cls:'mu',text:t.chain||'-'}),h('td',{text:mv||'-'}),h('td',{},[cp]),h('td',{cls:'r',text:usd(tot)}),h('td',{cls:'nw'},[txLink(t)])]))});
+  $('more').hidden=!state.next;$('more').disabled=state.busy}
+function drawCp(){var m={};state.txs.forEach(function(t){cpOf(t).forEach(function(a){m[a]=(m[a]||0)+1})});
+  var l=Object.keys(m).map(function(a){return [a,m[a]]}).sort(function(a,b){return b[1]-a[1]}).slice(0,10);var tb=$('cps');tb.textContent='';$('cpsEmpty').hidden=l.length>0;
+  l.forEach(function(x){var c=h('span',{cls:'cp',text:x[0]});c.onclick=function(){$('q').value=x[0];look(x[0])};tb.appendChild(h('tr',{},[h('td',{cls:'addr'},[c]),h('td',{cls:'r',text:String(x[1])})]))})}
+
+function api(a,after){var u=WORKER+'/?a='+encodeURIComponent(a)+(after?'&after='+encodeURIComponent(after):'');
+  return fetch(u).then(function(r){return r.json().catch(function(){return {error:'upstream',msg:'응답을 읽을 수 없어'}}).then(function(j){if(!r.ok||j.error){var e=new Error(j.msg||'조회 실패');throw e}return j})})}
+function look(a){a=String(a||'').trim();if(!a)return;if(state.busy)return;
+  state.busy=true;var my=++state.seq;$('go').disabled=true;say('조회 중…');
+  api(a).then(function(d){if(my!==state.seq)return;state.addr=d.address;state.kind=d.kind;say('');render(d);recent(d.address);
+    try{history.replaceState(null,'','?a='+encodeURIComponent(d.address))}catch(e){}})
+  .catch(function(e){if(my!==state.seq)return;$('out').hidden=true;say((e&&e.message)||'조회 실패',true)})
+  .then(function(){state.busy=false;$('go').disabled=false;drawTx()})}
+$('f').onsubmit=function(e){e.preventDefault();look($('q').value)};
+$('more').onclick=function(){if(!state.next||state.busy)return;state.busy=true;$('more').disabled=true;var my=state.seq;
+  api(state.addr,state.next).then(function(d){if(my===state.seq)addTxs(d)}).catch(function(e){say((e&&e.message)||'불러오기 실패',true)}).then(function(){state.busy=false;drawTx()})};
+[].forEach.call(document.querySelectorAll('[data-d]'),function(b){b.onclick=function(){state.dir=b.getAttribute('data-d');[].forEach.call(document.querySelectorAll('[data-d]'),function(x){x.className=x===b?'on':''});drawTx()}});
+$('fq').oninput=drawTx;
+$('csv').onclick=function(){var rows=filtered();if(!rows.length)return;
+  function q(s){s=String(s==null?'':s);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+  var out=['시각,구분,체인,내용,상대주소,금액USD,해시'];
+  rows.forEach(function(t){var mv=(t.moves||[]).map(function(m){return (m.dir==='in'?'+':m.dir==='out'?'-':'')+(m.qty==null?'':m.qty)+' '+m.sym}).join(' | ');
+    var tot=(t.moves||[]).reduce(function(s,m){return s+(m.usd||0)},0)||'';
+    out.push([when(t.t),OPK[t.op]||t.op,t.chain,mv,cpOf(t).join(' '),tot,t.hash].map(q).join(','))});
+  var b=new Blob(['﻿'+out.join('\r\n')],{type:'text/csv;charset=utf-8'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='find-'+short(state.addr).replace('…','-')+'.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)};
+recent();
+var p=new URLSearchParams(location.search).get('a');if(p&&p.length<=100){$('q').value=p;look(p)}
+})();
+</script>
+<script src="/nav/tabs.js?v=17"></script>
+</body>
+</html>

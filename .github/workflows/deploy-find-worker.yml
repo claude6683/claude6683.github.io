@@ -1,0 +1,46 @@
+name: deploy-find-worker
+
+# worker/find-proxy.js 를 Cloudflare Worker(find-proxy)로 배포 — Find 탭 지갑 조회 중계
+# 필요한 Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (없으면 건너뜀)
+# 선택 Secret: ZERION_API_KEY (있으면 Worker 의 Secret ZERION_KEY 로 등록, 없으면 기존 값 유지)
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/find-proxy.js"
+      - ".github/workflows/deploy-find-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: deploy-find-worker
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Secrets 확인
+        run: |
+          if [ -z "$CF_TOKEN" ]; then echo "::warning::CLOUDFLARE_API_TOKEN 없음 - 배포 건너뜀"; echo "SKIP=1" >> "$GITHUB_ENV"; fi
+      - uses: actions/checkout@v4
+        if: env.SKIP != '1'
+        with:
+          persist-credentials: false
+      - uses: cloudflare/wrangler-action@v3
+        if: env.SKIP != '1'
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy worker/find-proxy.js --name find-proxy --compatibility-date 2024-11-01
+      - name: Zerion 키 등록 (값은 로그에 출력되지 않음)
+        if: env.SKIP != '1'
+        env:
+          ZKEY: ${{ secrets.ZERION_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$ZKEY" ]; then echo "ZERION_API_KEY 없음 - 키 등록 건너뜀"; exit 0; fi
+          printf '%s' "$ZKEY" | npx --yes wrangler@3 secret put ZERION_KEY --name find-proxy >/dev/null 2>&1 && echo "ZERION_KEY 등록 완료" || { echo "::error::키 등록 실패"; exit 1; }
