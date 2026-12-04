@@ -41,6 +41,12 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
 .lg{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;font-variant-numeric:tabular-nums}
 .lg th,.lg td{text-align:left;padding:3px 8px;border-bottom:1px solid var(--line)}
 .lg th{color:var(--mu);font-weight:400}
+#btStats{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#btStats .stat{padding:6px 7px;min-width:0}
+#btStats .stat span{font-size:clamp(10px,1.2vw,12px)}
+#btStats .stat b{font-size:clamp(12px,1.5vw,17px);white-space:nowrap}
+#btStats .stat small{display:block;font-size:clamp(9.5px,1.1vw,11px);line-height:1.4}
+#btStats small.up{color:var(--up)}#btStats small.dn{color:var(--dn)}
 .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mu);z-index:2;pointer-events:none;text-align:center;padding:12px}
 .rh{height:28px;margin-top:4px;border-radius:6px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;background:#1b2330;border:1px solid var(--line)}
 .rh:hover,.rh.drag{border-color:var(--gold)}
@@ -85,7 +91,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
   </div>
 
   <div class="sec" id="bt">
-    <h2>2년 백테스트 · 갈아타기 vs 그냥 보유</h2>
+    <h2>5년 백테스트 · 갈아타기 vs 그냥 보유</h2>
     <div class="tb">
       <span class="mu">시작: 1억원 BTC 매수</span>
       <span class="bar"></span>
@@ -98,9 +104,9 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
       <button id="btReset">초기화</button>
     </div>
     <div class="stats" id="btStats"></div>
-    <div class="cp" id="btCp" style="height:380px"><div class="host"></div><div class="leg"></div><div class="cmsg">불러오는 중…</div></div>
+    <div class="cp" id="btCp" style="height:380px"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="cmsg">불러오는 중…</div></div>
     <p class="note" id="btSum"></p>
-    <p class="note">규칙(일봉 종가 기준): 처음에 BTC 1억원어치를 사요. BTC를 들고 있을 때 그날 BTC가 ETH보다 기준(기본 1%p) 이상 더 오르면 종가에 BTC를 팔고 ETH를 사요. ETH를 들고 있을 때 ETH가 BTC보다 기준 이상 더 오르면 ETH를 팔고 BTC를 사요. 업비트 원화 일봉 2년치, 마지막 봉은 오늘 현재가예요. 수수료는 사고팔 때마다 편도로 적용하고 슬리피지·세금은 빼요. 과거 결과이며 투자 권유가 아니에요.</p>
+    <p class="note">규칙(일봉 종가 기준): 처음에 BTC 1억원어치를 사요. BTC를 들고 있을 때 그날 BTC가 ETH보다 기준(기본 1%p) 이상 더 오르면 종가에 BTC를 팔고 ETH를 사요. ETH를 들고 있을 때 ETH가 BTC보다 기준 이상 더 오르면 ETH를 팔고 BTC를 사요. 업비트 원화 일봉 5년치, 마지막 봉은 오늘 현재가예요. 수수료는 사고팔 때마다 편도로 적용하고 슬리피지·세금은 빼요. 과거 결과이며 투자 권유가 아니에요.</p>
     <details><summary>매매 내역 보기</summary><div id="btLog"></div></details>
   </div>
 
@@ -425,7 +431,7 @@ function dayBars(c,startU){
   function step(to,n){return page(to).then(function(a){
     all=all.concat(a);
     var old=a.length?Math.floor(Date.parse(a[a.length-1].candle_date_time_utc+'Z')/1000):0;
-    if(a.length<200||old<=startU||n>=6)return;
+    if(a.length<200||old<=startU||n>=12)return;
     return sleep(200).then(function(){return step(a[a.length-1].candle_date_time_utc+'Z',n+1)})})}
   return step(null,1).then(function(){
     var seen={},out=[];
@@ -435,7 +441,7 @@ function dayBars(c,startU){
 }
 function btMake(){
   var root=$('btCp'),host=root.querySelector('.host'),LW=window.LightweightCharts;
-  BT.leg=root.querySelector('.leg');BT.msg=root.querySelector('.cmsg');
+  BT.ov=root.querySelector('canvas');BT.sig=false;BT.leg=root.querySelector('.leg');BT.msg=root.querySelector('.cmsg');
   BT.chart=LW.createChart(host,{width:host.clientWidth||300,height:host.clientHeight||300,
     layout:{background:{color:'#171d27'},textColor:'#8793a6',fontSize:11},
     grid:{vertLines:{color:'#1f2735'},horzLines:{color:'#1f2735'}},
@@ -446,7 +452,9 @@ function btMake(){
     handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}});
   BTS.forEach(function(s){BT.ser[s.id]=BT.chart.addLineSeries({color:s.color,lineWidth:s.w,priceLineVisible:false,lastValueVisible:true,
     priceFormat:{type:'custom',minMove:0.01,formatter:btY}})});
-  new ResizeObserver(function(){BT.chart.applyOptions({width:host.clientWidth,height:host.clientHeight})}).observe(host);
+  new ResizeObserver(function(){BT.chart.applyOptions({width:host.clientWidth,height:host.clientHeight});btDraw()}).observe(host);
+  BT.chart.timeScale().subscribeVisibleLogicalRangeChange(function(){btDraw()});
+  setInterval(function(){if(BT.sig)btDraw()},250);
   BT.chart.subscribeCrosshairMove(function(p){
     var rows=BT.rows;if(!rows.length)return;
     if(!p||!p.time){btLeg(rows.length-1);return}
@@ -456,6 +464,7 @@ function btMake(){
   BT.btM={};
   BT.btM.px=btn($('btModes'),'금액',false,function(){btMode('px')});
   BT.btM.pct=btn($('btModes'),'%',true,function(){btMode('pct')});
+  BT.btSig=btn($('btModes'),'신호선',false,function(){BT.sig=!BT.sig;BT.btSig.className=BT.sig?'on':'';btDraw()});BT.btSig.title='갈아타기 조건이 맞은 날을 약한 수직 점선으로 표시';
   $('btRun').onclick=btApply;$('btThr').onchange=btApply;$('btFee').onchange=btApply;
 }
 function btMode(m){BT.mode=m;mark(BT.btM,m);if(BT.res)btRender()}
@@ -479,7 +488,15 @@ function btRender(){
   BTS.forEach(function(s){BT.ser[s.id].setData(rows.map(function(r,i){var v=R[s.id][i];return {time:r.time,value:BT.mode==='pct'?(v/V0-1)*100:v}}))});
   if(BT.pl){try{BT.ser.S.removePriceLine(BT.pl)}catch(_){}}
   BT.pl=BT.ser.S.createPriceLine({price:BT.mode==='pct'?0:V0,color:'#6b7689',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
-  BT.chart.timeScale().fitContent();btLeg(rows.length-1);
+  BT.chart.timeScale().fitContent();btLeg(rows.length-1);btDraw();
+}
+function btDraw(){
+  var ov=BT.ov;if(!ov)return;var W=ov.clientWidth,H=ov.clientHeight,dpr=window.devicePixelRatio||1;
+  if(ov.width!==Math.round(W*dpr)||ov.height!==Math.round(H*dpr)){ov.width=Math.round(W*dpr);ov.height=Math.round(H*dpr)}
+  var c=ov.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  if(!BT.sig||!BT.res)return;
+  var ts=BT.chart.timeScale();c.strokeStyle='rgba(207,214,228,.28)';c.lineWidth=1;c.setLineDash([2,4]);
+  BT.res.tr.forEach(function(t){var x=ts.timeToCoordinate(BT.rows[t.i].time);if(x==null||x<0||x>W-60)return;var X=Math.round(x)+.5;c.beginPath();c.moveTo(X,0);c.lineTo(X,H-26);c.stroke()});
 }
 function btLeg(i){
   var R=BT.res,rows=BT.rows,n=rows.length,h='<b>'+esc(kst(rows[i].time).slice(0,10))+'</b>'+(i===n-1?' <span class="mu">오늘 현재가</span>':'');
@@ -489,9 +506,12 @@ function btLeg(i){
 }
 function btShow(){
   var R=BT.res,rows=BT.rows,n=rows.length;
+  var cls=function(x){return x>=0?'up':'dn'};
   $('btStats').innerHTML=BTS.map(function(s){var a=R[s.id],f=a[n-1],ret=(f/V0-1)*100;
-    var ex=s.id==='S'?'<small>매매 '+R.tr.length+'회 · BTC '+R.days.B+'일 / ETH '+R.days.E+'일 보유</small>':'';
-    return '<div class="stat"><span style="color:'+s.color+'">'+esc(s.name)+'</span><b class="'+(ret>=0?'up':'dn')+'">₩'+esc(fmt(f/1e8,2))+'억 ('+esc(pc(ret))+')</b><small>최대낙폭 '+esc(pc(mdd(a)))+'</small>'+ex+'</div>'}).join('');
+    var ex=s.id==='S'?'<small>매매 '+R.tr.length+'회</small>':'';
+    return '<div class="stat"><span style="color:'+s.color+'">'+esc(s.name)+'</span><b>₩'+esc(fmt(f/1e8,2))+'억</b><small class="'+cls(ret)+'">수익 '+esc(pc(ret))+'</small><small>낙폭 '+esc(pc(mdd(a)))+'</small>'+ex+'</div>'}).join('')
+   +(function(){var dd=function(x,y){return (x/y-1)*100},dB=dd(R.S[n-1],R.B[n-1]),dE=dd(R.S[n-1],R.E[n-1]);
+     return '<div class="stat"><span>갈아타기 차이</span><small class="'+cls(dB)+'">vs BTC '+esc(pc(dB))+'</small><small class="'+cls(dE)+'">vs ETH '+esc(pc(dE))+'</small></div>'})();
   var fS=R.S[n-1],fB=R.B[n-1],fE=R.E[n-1],d=function(x,y){var q=(x/y-1)*100;return (q>0?'+':'')+q.toFixed(2)+'%'};
   $('btSum').textContent=kst(rows[0].time).slice(0,10)+' 시작(BTC ₩'+fmt(rows[0].B,0)+' · ETH ₩'+fmt(rows[0].E,0)+') → 오늘. 갈아타기 최종금액은 BTC만 보유 대비 '+d(fS,fB)+', ETH만 보유 대비 '+d(fS,fE)+'예요. 기준 '+(R.thr*100).toFixed(2)+'%p · 수수료 '+(R.fee*100).toFixed(3)+'% 적용.';
   var L=R.tr.slice().reverse().slice(0,300);
@@ -499,7 +519,7 @@ function btShow(){
 }
 function btApply(){if(!BT.rows.length)return;btCalc();btShow();btRender()}
 function btLoad(){
-  var ago=new Date();ago.setFullYear(ago.getFullYear()-2);var startU=Math.floor(ago.getTime()/1000);
+  var ago=new Date();ago.setFullYear(ago.getFullYear()-5);var startU=Math.floor(ago.getTime()/1000);
   dayBars(COINS[0],startU).then(function(a){return sleep(250).then(function(){return dayBars(COINS[1],startU)}).then(function(b){return [a,b]})}).then(function(res){
     var m={};res[1].forEach(function(x){m[x.u]=x});
     BT.rows=res[0].filter(function(x){return x.u>=startU&&m[x.u]}).map(function(x){return {u:x.u,time:x.time,B:x.close,E:m[x.u].close}});
