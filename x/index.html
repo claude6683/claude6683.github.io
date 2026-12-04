@@ -11,11 +11,22 @@ html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-syste
 .wrap{max-width:900px;margin:0 auto;padding:12px 12px 40px}
 h1{font-size:20px;margin:6px 0}
 .sub{color:var(--mu);font-size:12px}
+.sub .warn{color:var(--up)}
 .tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
 .tb .sp{flex:1}
 button{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;cursor:pointer;touch-action:manipulation}
 button:hover{border-color:var(--mu)}
 button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:700}
+button.go{background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:700}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+.box h3{margin:0 0 6px;font-size:14px}
+.box ol{margin:6px 0 0;padding-left:20px;color:var(--mu);font-size:13px}
+.box ol b{color:var(--tx)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.row input{flex:1;min-width:220px;background:#0e1219;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:13px}
+a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;border-radius:6px;padding:6px 10px;text-decoration:none;cursor:grab}
+.hint{color:var(--mu);font-size:12px}
+.imp{border-color:var(--gold)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .card .top{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .card .who{font-weight:700;color:#fff}
@@ -27,22 +38,101 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .card a{color:#7fb2ff;text-decoration:none}
 .msg{color:var(--mu);text-align:center;padding:30px 12px}
 .msg.err{color:var(--up)}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>X 조회수 높은 글</h1>
   <div class="sub" id="meta">불러오는 중…</div>
+
+  <div class="box imp" id="imp" hidden>
+    <div id="impTxt"></div>
+    <div class="row"><button class="go" id="impOk">저장</button><button id="impNo">취소</button></div>
+  </div>
+
   <div class="tb" id="tb"></div>
+
+  <div class="box" id="up" hidden>
+    <h3>🔄 수동 업데이트 (내 X 로그인 브라우저에서)</h3>
+    <div class="row">
+      <input id="q" type="text" aria-label="X 검색어" spellcheck="false">
+      <button class="go" id="open">① X 검색 열기</button>
+    </div>
+    <div class="row">
+      <a class="bm" id="bm" href="#" draggable="true">📥 X수집</a>
+      <button id="copy">코드 복사</button>
+      <span class="hint" id="bmMsg">② 이 노란 버튼을 북마크바로 끌어다 놔(처음 한 번만)</span>
+    </div>
+    <ol>
+      <li><b>① X 검색 열기</b>를 누르면 X 검색 화면이 새 탭으로 열려.</li>
+      <li>그 화면에서 북마크바의 <b>📥 X수집</b>을 눌러. 자동으로 스크롤하며 모아(최대 30초).</li>
+      <li>이 페이지로 돌아오면 <b>저장</b>을 눌러 확정. 데이터는 이 브라우저에만 저장돼.</li>
+    </ol>
+    <div class="hint">아이패드: 아무 페이지나 북마크로 추가 → 그 북마크 주소를 <b>코드 복사</b> 내용으로 바꾸기. X는 부계정으로 로그인돼 있어야 해.</div>
+  </div>
+
   <div id="list"></div>
 </div>
 <script>
 (function(){
   'use strict';
-  var URL = 'https://raw.githubusercontent.com/claude6683/claude6683.github.io/refs/heads/x/x.json';
-  var state = {data:null, group:'전체', sort:'views'};
+  var REMOTE = 'https://raw.githubusercontent.com/claude6683/claude6683.github.io/refs/heads/x/x.json';
+  var KEY = 'x6683-data', QKEY = 'x6683-query';
+  var DEF_Q = '(비트코인 OR bitcoin OR 코스피 OR 나스닥 OR nasdaq) min_faves:500';
+  var state = {data:null, group:'전체', sort:'views', src:''};
+  var pending = null;
   var $ = function(id){ return document.getElementById(id); };
 
+  /* ---------- X 검색 화면에서 실행되는 수집기(북마클릿). 줄바꿈 의존 금지: 문장마다 세미콜론 ---------- */
+  function collector(){
+    try{
+      if(!/(^|\.)(x|twitter)\.com$/.test(location.hostname)){ alert('X 검색 화면에서 눌러줘'); return; }
+      var box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483647;background:#f2b84b;color:#1a1405;padding:8px 14px;border-radius:8px;font:700 14px sans-serif';
+      box.textContent = '수집 중…';
+      document.body.appendChild(box);
+      var seen = {}, items = [];
+      var kw = function(g, names){
+        var m = g.match(new RegExp('([\\d,.]+)\\s*(?:' + names + ')')) || g.match(new RegExp('(?:' + names + ')\\s*([\\d,.]+)'));
+        return m ? parseInt(m[1].replace(/[,.]/g, ''), 10) : 0;
+      };
+      (async function(){
+        var t0 = Date.now(), idle = 0, last = 0;
+        while(Date.now() - t0 < 30000 && items.length < 100 && idle < 4){
+          document.querySelectorAll('article[data-testid="tweet"]').forEach(function(a){
+            var tm = a.querySelector('time'); if(!tm){ return; }
+            var lk = tm.closest('a'); var h = lk ? (lk.getAttribute('href') || '') : '';
+            var mm = h.match(/^\/([^\/]+)\/status\/(\d+)/); if(!mm || seen[mm[2]]){ return; }
+            seen[mm[2]] = 1;
+            var grp = a.querySelector('div[role="group"]'); var g = grp ? (grp.getAttribute('aria-label') || '') : '';
+            var un = ((a.querySelector('[data-testid="User-Name"]') || {}).innerText || '').split('\n');
+            var tx = (a.querySelector('[data-testid="tweetText"]') || {}).innerText || '';
+            items.push({id:mm[2], user:mm[1], name:(un[0] || '').slice(0, 40), text:tx.slice(0, 280), created:tm.getAttribute('datetime') || '', views:kw(g, 'views|조회수'), likes:kw(g, 'likes|마음에 들어요|좋아요'), rts:kw(g, 'reposts|리포스트|재게시'), replies:kw(g, 'replies|답글')});
+          });
+          box.textContent = '수집 중… ' + items.length + '개';
+          window.scrollBy(0, 1600);
+          await new Promise(function(r){ setTimeout(r, 1200); });
+          if(items.length === last){ idle++; } else { idle = 0; last = items.length; }
+        }
+        if(!items.length){ box.textContent = '글을 못 찾았어 (검색 화면인지 확인)'; setTimeout(function(){ box.remove(); }, 4000); return; }
+        items.sort(function(a, b){ return b.views - a.views; });
+        var json = JSON.stringify({v:1, q:new URLSearchParams(location.search).get('q') || '', items:items.slice(0, 100)});
+        var bytes, tag;
+        if(typeof CompressionStream === 'function'){
+          var cs = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
+          bytes = new Uint8Array(await new Response(cs).arrayBuffer()); tag = 'g';
+        } else { bytes = new TextEncoder().encode(json); tag = 'p'; }
+        var bin = ''; for(var i = 0; i < bytes.length; i++){ bin += String.fromCharCode(bytes[i]); }
+        var b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        box.textContent = items.length + '개 수집 완료 → 이동';
+        location.href = 'https://claude6683.github.io/x/#d=' + tag + '.' + b64;
+      })();
+    }catch(e){ alert('수집 실패: ' + e.message); }
+  }
+  var BM = 'javascript:' + encodeURIComponent('(' + collector.toString().replace(/\s+/g, ' ') + ')()');
+
+  /* ---------- 공통 ---------- */
   function fmt(n){
     n = Number(n)||0;
     if (n >= 1e8) return (n/1e8).toFixed(1)+'억';
@@ -56,7 +146,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     if (m < 1440) return Math.round(m/60)+'시간 전';
     return Math.round(m/1440)+'일 전';
   }
-  // 텍스트만 넣는다(innerHTML 미사용 → XSS 방지). 링크는 x.com 도메인만 허용.
+  /* 텍스트만 넣는다(innerHTML 미사용 → XSS 방지). 링크는 x.com 도메인만 허용. */
   function el(tag, cls, text){
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -66,7 +156,54 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   function safeUrl(u){
     return /^https:\/\/(x|twitter)\.com\//.test(String(u||'')) ? u : null;
   }
+  function kst(ms){
+    var d = new Date(ms + 9*3600*1000), p = function(n){ return (n<10?'0':'')+n; };
+    return d.getUTCFullYear()+'-'+p(d.getUTCMonth()+1)+'-'+p(d.getUTCDate())+' '+p(d.getUTCHours())+':'+p(d.getUTCMinutes())+' KST';
+  }
+  function grp(t){
+    t = String(t||'').toLowerCase();
+    if (/비트코인|bitcoin|btc|이더|eth|코인|crypto|솔라나|xrp|리플|도지/.test(t)) return '코인';
+    if (/코스피|kospi|나스닥|nasdaq|주식|증시|s&p|삼성전자|엔비디아|nvidia/.test(t)) return '주식';
+    return '기타';
+  }
 
+  /* ---------- 가져온 데이터(URL 해시) 검증: 신뢰하지 않고 필드를 전부 재구성 ---------- */
+  function b64u2bytes(s){
+    s = s.replace(/-/g,'+').replace(/_/g,'/');
+    while (s.length % 4) s += '=';
+    var b = atob(s), u = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    return u;
+  }
+  async function decodeHash(h){
+    var m = String(h||'').match(/^#d=([gp])\.([A-Za-z0-9_-]+)$/);
+    if (!m || m[2].length > 600000) return null;
+    var u = b64u2bytes(m[2]), txt;
+    if (m[1] === 'g'){
+      var ds = new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'));
+      txt = await new Response(ds).text();
+    } else txt = new TextDecoder().decode(u);
+    if (txt.length > 800000) return null;
+    return JSON.parse(txt);
+  }
+  function clean(raw){
+    if (!raw || !Array.isArray(raw.items)) return null;
+    var n = function(v){ v = Number(v); return isFinite(v) && v >= 0 ? Math.floor(v) : 0; };
+    var out = [];
+    raw.items.slice(0, 200).forEach(function(it){
+      if (!it) return;
+      var id = String(it.id||''), user = String(it.user||'');
+      if (!/^\d{5,25}$/.test(id) || !/^\w{1,30}$/.test(user)) return;
+      var text = String(it.text||'').slice(0, 280);
+      out.push({id:id, user:user, name:String(it.name||'').slice(0,40), text:text,
+        created:String(it.created||'').slice(0,30), views:n(it.views), likes:n(it.likes),
+        rts:n(it.rts), replies:n(it.replies), group:grp(text),
+        url:'https://x.com/'+user+'/status/'+id});
+    });
+    return out.length ? {q:String(raw.q||'').slice(0,200), items:out} : null;
+  }
+
+  /* ---------- 화면 ---------- */
   function renderTb(){
     var tb = $('tb'); tb.textContent = '';
     var groups = ['전체'];
@@ -84,11 +221,22 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
       b.onclick = function(){ state.sort = s[0]; render(); };
       tb.appendChild(b);
     });
+    var up = el('button', 'go', '🔄 업데이트');
+    up.onclick = function(){ var p = $('up'); p.hidden = !p.hidden; };
+    tb.appendChild(up);
+  }
+
+  function renderMeta(){
+    var d = state.data, m = $('meta'); m.textContent = '';
+    m.appendChild(document.createTextNode('갱신 '+(d.updated||'-')+' · '+((d.items||[]).length)+'개 · '+state.src));
+    if (d.ts && Date.now()-d.ts > 24*3600*1000){
+      m.appendChild(el('span','warn',' · 24시간 넘음 — 🔄 업데이트'));
+    }
   }
 
   function render(){
     var d = state.data;
-    renderTb();
+    renderTb(); renderMeta();
     var items = (d.items||[]).filter(function(it){ return state.group==='전체' || it.group===state.group; });
     items.sort(function(a,b){
       if (state.sort==='likes') return (b.likes||0)-(a.likes||0);
@@ -118,22 +266,78 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     });
   }
 
-  function load(){
-    fetch(URL+'?t='+Math.floor(Date.now()/60000), {cache:'no-store'})
-      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function(d){
-        state.data = d;
-        $('meta').textContent = '갱신 '+(d.updated||'-')+' · '+((d.items||[]).length)+'개 · 부계정 수집(비공식)';
-        render();
-      })
+  /* ---------- 저장/불러오기 ---------- */
+  function loadLocal(){
+    try{
+      var s = localStorage.getItem(KEY);
+      if (s){ var d = JSON.parse(s); if (d && Array.isArray(d.items)) return d; }
+    }catch(e){}
+    return null;
+  }
+  function loadRemote(){
+    return fetch(REMOTE+'?t='+Math.floor(Date.now()/60000), {cache:'no-store'})
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function show(d, src){ state.data = d; state.src = src; render(); }
+  function boot(){
+    var d = loadLocal();
+    if (d){ show(d, '이 브라우저에 저장됨'); return; }
+    loadRemote().then(function(r){ show(r, '샘플(서버)'); })
       .catch(function(e){
         $('meta').textContent = '';
         $('list').textContent = '';
-        $('list').appendChild(el('div','msg err','데이터를 못 불러왔어 ('+e.message+'). 첫 수집 전이면 정상이야.'));
+        $('list').appendChild(el('div','msg err','저장된 데이터가 없어 ('+e.message+'). 🔄 업데이트로 가져와줘.'));
+        state.data = {items:[]}; renderTb();
       });
   }
-  load();
-  setInterval(load, 5*60*1000);
+
+  /* ---------- 업데이트 패널 ---------- */
+  function setupPanel(){
+    var qi = $('q'), q = DEF_Q;
+    try{ q = localStorage.getItem(QKEY) || DEF_Q; }catch(e){}
+    qi.value = q;
+    qi.onchange = function(){ try{ localStorage.setItem(QKEY, qi.value.slice(0,300)); }catch(e){} };
+    $('open').onclick = function(){
+      var v = (qi.value||DEF_Q).slice(0,300);
+      try{ localStorage.setItem(QKEY, v); }catch(e){}
+      window.open('https://x.com/search?q='+encodeURIComponent(v)+'&f=top', '_blank', 'noopener');
+    };
+    var bm = $('bm');
+    bm.href = BM;
+    bm.onclick = function(e){ e.preventDefault(); $('bmMsg').textContent = '여기서 누르는 게 아니야 — 북마크바로 끌어다 놓고, X 검색 화면에서 눌러줘'; };
+    $('copy').onclick = function(){
+      var done = function(){ $('bmMsg').textContent = '코드를 복사했어 (북마크 주소에 붙여넣기)'; };
+      if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(BM).then(done, function(){ $('bmMsg').textContent = '복사 실패 — 노란 버튼을 북마크바로 끌어다 놔줘'; }); }
+      else { $('bmMsg').textContent = '이 브라우저는 복사 불가 — 노란 버튼을 북마크바로 끌어다 놔줘'; }
+    };
+  }
+
+  function offerImport(res){
+    pending = res;
+    $('impTxt').textContent = 'X에서 '+res.items.length+'개를 받았어'+(res.q ? ' (검색어: '+res.q+')' : '')+'. 저장할까? (현재 목록을 덮어써)';
+    $('imp').hidden = false;
+    $('impOk').onclick = function(){
+      var now = Date.now();
+      var d = {ts:now, updated:kst(now), q:pending.q, items:pending.items};
+      try{ localStorage.setItem(KEY, JSON.stringify(d)); }
+      catch(e){ $('meta').textContent = '저장소 차단 — 이번 화면에만 표시돼'; }
+      $('imp').hidden = true; pending = null;
+      show(d, '이 브라우저에 저장됨');
+    };
+    $('impNo').onclick = function(){ $('imp').hidden = true; pending = null; };
+  }
+
+  setupPanel();
+  var h = location.hash;
+  if (/^#d=/.test(h)){
+    history.replaceState(null, '', location.pathname + location.search);
+    decodeHash(h).then(function(raw){
+      var res = clean(raw);
+      if (res) offerImport(res);
+      else { $('meta').textContent = '받은 데이터를 읽지 못했어. 다시 시도해줘.'; }
+    }).catch(function(){ $('meta').textContent = '받은 데이터를 읽지 못했어. 다시 시도해줘.'; });
+  }
+  boot();
 })();
 </script>
 <script src="/nav/tabs.js?v=16"></script>
