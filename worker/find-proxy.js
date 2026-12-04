@@ -153,7 +153,8 @@ export default {
 
     try {
       let out;
-      const key = env.ZERION_KEY || "";
+      const key = String(env.ZERION_KEY || "").trim();
+      if (key && !/^[\x21-\x7e]+$/.test(key)) throw { code: "bad_key", msg: "저장된 Zerion 키 형식이 이상해(한글·공백 섞임?) — GitHub Secret을 다시 저장하고 배포를 다시 실행해줘" };
       if (kind === "btc") {
         try { out = await viaBtc(addr, after); }
         catch (e) {
