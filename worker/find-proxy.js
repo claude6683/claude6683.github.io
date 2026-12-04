@@ -237,7 +237,7 @@ async function labels(list, cors) {
   }
   const res = {};
   await Promise.all(items.map(async ([a, k]) => {
-    const ck = new Request("https://label.cache/" + encodeURIComponent(a));
+    const ck = new Request("https://label.cache/v2/" + encodeURIComponent(a));
     const hit = await caches.default.match(ck);
     if (hit) { res[a] = await hit.json(); return; }
     const v = await labelOne(a, k);
