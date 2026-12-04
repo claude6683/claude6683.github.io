@@ -108,7 +108,7 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
             var grp = a.querySelector('div[role="group"]'); var g = grp ? (grp.getAttribute('aria-label') || '') : '';
             var un = ((a.querySelector('[data-testid="User-Name"]') || {}).innerText || '').split('\n');
             var tx = (a.querySelector('[data-testid="tweetText"]') || {}).innerText || '';
-            items.push({id:mm[2], user:mm[1], name:(un[0] || '').slice(0, 40), text:tx.slice(0, 280), created:tm.getAttribute('datetime') || '', views:kw(g, 'views|조회수'), likes:kw(g, 'likes|마음에 들어요|좋아요'), rts:kw(g, 'reposts|리포스트|재게시'), replies:kw(g, 'replies|답글')});
+            items.push({id:mm[2], user:mm[1], name:(un[0] || '').slice(0, 40), text:tx.slice(0, 280), created:tm.getAttribute('datetime') || '', views:kw(g, 'views?|조회수'), likes:kw(g, 'likes?|마음에 들어요|좋아요'), rts:kw(g, 'reposts?|리포스트|재게시'), replies:kw(g, 'replies|reply|답글')});
           });
           box.textContent = '수집 중… ' + items.length + '개';
           window.scrollBy(0, 1600);
@@ -135,6 +135,7 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
   /* ---------- 공통 ---------- */
   function fmt(n){
     n = Number(n)||0;
+    if (n >= 1e12) return '1조+';
     if (n >= 1e8) return (n/1e8).toFixed(1)+'억';
     if (n >= 1e4) return (n/1e4).toFixed(1)+'만';
     return n.toLocaleString('ko-KR');
@@ -180,8 +181,16 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
     if (!m || m[2].length > 600000) return null;
     var u = b64u2bytes(m[2]), txt;
     if (m[1] === 'g'){
-      var ds = new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'));
-      txt = await new Response(ds).text();
+      var rd = new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+      var parts = [], total = 0, r;
+      while (!(r = await rd.read()).done){
+        total += r.value.length;
+        if (total > 800000){ try{ rd.cancel(); }catch(e){} return null; }
+        parts.push(r.value);
+      }
+      var all = new Uint8Array(total), off = 0;
+      parts.forEach(function(c){ all.set(c, off); off += c.length; });
+      txt = new TextDecoder().decode(all);
     } else txt = new TextDecoder().decode(u);
     if (txt.length > 800000) return null;
     return JSON.parse(txt);
@@ -270,7 +279,10 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
   function loadLocal(){
     try{
       var s = localStorage.getItem(KEY);
-      if (s){ var d = JSON.parse(s); if (d && Array.isArray(d.items)) return d; }
+      if (s){
+        var d = JSON.parse(s), c = clean(d);
+        if (c) return {ts:Number(d.ts)||0, updated:String(d.updated||'').slice(0,40), q:c.q, items:c.items};
+      }
     }catch(e){}
     return null;
   }
@@ -282,7 +294,12 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
   function boot(){
     var d = loadLocal();
     if (d){ show(d, '이 브라우저에 저장됨'); return; }
-    loadRemote().then(function(r){ show(r, '샘플(서버)'); })
+    loadRemote().then(function(r){
+        if (state.data) return;
+        var c = clean(r);
+        if (!c) throw new Error('형식 오류');
+        show({ts:0, updated:String(r.updated||'').slice(0,60), q:c.q, items:c.items}, '샘플(서버)');
+      })
       .catch(function(e){
         $('meta').textContent = '';
         $('list').textContent = '';
@@ -314,7 +331,10 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
 
   function offerImport(res){
     pending = res;
-    $('impTxt').textContent = 'X에서 '+res.items.length+'개를 받았어'+(res.q ? ' (검색어: '+res.q+')' : '')+'. 저장할까? (현재 목록을 덮어써)';
+    var top3 = res.items.slice().sort(function(a,b){ return b.views-a.views; }).slice(0,3)
+      .map(function(it){ return '@'+it.user+' · 조회 '+fmt(it.views)+' · '+it.text.replace(/\s+/g,' ').slice(0,40); }).join('\n');
+    $('impTxt').textContent = 'X에서 '+res.items.length+'개를 받았어'+(res.q ? ' (검색어: '+res.q+')' : '')+'. 저장할까? (현재 목록을 덮어써)\n'+top3;
+    $('impTxt').style.whiteSpace = 'pre-wrap';
     $('imp').hidden = false;
     $('impOk').onclick = function(){
       var now = Date.now();
