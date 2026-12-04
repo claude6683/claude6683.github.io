@@ -26,6 +26,8 @@ button.go{background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:
 .row input{flex:1;min-width:220px;background:#0e1219;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:13px}
 a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;border-radius:6px;padding:6px 10px;text-decoration:none;cursor:grab}
 .hint{color:var(--mu);font-size:12px}
+button.tr{padding:1px 8px;font-size:12px;border-radius:12px}
+.tag{color:var(--gold);font-size:11px}
 .imp{border-color:var(--gold)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .card .top{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
@@ -81,7 +83,8 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
   var REMOTE = 'https://raw.githubusercontent.com/claude6683/claude6683.github.io/refs/heads/x/x.json';
   var KEY = 'x6683-data', QKEY = 'x6683-query';
   var DEF_Q = '(비트코인 OR bitcoin OR 코스피 OR 나스닥 OR nasdaq) min_faves:500';
-  var state = {data:null, group:'전체', sort:'views', src:'', orig:false};
+  var state = {data:null, group:'전체', sort:'views', src:'', orig:false, tr:{}, trOn:{}};
+  var TRKEY = 'x6683-tr';
   var pending = null;
   var $ = function(id){ return document.getElementById(id); };
 
@@ -250,6 +253,61 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
     }
   }
 
+  /* ---------- 카드별 번역(Claude 토큰 0): 브라우저 내장 번역 → 무료 웹 번역 순서 ---------- */
+  function loadTr(){
+    try{
+      var o = JSON.parse(localStorage.getItem(TRKEY)||'{}');
+      Object.keys(o).forEach(function(k){
+        if (/^\d{5,25}$/.test(k) && typeof o[k] === 'string') state.tr[k] = o[k].slice(0,600);
+      });
+    }catch(e){}
+  }
+  function saveTr(){
+    try{
+      var ks = Object.keys(state.tr).slice(-300), o = {};
+      ks.forEach(function(k){ o[k] = state.tr[k]; });
+      localStorage.setItem(TRKEY, JSON.stringify(o));
+    }catch(e){}
+  }
+  function withTimeout(p, ms){
+    return new Promise(function(res, rej){
+      var t = setTimeout(function(){ rej(new Error('timeout')); }, ms);
+      p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); });
+    });
+  }
+  async function trBuiltin(t){
+    if (!('Translator' in self)) throw new Error('no builtin');
+    var av = await Translator.availability({sourceLanguage:'en', targetLanguage:'ko'});
+    if (av !== 'available') throw new Error('builtin '+av);
+    var tr = await Translator.create({sourceLanguage:'en', targetLanguage:'ko'});
+    return await tr.translate(t);
+  }
+  async function trGoogle(t){
+    var r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ko&dt=t&q='+encodeURIComponent(t));
+    if (!r.ok) throw new Error('g '+r.status);
+    var j = await r.json();
+    return j[0].map(function(x){ return x[0]; }).join('');
+  }
+  async function trMyMemory(t){
+    var r = await fetch('https://api.mymemory.translated.net/get?langpair=en%7Cko&q='+encodeURIComponent(t.slice(0,450)));
+    if (!r.ok) throw new Error('m '+r.status);
+    var j = await r.json();
+    var out = j && j.responseData && j.responseData.translatedText;
+    if (!out || j.responseStatus != 200) throw new Error('m fail');
+    return out;
+  }
+  async function translate(t){
+    var fns = [trBuiltin, trGoogle, trMyMemory];
+    for (var i = 0; i < fns.length; i++){
+      try{
+        var out = await withTimeout(fns[i](t), 9000);
+        out = String(out||'').trim();
+        if (out) return out.slice(0,600);
+      }catch(e){}
+    }
+    throw new Error('translate failed');
+  }
+
   function render(){
     var d = state.data;
     renderTb(); renderMeta();
@@ -268,8 +326,13 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
       top.appendChild(el('span','handle','@'+(it.user||'')));
       top.appendChild(el('span','when', ago(it.created)));
       c.appendChild(top);
-      var shown = (!state.orig && it.ko) ? it.ko : (it.text||'');
-      c.appendChild(el('div','txt', shown));
+      var txtEl = el('div','txt','');
+      var shownOf = function(){
+        if (state.trOn[it.id] && state.tr[it.id]) return state.tr[it.id];
+        return (!state.orig && it.ko) ? it.ko : (it.text||'');
+      };
+      txtEl.textContent = shownOf();
+      c.appendChild(txtEl);
       var m = el('div','met');
       var v = el('span','views'); v.appendChild(document.createTextNode('조회 ')); v.appendChild(el('b',null,fmt(it.views)));
       m.appendChild(v);
@@ -278,6 +341,21 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
       });
       var u = safeUrl(it.url);
       if (u){ var a = el('a',null,'원문 ↗'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; m.appendChild(a); }
+      var needTr = !it.ko && /[A-Za-z]{3}/.test(it.text||'') && !/[가-힣]/.test(it.text||'');
+      if (needTr){
+        var tb2 = el('button','tr','');
+        var lab = function(){ tb2.textContent = state.tr[it.id] ? (state.trOn[it.id] ? '원문 보기' : '번역 보기') : '🌐 번역'; };
+        lab();
+        tb2.onclick = function(){
+          if (state.tr[it.id]){ state.trOn[it.id] = !state.trOn[it.id]; txtEl.textContent = shownOf(); lab(); return; }
+          tb2.disabled = true; tb2.textContent = '번역 중…';
+          translate(it.text||'').then(function(k){
+            state.tr[it.id] = k; state.trOn[it.id] = true; saveTr();
+            txtEl.textContent = shownOf(); tb2.disabled = false; lab();
+          }).catch(function(){ tb2.disabled = false; tb2.textContent = '번역 실패 — 다시'; });
+        };
+        m.appendChild(tb2);
+      }
       c.appendChild(m);
       list.appendChild(c);
     });
@@ -355,6 +433,7 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
     $('impNo').onclick = function(){ $('imp').hidden = true; pending = null; };
   }
 
+  loadTr();
   setupPanel();
   var h = location.hash;
   if (/^#d=/.test(h)){
