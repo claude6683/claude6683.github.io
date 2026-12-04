@@ -23,6 +23,9 @@ async def main():
         print("X_AUTH_TOKEN / X_CT0 시크릿이 없음 — 건너뜀")
         sys.exit(0)
 
+    # 값 자체는 출력하지 않고 길이·동일 여부만 확인(붙여넣기 실수 진단용)
+    print("쿠키 점검: auth_token 길이=%d, ct0 길이=%d, 서로 같음=%s" % (len(token), len(ct0), token == ct0))
+
     cfg = json.load(open(os.path.join(HERE, "x_queries.json"), encoding="utf-8"))
     per = int(cfg.get("max_per_query", 40))
 
@@ -63,11 +66,12 @@ async def main():
 
     for qd in cfg["queries"]:
         try:
-            n = await asyncio.wait_for(run_query(qd), timeout=90)  # 계정 대기로 무한 정지 방지
+            n = await asyncio.wait_for(run_query(qd), timeout=30)  # 계정 대기로 무한 정지 방지
             ok_queries += 1
             print(f"[{qd['group']}] {qd['q']} -> {n}")
         except asyncio.TimeoutError:
-            print(f"[시간초과] {qd['q']}")
+            print(f"[시간초과] {qd['q']} — 계정이 잠겼을 가능성이 커서 중단")
+            break
         except Exception as e:  # 한 검색어 실패가 전체를 막지 않게
             print(f"[실패] {qd['q']}: {type(e).__name__}: {str(e)[:150]}")
 
