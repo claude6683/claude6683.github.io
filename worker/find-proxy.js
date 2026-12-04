@@ -18,12 +18,18 @@ function j(body, status, cors, ttl) {
 const num = (x) => (typeof x === "number" && isFinite(x) ? x : null);
 
 // ---------- Zerion (EVM · Solana) ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function zerion(path, key) {
-  const r = await fetch("https://api.zerion.io" + path, {
-    headers: { ...UA, accept: "application/json", authorization: "Basic " + btoa(key + ":") },
-  });
+  let r;
+  for (let i = 0; i < 4; i++) {
+    r = await fetch("https://api.zerion.io" + path, {
+      headers: { ...UA, accept: "application/json", authorization: "Basic " + btoa(key + ":") },
+    });
+    if (r.status !== 429) break;
+    await sleep(700 + i * 400); // 무료 플랜 초당 요청 제한 -> 잠깐 쉬고 재시도
+  }
   if (r.status === 401 || r.status === 403) throw { code: "bad_key", msg: "Zerion 키가 거부됨(만료·오타 확인)" };
-  if (r.status === 429) throw { code: "rate", msg: "Zerion 하루 한도(2,000건) 초과 — 내일 다시" };
+  if (r.status === 429) throw { code: "rate", msg: "Zerion 요청 한도 초과(무료: 초당 3건·하루 2,000건) — 잠시 뒤 다시" };
   if (r.status === 400) throw { code: "bad_addr", msg: "주소를 확인해 줘" };
   if (!r.ok) throw { code: "upstream", msg: "Zerion 응답 오류 " + r.status };
   return r.json();
@@ -38,11 +44,12 @@ async function viaZerion(addr, kind, after, key) {
     const t = await zerion(txq, key);
     return { kind, address: addr, ...normTx(t) };
   }
-  const [pf, ps, tx] = await Promise.all([
-    zerion("/v1/wallets/" + a + "/portfolio?currency=usd", key),
-    zerion("/v1/wallets/" + a + "/positions/?currency=usd&filter%5Bpositions%5D=only_simple&filter%5Btrash%5D=only_non_trash", key),
-    zerion(txq, key),
-  ]);
+  // 무료 플랜(초당 3건)이라 순차 호출
+  const pf = await zerion("/v1/wallets/" + a + "/portfolio?currency=usd", key);
+  await sleep(350);
+  const ps = await zerion("/v1/wallets/" + a + "/positions/?currency=usd&filter%5Bpositions%5D=only_simple&filter%5Btrash%5D=only_non_trash", key);
+  await sleep(350);
+  const tx = await zerion(txq, key);
   const at = (pf && pf.data && pf.data.attributes) || {};
   const chains = at.positions_distribution_by_chain || {};
   const tokens = ((ps && ps.data) || []).map((p) => {
