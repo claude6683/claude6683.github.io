@@ -34,6 +34,8 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .leg{position:absolute;left:8px;top:6px;z-index:4;pointer-events:none;font-size:12px;line-height:1.45;max-width:calc(100% - 80px);text-shadow:0 0 4px #10141b,0 0 4px #10141b}
 .leg b{font-size:13px}
 .pw{position:absolute;left:8px;top:44px;z-index:4;pointer-events:none;font-size:clamp(15px,2.4vw,22px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
+.pg{position:absolute;right:70px;top:6px;z-index:4;pointer-events:none;font-size:clamp(15px,2.4vw,22px);font-weight:700;font-variant-numeric:tabular-nums;color:#cfd6e4;opacity:.78;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
+#cp0 .leg{max-width:calc(100% - 190px)}
 .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mu);z-index:2;pointer-events:none;text-align:center;padding:12px}
 .rh{height:28px;margin-top:4px;border-radius:6px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;background:#1b2330;border:1px solid var(--line)}
 .rh:hover,.rh.drag{border-color:var(--gold)}
@@ -62,7 +64,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
       <span class="sp"></span>
       <button id="reset">초기화</button>
     </div>
-    <div class="cp" id="cp0"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="cmsg">불러오는 중…</div></div>
+    <div class="cp" id="cp0"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pg"></div><div class="cmsg">불러오는 중…</div></div>
     <div class="rh" data-k="hp" title="위로 끌면 줄어들고 아래로 끌면 늘어나요 (더블클릭: 기본 높이)"><i></i></div>
     <p class="note">불러온 구간의 첫 봉을 0%로 맞춘 업비트 원화 기준 변동률이에요. 위에 있는 선이 더 많이 오른(덜 내린) 쪽이고, 흰 점선은 ETH − BTC 차이(%p)로 0 위면 ETH가 앞서고 0 아래면 BTC가 앞서요. 5m·15m·1h·4h·1d로 비교 기간을 바꿔요.</p>
   </div>
@@ -159,7 +161,7 @@ function Panel(i,cfg){
   var self=this,root=$('cp'+i),host=root.querySelector('.host'),LW=window.LightweightCharts;
   this.i=i;this.coin=cfg.coin||null;this.line=!cfg.coin;this.key=cfg.coin?cfg.coin.id:'PREM';
   this.bars=[];this.base=null;this.draws=(function(d){return Array.isArray(d)?d:[]})(ld('bth-draw-v1-'+this.key));this.meas=null;this.root=root;this.pl=null;
-  this.ov=root.querySelector('canvas');this.leg=root.querySelector('.leg');this.pw=root.querySelector('.pw');this.msg=root.querySelector('.cmsg');
+  this.ov=root.querySelector('canvas');this.leg=root.querySelector('.leg');this.pw=root.querySelector('.pw');this.pg=root.querySelector('.pg');this.msg=root.querySelector('.cmsg');
   this.chart=LW.createChart(host,{width:host.clientWidth||300,height:host.clientHeight||300,
     layout:{background:{color:'#171d27'},textColor:'#8793a6',fontSize:11},
     grid:{vertLines:{color:'#1f2735'},horzLines:{color:'#1f2735'}},
@@ -217,6 +219,7 @@ Panel.prototype.legend=function(b){
   var tf=state.tf;
   if(this.line){
     var r=b||this.bars[this.bars.length-1],h='<b>상승률</b> <span class="mu">'+esc(tf)+(b?' · '+esc(kst(b.time)):'')+'</span>';
+    if(this.pg){this.pg.textContent=(r&&r.GAP!=null)?pc(r.GAP):''}
     if(!r){this.leg.innerHTML=h;return}
     COINS.forEach(function(c){var v=r[c.id];if(v==null)return;h+=' &nbsp;<span style="color:'+c.color+'">'+c.id+' '+pc(v)+'</span>'});
     if(r.GAP!=null)h+=' &nbsp;<span class="mu">ETH−BTC '+(r.GAP>0?'+':'')+r.GAP.toFixed(2)+'%p · '+(r.GAP>0?'ETH 우세':r.GAP<0?'BTC 우세':'동률')+'</span>';
