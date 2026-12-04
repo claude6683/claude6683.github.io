@@ -67,7 +67,7 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
   <div class="stats" id="stats"></div>
 
   <div class="sec">
-    <h2>실시간 차트 · BPUSD / BTCUSD</h2>
+    <h2>실시간 차트 · BPUSD / BTCUSD · NASDAQ100 / ETHUSD</h2>
     <div class="tb">
       <span id="tfs"></span>
       <span class="bar"></span>
@@ -80,8 +80,10 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
     <div class="charts">
       <div class="cp" id="cp0"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
       <div class="cp" id="cp1"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
+      <div class="cp" id="cp2"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
+      <div class="cp" id="cp3"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
     </div>
-    <p class="note">기본은 가격 모드, [%]는 불러온 시점 가격 대비 변화율. 휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 시간은 KST. 시세 출처: Backpack Exchange (BP_USDC · BTC_USDC, USDC≈USD).</p>
+    <p class="note">기본은 가격 모드, [%]는 불러온 시점 가격 대비 변화율. 휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 시간은 KST. 시세 출처: Backpack Exchange (BP_USDC · BTC_USDC · ETH_USDC, USDC≈USD), Hyperliquid (xyz:XYZ100 = 나스닥100 퍼프).</p>
   </div>
 
   <div class="two">
@@ -167,7 +169,8 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
 (function(){
 'use strict';
 var UP='#e5484d', DN='#4c8dff', SH=9*3600;
-var SYMS=[{k:'BP_USDC',name:'BPUSD',dec:4},{k:'BTC_USDC',name:'BTCUSD',dec:0}];
+var SYMS=[{k:'BP_USDC',name:'BPUSD',dec:4},{k:'BTC_USDC',name:'BTCUSD',dec:0},{k:'xyz:XYZ100',name:'NASDAQ100 (HL)',dec:2,src:'hl'},{k:'ETH_USDC',name:'ETHUSD',dec:2}];
+var BPS=SYMS.filter(function(s){return s.src!=='hl'}),HLS=SYMS.filter(function(s){return s.src==='hl'});
 var TFS={'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400};
 var WORKER='https://live-quotes.nikemix99.workers.dev';   // 백팩 API는 CORS 미지원 → 허용 목록 Worker로 중계(live 탭과 동일)
 function getJ(url){return fetch(WORKER+'/?u='+encodeURIComponent(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).catch(function(){return fetch(url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})})}
@@ -257,10 +260,15 @@ Panel.prototype.live=function(price){
 Panel.prototype.load=function(){
   var self=this,step=TFS[state.tf],n=state.tf==='1d'?400:500,mySeq=this.seq=(this.seq||0)+1;
   this.bars=[];this.msg.style.display='flex';this.msg.textContent='불러오는 중…';
-  return getJ('https://api.backpack.exchange/api/v1/klines?symbol='+self.sym.k+'&interval='+state.tf+'&startTime='+(Math.floor(Date.now()/1000)-n*step))
-    .then(function(j){
+  var req=self.sym.src==='hl'
+    ?fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:self.sym.k,interval:state.tf,startTime:Date.now()-n*step*1000,endTime:Date.now()}})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
+     .then(function(j){return j.map(function(x){return {time:Math.floor(x.t/1000)+SH,open:+x.o,high:+x.h,low:+x.l,close:+x.c}})})
+    :getJ('https://api.backpack.exchange/api/v1/klines?symbol='+self.sym.k+'&interval='+state.tf+'&startTime='+(Math.floor(Date.now()/1000)-n*step))
+     .then(function(j){return j.map(function(x){return {time:Math.floor(Date.parse(String(x.start).replace(' ','T')+'Z')/1000)+SH,open:+x.open,high:+x.high,low:+x.low,close:+x.close}})});
+  return req
+    .then(function(bars){
       if(mySeq!==self.seq)return;
-      var bars=j.map(function(x){return {time:Math.floor(Date.parse(String(x.start).replace(' ','T')+'Z')/1000)+SH,open:+x.open,high:+x.high,low:+x.low,close:+x.close}})
+      bars=bars
         .filter(function(b){return isFinite(b.open)&&isFinite(b.close)&&isFinite(b.high)&&isFinite(b.low)}).sort(function(a,b){return a.time-b.time});
       if(!bars.length)throw new Error('empty');
       self.bars=bars;self.base=bars[bars.length-1].close;self.msg.style.display='none';
@@ -352,13 +360,20 @@ function onTick(sym,p,o){
 }
 function connect(){
   try{ws=new WebSocket('wss://ws.backpack.exchange')}catch(e){setTimeout(connect,5000);return}
-  ws.onopen=function(){ws.send(JSON.stringify({method:'SUBSCRIBE',params:SYMS.map(function(s){return 'ticker.'+s.k})}))};
+  ws.onopen=function(){ws.send(JSON.stringify({method:'SUBSCRIBE',params:BPS.map(function(s){return 'ticker.'+s.k})}))};
   ws.onmessage=function(e){var m;try{m=JSON.parse(e.data).data}catch(_){return}if(m&&m.s&&m.c)onTick(m.s,+m.c,+m.o)};
   ws.onclose=function(){setTimeout(connect,3000)};ws.onerror=function(){try{ws.close()}catch(_){}};
 }
+var hlWs=null,hlFeed=0;
+function connectHL(){
+  var pg;try{hlWs=new WebSocket('wss://api.hyperliquid.xyz/ws')}catch(e){setTimeout(connectHL,5000);return}
+  hlWs.onopen=function(){HLS.forEach(function(s){hlWs.send(JSON.stringify({method:'subscribe',subscription:{type:'candle',coin:s.k,interval:'1m'}}))});pg=setInterval(function(){if(hlWs.readyState===1)hlWs.send('{"method":"ping"}')},30000)};
+  hlWs.onmessage=function(e){var j;try{j=JSON.parse(e.data)}catch(_){return}if(j.channel!=='candle'||!j.data)return;hlFeed=Date.now();onTick(j.data.s,+j.data.c,0)};
+  hlWs.onclose=function(){clearInterval(pg);setTimeout(connectHL,3000)};hlWs.onerror=function(){try{hlWs.close()}catch(_){}};
+}
 function poll(){
   if(Date.now()-lastFeed<20000)return;
-  SYMS.forEach(function(s){getJ('https://api.backpack.exchange/api/v1/ticker?symbol='+s.k).then(function(j){onTick(s.k,+j.lastPrice,+j.firstPrice)}).catch(function(){})});
+  BPS.forEach(function(s){getJ('https://api.backpack.exchange/api/v1/ticker?symbol='+s.k).then(function(j){onTick(s.k,+j.lastPrice,+j.firstPrice)}).catch(function(){})});
 }
 setInterval(poll,10000);
 setInterval(function(){var el=$('live'),age=Date.now()-lastFeed;
@@ -386,7 +401,7 @@ function rsi(c,n){if(c.length<n+1)return null;var g=0,l=0,i,d;for(i=1;i<=n;i++){
   for(i=n+1;i<c.length;i++){d=c[i]-c[i-1];g=(g*(n-1)+(d>0?d:0))/n;l=(l*(n-1)+(d<0?-d:0))/n}return l===0?100:100-100/(1+g/l)}
 function sma(c,n){if(c.length<n)return null;var s=0;for(var i=c.length-n;i<c.length;i++)s+=c[i];return s/n}
 function loadDaily(){
-  return Promise.all(SYMS.map(function(s){
+  return Promise.all(BPS.map(function(s){
     return getJ('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-400*86400)).then(function(j){
       var c=j.map(function(x){return +x.close}).filter(isFinite),h=j.map(function(x){return +x.high}).filter(isFinite);
       daily[s.k]={c:c,ath:h.length?Math.max.apply(null,h):null,rsi:rsi(c,14),s50:sma(c,50),s200:sma(c,200),
@@ -482,6 +497,7 @@ function loadServer(){
 }
 
 connect();
+connectHL();
 poll();
 reloadAll();
 loadDaily().then(renderStats);
