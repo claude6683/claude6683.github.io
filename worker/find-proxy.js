@@ -6,7 +6,7 @@ const ORIGINS = ["https://claude6683.github.io"];
 const RE_EVM = /^0x[0-9a-fA-F]{40}$/;
 const RE_BTC = /^(bc1[02-9ac-hj-np-z]{25,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/;
 const RE_SOL = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const RE_TOKEN = /^[A-Za-z0-9_=.\-]{1,400}$/;
+const RE_TOKEN = /^[A-Za-z0-9_=.\-]{1,1500}$/;
 const UA = { "user-agent": "Mozilla/5.0 (compatible; FindTab/1.0)" };
 
 function j(body, status, cors, ttl) {
@@ -86,6 +86,72 @@ function normTx(t) {
   const ln = t && t.links && t.links.next;
   if (ln) { try { next = new URL(ln).searchParams.get("page[after]"); } catch (e) { next = null; } }
   return { txs, next };
+}
+
+
+// ---------- EVM 대체 경로: Blockscout 공개 API (Zerion 한도 초과·키 없음일 때) ----------
+const BS = [
+  ["ethereum", "eth.blockscout.com", "ETH"], ["base", "base.blockscout.com", "ETH"], ["optimism", "optimism.blockscout.com", "ETH"],
+  ["arbitrum", "arbitrum.blockscout.com", "ETH"], ["polygon", "polygon.blockscout.com", "POL"],
+];
+async function bsGet(host, path, qs) {
+  const c = new AbortController(); const tm = setTimeout(() => c.abort(), 9000);
+  try {
+    const r = await fetch("https://" + host + "/api/v2" + path + (qs ? "?" + qs : ""), { headers: { ...UA, accept: "application/json" }, signal: c.signal });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) { return null; } finally { clearTimeout(tm); }
+}
+const B64 = (o) => "bs." + btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_");
+const UB64 = (t) => { try { return JSON.parse(atob(t.replace(/^bs\./, "").replace(/-/g, "+").replace(/_/g, "/"))); } catch (e) { return null; } };
+function bsQs(o) { return Object.keys(o || {}).filter((k) => /^[a-z_]{1,30}$/.test(k)).map((k) => k + "=" + encodeURIComponent(String(o[k]))).join("&"); }
+
+async function viaBlockscout(addr, after) {
+  const prev = after ? UB64(after) : null;
+  if (after && !prev) throw { code: "bad_addr", msg: "잘못된 요청" };
+  const me = addr.toLowerCase();
+  const res = await Promise.all(BS.map(async ([chain, host, sym]) => {
+    if (prev && !prev[chain]) return { chain, txs: [], next: null, tokens: [], native: 0 };
+    const [info, toks, txs] = await Promise.all([
+      prev ? null : bsGet(host, "/addresses/" + addr),
+      prev ? null : bsGet(host, "/addresses/" + addr + "/token-balances"),
+      bsGet(host, "/addresses/" + addr + "/transactions", prev ? bsQs(prev[chain]) : ""),
+    ]);
+    const out = { chain, tokens: [], native: 0, txs: [], next: null, ok: !!(txs || info) };
+    if (info) {
+      const q = Number(info.coin_balance || 0) / 1e18, px = info.exchange_rate != null ? Number(info.exchange_rate) : null;
+      out.native = px != null ? q * px : 0;
+      if (q > 0) out.tokens.push({ sym, name: sym + " (native)", chain, qty: q, price: px, value: px != null ? q * px : null, ch1d: null });
+    }
+    (Array.isArray(toks) ? toks : []).forEach((t) => {
+      const tk = t.token || {}; if (tk.type !== "ERC-20" || tk.exchange_rate == null) return;
+      const q = Number(t.value || 0) / Math.pow(10, Number(tk.decimals || 0)), px = Number(tk.exchange_rate);
+      if (!(q > 0) || !isFinite(q * px)) return;
+      out.tokens.push({ sym: String(tk.symbol || "?").slice(0, 20), name: String(tk.name || "").slice(0, 60), chain, qty: q, price: px, value: q * px, ch1d: null });
+      out.native += q * px;
+    });
+    ((txs && txs.items) || []).forEach((x) => {
+      const f = String((x.from && x.from.hash) || "").toLowerCase(), to = String((x.to && x.to.hash) || "").toLowerCase();
+      const v = Number(x.value || 0) / 1e18, dir = f === me ? "out" : "in";
+      out.txs.push({
+        t: x.timestamp || null, op: v > 0 ? (f === me && to === me ? "self" : f === me ? "send" : "receive") : "execute",
+        status: x.status === "error" ? "failed" : "confirmed", hash: String(x.hash || ""), chain,
+        from: (x.from && x.from.hash) || "", to: (x.to && x.to.hash) || "",
+        moves: v > 0 ? [{ dir, sym, qty: v, usd: null }] : [], fee: null,
+      });
+    });
+    if (txs && txs.next_page_params) out.next = txs.next_page_params;
+    return out;
+  }));
+  const nextTok = {}; res.forEach((r) => { if (r.next) nextTok[r.chain] = r.next; });
+  const txs = res.flatMap((r) => r.txs).sort((a, b) => String(b.t || "").localeCompare(String(a.t || ""))).slice(0, 150);
+  const next = Object.keys(nextTok).length ? B64(nextTok) : null;
+  if (after) return { kind: "evm", address: addr, txs, next, src: "blockscout" };
+  if (!res.some((r) => r.ok)) throw { code: "upstream", msg: "Blockscout 응답 없음" };
+  const chains = {}; res.forEach((r) => { if (r.native > 0) chains[r.chain] = r.native; });
+  const tokens = res.flatMap((r) => r.tokens).sort((a, b) => (b.value || 0) - (a.value || 0));
+  const total = tokens.reduce((s, t) => s + (t.value || 0), 0);
+  return { kind: "evm", address: addr, total, change1d: null, chains, tokens, txs, next, src: "blockscout" };
 }
 
 // ---------- Bitcoin (mempool.space) ----------
@@ -173,8 +239,16 @@ export default {
           else throw e;
         }
       } else {
-        if (!key) throw { code: "no_key", msg: "Zerion 키가 아직 설정되지 않음 (비트코인 주소는 키 없이 조회 가능)" };
-        out = await viaZerion(addr, kind, after, key);
+        if (kind === "evm") {
+          if (after.startsWith("bs.") || !key) out = await viaBlockscout(addr, after);
+          else {
+            try { out = await viaZerion(addr, kind, after, key); }
+            catch (e) { if (!after && e && (e.code === "rate" || e.code === "upstream")) out = await viaBlockscout(addr, after); else throw e; }
+          }
+        } else {
+          if (!key) throw { code: "no_key", msg: "솔라나 조회에는 Zerion 키가 필요해" };
+          out = await viaZerion(addr, kind, after, key);
+        }
       }
       const body = JSON.stringify(out);
       await cache.put(ck, new Response(body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=120" } }));
