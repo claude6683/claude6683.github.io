@@ -36,6 +36,11 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .pw{position:absolute;left:8px;top:44px;z-index:4;pointer-events:none;font-size:clamp(15px,2.4vw,22px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
 .pg{position:absolute;right:70px;top:6px;z-index:4;pointer-events:none;font-size:clamp(15px,2.4vw,22px);font-weight:700;font-variant-numeric:tabular-nums;color:#cfd6e4;opacity:.78;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
 #cp0 .leg{max-width:calc(100% - 190px)}
+.tb input{background:#10141b;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:5px 6px;width:62px;font-size:13px}
+details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
+.lg{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;font-variant-numeric:tabular-nums}
+.lg th,.lg td{text-align:left;padding:3px 8px;border-bottom:1px solid var(--line)}
+.lg th{color:var(--mu);font-weight:400}
 .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mu);z-index:2;pointer-events:none;text-align:center;padding:12px}
 .rh{height:28px;margin-top:4px;border-radius:6px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;background:#1b2330;border:1px solid var(--line)}
 .rh:hover,.rh.drag{border-color:var(--gold)}
@@ -77,6 +82,26 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     </div>
     <div class="rh" data-k="hc" title="위로 끌면 줄어들고 아래로 끌면 늘어나요 (더블클릭: 기본 높이)"><i></i></div>
     <p class="note">휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 기본은 [%] 모드이고 0% 점선은 불러온 시점의 마지막 종가예요. 아래 막대를 위로 끌면 차트가 낮아지고 아래로 끌면 높아져요. 시간은 KST.</p>
+  </div>
+
+  <div class="sec" id="bt">
+    <h2>2년 백테스트 · 갈아타기 vs 그냥 보유</h2>
+    <div class="tb">
+      <span class="mu">시작: 1억원 BTC 매수</span>
+      <span class="bar"></span>
+      <label class="mu">갈아타기 기준 <input id="btThr" type="number" step="0.1" min="0.1" value="1"> %p</label>
+      <label class="mu">수수료(편도) <input id="btFee" type="number" step="0.01" min="0" value="0.05"> %</label>
+      <button id="btRun">다시 계산</button>
+      <span class="bar"></span>
+      <span id="btModes"></span>
+      <span class="sp"></span>
+      <button id="btReset">초기화</button>
+    </div>
+    <div class="stats" id="btStats"></div>
+    <div class="cp" id="btCp" style="height:380px"><div class="host"></div><div class="leg"></div><div class="cmsg">불러오는 중…</div></div>
+    <p class="note" id="btSum"></p>
+    <p class="note">규칙(일봉 종가 기준): 처음에 BTC 1억원어치를 사요. BTC를 들고 있을 때 그날 BTC가 ETH보다 기준(기본 1%p) 이상 더 오르면 종가에 BTC를 팔고 ETH를 사요. ETH를 들고 있을 때 ETH가 BTC보다 기준 이상 더 오르면 ETH를 팔고 BTC를 사요. 업비트 원화 일봉 2년치, 마지막 봉은 오늘 현재가예요. 수수료는 사고팔 때마다 편도로 적용하고 슬리피지·세금은 빼요. 과거 결과이며 투자 권유가 아니에요.</p>
+    <details><summary>매매 내역 보기</summary><div id="btLog"></div></details>
   </div>
 
   <p class="note" style="margin-top:14px">데이터: Upbit(KRW-BTC·KRW-ETH 캔들·실시간, 시세 중계 Worker 경유). 학습·참고용이며 투자 권유가 아니에요.</p>
@@ -388,6 +413,101 @@ function renderStats(){
     items.push([c.id+' 업비트',u>0?'₩'+fmt(u,0):'-',ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">전일 종가 대비 '+pc(ch)+'</small>',''])});
   $('stats').innerHTML=items.map(function(i){return '<div class="stat"><span>'+esc(i[0])+'</span><b class="'+i[3]+'">'+esc(i[1])+'</b>'+i[2]+'</div>'}).join('');
 }
+
+
+/* ---------- 2년 백테스트: 갈아타기 vs 보유 (일봉) ---------- */
+var V0=1e8,BT={mode:'pct',rows:[],res:null,chart:null,ser:{},pl:null};
+var BTS=[{id:'S',name:'갈아타기',color:'#ffffff',w:3},{id:'B',name:'BTC 보유',color:COINS[0].color,w:2},{id:'E',name:'ETH 보유',color:COINS[1].color,w:2}];
+function btY(v){return BT.mode==='pct'?pc(v):'₩'+fmt(v/1e8,2)+'억'}
+function dayBars(c,startU){
+  var all=[];
+  function page(to){return getW('https://api.upbit.com/v1/candles/days?market='+c.up+'&count=200'+(to?'&to='+encodeURIComponent(to):''))}
+  function step(to,n){return page(to).then(function(a){
+    all=all.concat(a);
+    var old=a.length?Math.floor(Date.parse(a[a.length-1].candle_date_time_utc+'Z')/1000):0;
+    if(a.length<200||old<=startU||n>=6)return;
+    return sleep(200).then(function(){return step(a[a.length-1].candle_date_time_utc+'Z',n+1)})})}
+  return step(null,1).then(function(){
+    var seen={},out=[];
+    all.forEach(function(x){var u=Math.floor(Date.parse(x.candle_date_time_utc+'Z')/1000),cl=+x.trade_price;if(seen[u]||!isFinite(u)||!(cl>0))return;seen[u]=1;out.push({u:u,time:u+SH,close:cl})});
+    out.sort(function(a,b){return a.u-b.u});
+    if(!out.length)throw new Error('업비트 일봉 없음');return out});
+}
+function btMake(){
+  var root=$('btCp'),host=root.querySelector('.host'),LW=window.LightweightCharts;
+  BT.leg=root.querySelector('.leg');BT.msg=root.querySelector('.cmsg');
+  BT.chart=LW.createChart(host,{width:host.clientWidth||300,height:host.clientHeight||300,
+    layout:{background:{color:'#171d27'},textColor:'#8793a6',fontSize:11},
+    grid:{vertLines:{color:'#1f2735'},horzLines:{color:'#1f2735'}},
+    rightPriceScale:{borderColor:'#2a3342'},
+    timeScale:{borderColor:'#2a3342',timeVisible:false,rightOffset:3},
+    crosshair:{mode:LW.CrosshairMode.Normal},
+    handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true},
+    handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}});
+  BTS.forEach(function(s){BT.ser[s.id]=BT.chart.addLineSeries({color:s.color,lineWidth:s.w,priceLineVisible:false,lastValueVisible:true,
+    priceFormat:{type:'custom',minMove:0.01,formatter:btY}})});
+  new ResizeObserver(function(){BT.chart.applyOptions({width:host.clientWidth,height:host.clientHeight})}).observe(host);
+  BT.chart.subscribeCrosshairMove(function(p){
+    var rows=BT.rows;if(!rows.length)return;
+    if(!p||!p.time){btLeg(rows.length-1);return}
+    var lo=0,hi=rows.length-1;while(lo<hi){var m=(lo+hi)>>1;if(rows[m].time<p.time)lo=m+1;else hi=m}
+    if(rows[lo].time===p.time)btLeg(lo)});
+  $('btReset').onclick=function(){BT.chart.timeScale().fitContent();BT.chart.priceScale('right').applyOptions({autoScale:true})};
+  BT.btM={};
+  BT.btM.px=btn($('btModes'),'금액',false,function(){btMode('px')});
+  BT.btM.pct=btn($('btModes'),'%',true,function(){btMode('pct')});
+  $('btRun').onclick=btApply;$('btThr').onchange=btApply;$('btFee').onchange=btApply;
+}
+function btMode(m){BT.mode=m;mark(BT.btM,m);if(BT.res)btRender()}
+function mdd(a){var p=a[0],m=0;a.forEach(function(x){if(x>p)p=x;var d=x/p-1;if(d<m)m=d});return m*100}
+function btCalc(){
+  var rows=BT.rows,n=rows.length,t=parseFloat($('btThr').value),f=parseFloat($('btFee').value);
+  var thr=(isFinite(t)&&t>0?t:1)/100,fee=(isFinite(f)&&f>=0?f:0.05)/100,k=1-fee;
+  var S=[V0*k],B=[V0*k],E=[V0*k],tr=[],days={B:0,E:0},hold='B',v=V0*k,b=V0*k,e=V0*k;
+  for(var i=1;i<n;i++){
+    var rb=rows[i].B/rows[i-1].B-1,re=rows[i].E/rows[i-1].E-1;
+    b*=1+rb;e*=1+re;
+    var rh=hold==='B'?rb:re,ro=hold==='B'?re:rb;
+    v*=1+rh;days[hold]++;
+    if(rh-ro>=thr){v*=k*k;hold=hold==='B'?'E':'B';tr.push({i:i,to:hold,v:v})}
+    S.push(v);B.push(b);E.push(e);
+  }
+  BT.res={S:S,B:B,E:E,tr:tr,days:days,thr:thr,fee:fee};
+}
+function btRender(){
+  var R=BT.res,rows=BT.rows;
+  BTS.forEach(function(s){BT.ser[s.id].setData(rows.map(function(r,i){var v=R[s.id][i];return {time:r.time,value:BT.mode==='pct'?(v/V0-1)*100:v}}))});
+  if(BT.pl){try{BT.ser.S.removePriceLine(BT.pl)}catch(_){}}
+  BT.pl=BT.ser.S.createPriceLine({price:BT.mode==='pct'?0:V0,color:'#6b7689',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
+  BT.chart.timeScale().fitContent();btLeg(rows.length-1);
+}
+function btLeg(i){
+  var R=BT.res,rows=BT.rows,n=rows.length,h='<b>'+esc(kst(rows[i].time).slice(0,10))+'</b>'+(i===n-1?' <span class="mu">오늘 현재가</span>':'');
+  BTS.forEach(function(s){var v=R[s.id][i],last=R[s.id][n-1];
+    h+='<br><span style="color:'+s.color+'">'+esc(s.name)+' ₩'+esc(fmt(v,0))+' · 시작 대비 '+esc(pc((v/V0-1)*100))+' · 오늘 대비 '+esc(pc((v/last-1)*100))+'</span>'});
+  BT.leg.innerHTML=h;
+}
+function btShow(){
+  var R=BT.res,rows=BT.rows,n=rows.length;
+  $('btStats').innerHTML=BTS.map(function(s){var a=R[s.id],f=a[n-1],ret=(f/V0-1)*100;
+    var ex=s.id==='S'?'<small>매매 '+R.tr.length+'회 · BTC '+R.days.B+'일 / ETH '+R.days.E+'일 보유</small>':'';
+    return '<div class="stat"><span style="color:'+s.color+'">'+esc(s.name)+'</span><b class="'+(ret>=0?'up':'dn')+'">₩'+esc(fmt(f/1e8,2))+'억 ('+esc(pc(ret))+')</b><small>최대낙폭 '+esc(pc(mdd(a)))+'</small>'+ex+'</div>'}).join('');
+  var fS=R.S[n-1],fB=R.B[n-1],fE=R.E[n-1],d=function(x,y){var q=(x/y-1)*100;return (q>0?'+':'')+q.toFixed(2)+'%'};
+  $('btSum').textContent=kst(rows[0].time).slice(0,10)+' 시작(BTC ₩'+fmt(rows[0].B,0)+' · ETH ₩'+fmt(rows[0].E,0)+') → 오늘. 갈아타기 최종금액은 BTC만 보유 대비 '+d(fS,fB)+', ETH만 보유 대비 '+d(fS,fE)+'예요. 기준 '+(R.thr*100).toFixed(2)+'%p · 수수료 '+(R.fee*100).toFixed(3)+'% 적용.';
+  var L=R.tr.slice().reverse().slice(0,300);
+  $('btLog').innerHTML=L.length?'<table class="lg"><tr><th>날짜</th><th>갈아탐</th><th>평가금액</th></tr>'+L.map(function(t){return '<tr><td>'+esc(kst(rows[t.i].time).slice(0,10))+'</td><td>'+(t.to==='E'?'BTC → ETH':'ETH → BTC')+'</td><td>₩'+esc(fmt(t.v,0))+'</td></tr>'}).join('')+'</table>'+(R.tr.length>300?'<p class="note">최근 300건만 표시해요.</p>':''):'<p class="note">갈아탄 기록이 없어요.</p>';
+}
+function btApply(){if(!BT.rows.length)return;btCalc();btShow();btRender()}
+function btLoad(){
+  var ago=new Date();ago.setFullYear(ago.getFullYear()-2);var startU=Math.floor(ago.getTime()/1000);
+  dayBars(COINS[0],startU).then(function(a){return sleep(250).then(function(){return dayBars(COINS[1],startU)}).then(function(b){return [a,b]})}).then(function(res){
+    var m={};res[1].forEach(function(x){m[x.u]=x});
+    BT.rows=res[0].filter(function(x){return x.u>=startU&&m[x.u]}).map(function(x){return {u:x.u,time:x.time,B:x.close,E:m[x.u].close}});
+    if(BT.rows.length<30)throw new Error('데이터가 부족해요');
+    BT.msg.style.display='none';btApply();
+  }).catch(function(e){BT.msg.style.display='flex';BT.msg.textContent='백테스트 데이터를 불러오지 못했어요 ('+e.message+')'});
+}
+btMake();btLoad();
 
 wsUp();renderStats();reloadAll();
 })();
