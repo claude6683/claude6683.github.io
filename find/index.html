@@ -50,6 +50,7 @@ a{color:#8fb6ff;text-decoration:none}a:hover{text-decoration:underline}
 .tb .sp{flex:1}
 .cp{cursor:pointer;color:#8fb6ff;font-family:ui-monospace,Consolas,monospace}
 .cp:hover{text-decoration:underline}
+.lb{display:inline-block;margin-left:6px;padding:0 7px;border-radius:10px;font-size:11px;border:1px solid var(--gold);color:var(--gold);white-space:nowrap;font-family:-apple-system,'Noto Sans KR',sans-serif}
 footer{margin-top:18px;color:var(--mu);font-size:12px}
 </style>
 </head>
@@ -103,7 +104,7 @@ footer{margin-top:18px;color:var(--mu);font-size:12px}
     </div>
   </div>
 
-  <footer>데이터: Zerion(EVM·솔라나) · mempool.space(비트코인). 가격·평가액은 참고용이며 투자 권유가 아닙니다. 아캄 같은 주체 라벨(거래소·고래 이름)은 제공하지 않아.</footer>
+  <footer>데이터: Zerion(EVM·솔라나) · mempool.space(비트코인). 가격·평가액은 참고용이며 투자 권유가 아닙니다. 주소 옆 라벨(Blockscout·CryptoLabel)은 참고용이라 틀리거나 빠진 주소가 많아 — 라벨이 없어도 거래소가 아니라는 뜻은 아니야.</footer>
 </div>
 
 <script>
@@ -113,11 +114,14 @@ var $=function(i){return document.getElementById(i)};
 var RK='6683-find-recent';
 var COL=['#f2b84b','#4c8dff','#2fbf71','#e5484d','#b07cff','#3fd0d0','#ff8a4c','#9aa4b5'];
 var EXP={ethereum:'https://etherscan.io/tx/',base:'https://basescan.org/tx/',arbitrum:'https://arbiscan.io/tx/',optimism:'https://optimistic.etherscan.io/tx/',polygon:'https://polygonscan.com/tx/','binance-smart-chain':'https://bscscan.com/tx/',solana:'https://solscan.io/tx/',bitcoin:'https://mempool.space/tx/'};
-var state={addr:'',kind:'',txs:[],next:null,dir:'all',busy:false,seq:0};
+var state={addr:'',kind:'',txs:[],next:null,dir:'all',busy:false,seq:0,labels:{},asked:{}};
 
 function h(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var k in attrs){if(k==='text')e.textContent=attrs[k];else if(k==='cls')e.className=attrs[k];else e.setAttribute(k,attrs[k]);}
   (kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==='string'?document.createTextNode(c):c)});return e}
 function short(a){a=String(a||'');return a.length>14?a.slice(0,6)+'…'+a.slice(-4):a}
+function lkey(a){a=String(a||'');return /^0x/i.test(a)?a.toLowerCase():a}
+function lbl(a){return state.labels[lkey(a)]||null}
+function lbEl(a){var l=lbl(a);if(!l||(!l.name&&!(l.tags&&l.tags.length)))return null;var t=(l.name?l.name:'')+(l.tags&&l.tags.length?(l.name?' · ':'')+l.tags.slice(0,2).join(' · '):'');var e=h('span',{cls:'lb',text:t.slice(0,50),title:'참고용 라벨 (출처: '+((l.src||[]).join(', ')||'-')+') — 틀릴 수 있어'});return e}
 function usd(v){if(v==null||!isFinite(v))return '-';var a=Math.abs(v);return '$'+v.toLocaleString('en-US',{maximumFractionDigits:a>=100?0:a>=1?2:4})}
 function qty(v){if(v==null||!isFinite(v))return '-';var a=Math.abs(v);return v.toLocaleString('en-US',{maximumFractionDigits:a>=1000?2:a>=1?4:8})}
 function pct(v){if(v==null||!isFinite(v))return null;return (v>0?'+':'')+v.toFixed(2)+'%'}
@@ -134,7 +138,7 @@ function render(d){
   $('out').hidden=false;
   $('addr').textContent=d.address+'  ';
   var kt={evm:'EVM',sol:'솔라나',btc:'비트코인'}[d.kind]||d.kind;
-  $('addr').appendChild(h('span',{cls:'tag',text:kt}));
+  $('addr').appendChild(h('span',{cls:'tag',text:kt}));var sl=lbEl(d.address);if(sl)$('addr').appendChild(sl);
   var st=$('stats');st.textContent='';
   function stat(l,v,c,sub){var b=h('b',{text:v});if(c)b.className=c;st.appendChild(h('div',{cls:'stat'},[h('span',{text:l}),b,sub?h('span',{text:sub}):null]))}
   stat('총 자산(추정)',usd(d.total));
@@ -152,9 +156,9 @@ function render(d){
   var tb=$('tok');tb.textContent='';var toks=d.tokens||[];
   $('tokN').textContent=toks.length?'('+toks.length+')':'';$('tokEmpty').hidden=toks.length>0;
   toks.forEach(function(t){var c=pct(t.ch1d);tb.appendChild(h('tr',{},[h('td',{text:t.sym+(t.name&&t.name!==t.sym?'  '+t.name:'')}),h('td',{cls:'mu',text:t.chain||'-'}),h('td',{cls:'r',text:qty(t.qty)}),h('td',{cls:'r',text:usd(t.price)}),h('td',{cls:'r '+cls(t.ch1d),text:c||'-'}),h('td',{cls:'r',text:usd(t.value)})]))});
-  state.txs=[];state.next=null;addTxs(d);
+  state.txs=[];state.next=null;state.labels={};state.asked={};addTxs(d);
 }
-function addTxs(d){state.txs=state.txs.concat(d.txs||[]);state.next=d.next||null;drawTx();drawCp()}
+function addTxs(d){state.txs=state.txs.concat(d.txs||[]);state.next=d.next||null;drawTx();drawCp();fetchLabels()}
 
 function dirOf(t){var m=t.moves||[];var i=0,o=0;m.forEach(function(x){if(x.dir==='in')i++;else if(x.dir==='out')o++});
   if(t.op==='receive')return 'in';if(t.op==='send')return 'out';if(t.op==='trade')return 'both';if(i&&!o)return 'in';if(o&&!i)return 'out';return 'both'}
@@ -171,14 +175,22 @@ function drawTx(){var rows=filtered();var tb=$('txs');tb.textContent='';
   $('txN').textContent='('+rows.length+(rows.length!==state.txs.length?' / '+state.txs.length:'')+')';
   rows.forEach(function(t){var d=dirOf(t);var mv=(t.moves||[]).map(function(m){return (m.dir==='in'?'+':m.dir==='out'?'−':'')+qty(m.qty)+' '+m.sym}).join(', ');
     var tot=(t.moves||[]).reduce(function(s,m){return s+(m.usd||0)},0)||null;var cps=cpOf(t);
-    var cp=cps.length?h('span',{cls:'cp',title:cps[0],text:short(cps[0])+(cps.length>1?' +'+(cps.length-1):'')}):h('span',{cls:'mu',text:'-'});
+    var cp=cps.length?h('span',{cls:'cp',title:cps[0],text:short(cps[0])+(cps.length>1?' +'+(cps.length-1):'')}):h('span',{cls:'mu',text:'-'});var cpl=cps.length?lbEl(cps[0]):null;
     if(cps.length){(function(a){cp.onclick=function(){$('q').value=a;look(a)}})(cps[0])}
-    tb.appendChild(h('tr',{},[h('td',{cls:'nw',text:when(t.t)}),h('td',{},[h('span',{cls:'tag '+(d==='in'?'in':d==='out'?'out':''),text:OPK[t.op]||t.op||'-'}),t.status==='failed'?h('span',{cls:'tag bad',text:'실패'}):null]),h('td',{cls:'mu',text:t.chain||'-'}),h('td',{text:mv||'-'}),h('td',{},[cp]),h('td',{cls:'r',text:usd(tot)}),h('td',{cls:'nw'},[txLink(t)])]))});
+    tb.appendChild(h('tr',{},[h('td',{cls:'nw',text:when(t.t)}),h('td',{},[h('span',{cls:'tag '+(d==='in'?'in':d==='out'?'out':''),text:OPK[t.op]||t.op||'-'}),t.status==='failed'?h('span',{cls:'tag bad',text:'실패'}):null]),h('td',{cls:'mu',text:t.chain||'-'}),h('td',{text:mv||'-'}),h('td',{},[cp,cpl]),h('td',{cls:'r',text:usd(tot)}),h('td',{cls:'nw'},[txLink(t)])]))});
   $('more').hidden=!state.next;$('more').disabled=state.busy}
 function drawCp(){var m={};state.txs.forEach(function(t){cpOf(t).forEach(function(a){m[a]=(m[a]||0)+1})});
   var l=Object.keys(m).map(function(a){return [a,m[a]]}).sort(function(a,b){return b[1]-a[1]}).slice(0,10);var tb=$('cps');tb.textContent='';$('cpsEmpty').hidden=l.length>0;
-  l.forEach(function(x){var c=h('span',{cls:'cp',text:x[0]});c.onclick=function(){$('q').value=x[0];look(x[0])};tb.appendChild(h('tr',{},[h('td',{cls:'addr'},[c]),h('td',{cls:'r',text:String(x[1])})]))})}
+  l.forEach(function(x){var c=h('span',{cls:'cp',text:x[0]});c.onclick=function(){$('q').value=x[0];look(x[0])};tb.appendChild(h('tr',{},[h('td',{cls:'addr'},[c,lbEl(x[0])]),h('td',{cls:'r',text:String(x[1])})]))})}
 
+function fetchLabels(){var want=[];var seen={};
+  function add(a){a=String(a||'');var k=lkey(a);if(!a||seen[k]||state.asked[k]||!(/^0x[0-9a-fA-F]{40}$/.test(a)||/^(bc1[02-9ac-hj-np-z]{25,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(a)))return;seen[k]=1;want.push(a)}
+  add(state.addr);var m={};state.txs.forEach(function(t){cpOf(t).forEach(function(a){m[a]=(m[a]||0)+1})});
+  Object.keys(m).sort(function(a,b){return m[b]-m[a]}).slice(0,25).forEach(add);
+  want=want.slice(0,12);if(!want.length)return;want.forEach(function(a){state.asked[lkey(a)]=1});var my=state.seq;
+  fetch(WORKER+'/?l='+encodeURIComponent(want.join(','))).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.labels||my!==state.seq)return;
+    Object.keys(j.labels).forEach(function(k){var v=j.labels[k];if(v&&typeof v==='object')state.labels[lkey(k)]={name:String(v.name||'').slice(0,60),tags:(Array.isArray(v.tags)?v.tags:[]).slice(0,4).map(function(x){return String(x).slice(0,40)}),src:(Array.isArray(v.src)?v.src:[]).slice(0,3).map(function(x){return String(x).slice(0,20)})}});
+    var a=$('addr');var old=a.querySelector('.lb');if(old)old.remove();var nl=lbEl(state.addr);if(nl)a.appendChild(nl);drawTx();drawCp()}).catch(function(){})}
 function api(a,after){var u=WORKER+'/?a='+encodeURIComponent(a)+(after?'&after='+encodeURIComponent(after):'');
   return fetch(u).then(function(r){return r.json().catch(function(){return {error:'upstream',msg:'응답을 읽을 수 없어'}}).then(function(j){if(!r.ok||j.error){var e=new Error(j.msg||'조회 실패');throw e}return j})})}
 function look(a){a=String(a||'').trim();if(!a)return;if(state.busy)return;

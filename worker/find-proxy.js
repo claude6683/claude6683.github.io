@@ -198,6 +198,54 @@ async function viaBtc(addr, after) {
   };
 }
 
+
+// ---------- 주소 라벨 (참고용): Blockscout 태그·ENS + CryptoLabel(이더리움·비트코인) ----------
+// CryptoLabel 은 운영자 불명의 개인 프로젝트라 키·가입 없이 공개 주소만 보내고, 결과는 "참고용"으로만 표시한다.
+const cut = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u001f\u007f<>]/g, "").slice(0, n);
+async function labelOne(addr, kind) {
+  const out = { name: "", tags: [], src: [] };
+  const jobs = [];
+  if (kind === "evm") jobs.push(bsGet("eth.blockscout.com", "/addresses/" + addr).then((d) => {
+    if (!d) return;
+    const nm = cut(d.ens_domain_name || d.name, 60);
+    const tg = [].concat(d.public_tags || [], (d.metadata && d.metadata.tags) || []).map((t) => cut(t.display_name || t.name || t.label, 40)).filter(Boolean);
+    if (nm || tg.length) { out.name = out.name || nm; out.tags = out.tags.concat(tg); out.src.push("Blockscout"); }
+    if (d.is_contract && !out.tags.length) out.tags.push("컨트랙트");
+  }));
+  jobs.push((async () => {
+    const c = new AbortController(); const tm = setTimeout(() => c.abort(), 7000);
+    try {
+      const r = await fetch("https://cryptolabel.io/api/v1/address/" + (kind === "btc" ? "bitcoin" : "ethereum") + "/" + addr,
+        { headers: { ...UA, accept: "application/json" }, signal: c.signal });
+      if (!r.ok) return;
+      const d = await r.json();
+      const en = d && d.entity && d.entity.name ? cut(d.entity.name, 60) : "";
+      const lb = ((d && d.labels) || []).slice(0, 3).map((l) => cut(l.readableType || l.type, 40)).filter(Boolean);
+      if (en || lb.length) { out.name = out.name || en; out.tags = out.tags.concat(lb); out.src.push("CryptoLabel"); }
+    } catch (e) { /* 무시 */ } finally { clearTimeout(tm); }
+  })());
+  await Promise.all(jobs);
+  out.tags = [...new Set(out.tags)].slice(0, 4);
+  return out;
+}
+async function labels(list, cors) {
+  const items = [];
+  for (const a of list.split(",").slice(0, 12)) {
+    const x = a.trim(); if (!x) continue;
+    if (RE_EVM.test(x)) items.push([x.toLowerCase(), "evm"]); else if (RE_BTC.test(x)) items.push([x, "btc"]);
+  }
+  const res = {};
+  await Promise.all(items.map(async ([a, k]) => {
+    const ck = new Request("https://label.cache/" + encodeURIComponent(a));
+    const hit = await caches.default.match(ck);
+    if (hit) { res[a] = await hit.json(); return; }
+    const v = await labelOne(a, k);
+    res[a] = v;
+    await caches.default.put(ck, new Response(JSON.stringify(v), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3600" } }));
+  }));
+  return j({ labels: res }, 200, cors, 600);
+}
+
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("origin") || "";
@@ -210,6 +258,7 @@ export default {
     if (ORIGINS.indexOf(origin) < 0) return j({ error: "origin", msg: "허용되지 않은 출처" }, 403, cors);
 
     const url = new URL(req.url);
+    if (url.searchParams.has("l")) return labels(url.searchParams.get("l") || "", cors);
     const addr = (url.searchParams.get("a") || "").trim();
     const after = (url.searchParams.get("after") || "").trim();
     if (after && !RE_TOKEN.test(after)) return j({ error: "bad_addr", msg: "잘못된 요청" }, 400, cors);
