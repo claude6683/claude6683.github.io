@@ -54,7 +54,8 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
   <div class="tb" id="tb"></div>
 
   <div class="box" id="up" hidden>
-    <h3>🔄 수동 업데이트 (내 X 로그인 브라우저에서)</h3>
+    <h3>🔄 업데이트</h3>
+    <div class="hint" style="margin-bottom:6px"><b style="color:#d7dde8">가장 쉬운 방법:</b> Claude 채팅에서 <b style="color:#f2b84b">“x 업데이트해줘”</b> — Claude가 직접 수집하고 영어 글은 한글로 번역해서 서버에 올려(PC·Chrome이 켜져 있을 때). 아래는 내가 직접 하는 방법(번역 없음).</div>
     <div class="row">
       <input id="q" type="text" aria-label="X 검색어" spellcheck="false">
       <button class="go" id="open">① X 검색 열기</button>
@@ -80,7 +81,7 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
   var REMOTE = 'https://raw.githubusercontent.com/claude6683/claude6683.github.io/refs/heads/x/x.json';
   var KEY = 'x6683-data', QKEY = 'x6683-query';
   var DEF_Q = '(비트코인 OR bitcoin OR 코스피 OR 나스닥 OR nasdaq) min_faves:500';
-  var state = {data:null, group:'전체', sort:'views', src:''};
+  var state = {data:null, group:'전체', sort:'views', src:'', orig:false};
   var pending = null;
   var $ = function(id){ return document.getElementById(id); };
 
@@ -204,7 +205,7 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
       var id = String(it.id||''), user = String(it.user||'');
       if (!/^\d{5,25}$/.test(id) || !/^\w{1,30}$/.test(user)) return;
       var text = String(it.text||'').slice(0, 280);
-      out.push({id:id, user:user, name:String(it.name||'').slice(0,40), text:text,
+      out.push({id:id, user:user, name:String(it.name||'').slice(0,40), text:text, ko:String(it.ko||'').slice(0,320),
         created:String(it.created||'').slice(0,30), views:n(it.views), likes:n(it.likes),
         rts:n(it.rts), replies:n(it.replies), group:grp(text),
         url:'https://x.com/'+user+'/status/'+id});
@@ -230,6 +231,12 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
       b.onclick = function(){ state.sort = s[0]; render(); };
       tb.appendChild(b);
     });
+    var hasKo = (state.data.items||[]).some(function(it){ return it.ko; });
+    if (hasKo){
+      var tg = el('button', state.orig?'on':'', state.orig?'원문 보는 중':'한글 번역');
+      tg.onclick = function(){ state.orig = !state.orig; render(); };
+      tb.appendChild(tg);
+    }
     var up = el('button', 'go', '🔄 업데이트');
     up.onclick = function(){ var p = $('up'); p.hidden = !p.hidden; };
     tb.appendChild(up);
@@ -261,7 +268,8 @@ a.bm{display:inline-block;background:var(--gold);color:#1a1405;font-weight:700;b
       top.appendChild(el('span','handle','@'+(it.user||'')));
       top.appendChild(el('span','when', ago(it.created)));
       c.appendChild(top);
-      c.appendChild(el('div','txt', it.text||''));
+      var shown = (!state.orig && it.ko) ? it.ko : (it.text||'');
+      c.appendChild(el('div','txt', shown));
       var m = el('div','met');
       var v = el('span','views'); v.appendChild(document.createTextNode('조회 ')); v.appendChild(el('b',null,fmt(it.views)));
       m.appendChild(v);
