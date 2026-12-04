@@ -94,7 +94,53 @@ function normTx(t) {
 const BS = [
   ["ethereum", "eth.blockscout.com", "ETH"], ["base", "base.blockscout.com", "ETH"], ["optimism", "optimism.blockscout.com", "ETH"],
   ["arbitrum", "arbitrum.blockscout.com", "ETH"], ["polygon", "polygon.blockscout.com", "POL"],
+  ["hyperevm", "hyperliquid.cloud.blockscout.com", "HYPE"],
 ];
+// ---------- Hyperliquid (키 없는 공개 Info API) ----------
+async function hlPost(body) {
+  const c = new AbortController(); const tm = setTimeout(() => c.abort(), 9000);
+  try {
+    const r = await fetch("https://api.hyperliquid.xyz/info", { method: "POST", headers: { ...UA, "content-type": "application/json" }, body: JSON.stringify(body), signal: c.signal });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) { return null; } finally { clearTimeout(tm); }
+}
+async function hlMids() { const m = await hlPost({ type: "allMids" }); return m && typeof m === "object" ? m : {}; }
+async function evmRpcBal(addr) {
+  const c = new AbortController(); const tm = setTimeout(() => c.abort(), 8000);
+  try {
+    const r = await fetch("https://rpc.hyperliquid.xyz/evm", { method: "POST", headers: { ...UA, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getBalance", params: [addr, "latest"] }), signal: c.signal });
+    const j = await r.json(); return j && /^0x[0-9a-f]+$/i.test(j.result || "") ? Number(BigInt(j.result)) / 1e18 : null;
+  } catch (e) { return null; } finally { clearTimeout(tm); }
+}
+const n0 = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
+async function viaHyperCore(addr) {
+  const a = addr.toLowerCase();
+  const [perp, spot, meta, fills] = await Promise.all([
+    hlPost({ type: "clearinghouseState", user: a }), hlPost({ type: "spotClearinghouseState", user: a }),
+    hlPost({ type: "spotMetaAndAssetCtxs" }), hlPost({ type: "userFills", user: a }),
+  ]);
+  if (!perp && !spot) throw { code: "upstream", msg: "Hyperliquid 응답 없음" };
+  const px = { 0: 1 };
+  if (Array.isArray(meta) && meta[0] && Array.isArray(meta[0].universe) && Array.isArray(meta[1])) {
+    meta[0].universe.forEach((u, i) => { const c = meta[1][i]; if (u && Array.isArray(u.tokens) && u.tokens[1] === 0 && c) { const p = n0(c.markPx || c.midPx); if (p > 0 && px[u.tokens[0]] == null) px[u.tokens[0]] = p; } });
+  }
+  const bal = ((spot && spot.balances) || []).map((b) => {
+    const q = n0(b.total), p = px[b.token] != null ? px[b.token] : null;
+    return { sym: String(b.coin || "?").slice(0, 20), qty: q, price: p, value: p != null ? q * p : null };
+  }).filter((b) => b.qty > 0).sort((x, y) => (y.value || 0) - (x.value || 0)).slice(0, 60);
+  const ms = (perp && perp.marginSummary) || {};
+  const positions = ((perp && perp.assetPositions) || []).map((x) => x.position || {}).map((p) => ({
+    coin: String(p.coin || "?").slice(0, 20), size: n0(p.szi), entry: n0(p.entryPx), value: n0(p.positionValue), pnl: n0(p.unrealizedPnl),
+    lev: p.leverage ? n0(p.leverage.value) : null, liq: p.liquidationPx != null ? n0(p.liquidationPx) : null,
+  })).filter((p) => p.size !== 0);
+  const fl = (Array.isArray(fills) ? fills : []).slice(0, 50).map((f) => ({
+    t: f.time ? new Date(Number(f.time)).toISOString() : null, coin: String(f.coin || "?").slice(0, 24), dir: String(f.dir || "").slice(0, 40),
+    px: n0(f.px), sz: n0(f.sz), pnl: n0(f.closedPnl), fee: n0(f.fee), hash: /^0x[0-9a-f]{64}$/i.test(f.hash || "") ? f.hash : "",
+  }));
+  const spotTotal = bal.reduce((s, b) => s + (b.value || 0), 0);
+  return { address: addr, perp: { accountValue: n0(ms.accountValue), withdrawable: perp ? n0(perp.withdrawable) : 0, positions }, spot: bal, spotTotal, fills: fl };
+}
 async function bsGet(host, path, qs) {
   const c = new AbortController(); const tm = setTimeout(() => c.abort(), 9000);
   try {
@@ -111,6 +157,7 @@ async function viaBlockscout(addr, after) {
   const prev = after ? UB64(after) : null;
   if (after && !prev) throw { code: "bad_addr", msg: "잘못된 요청" };
   const me = addr.toLowerCase();
+  const mids = prev ? {} : await hlMids();
   const res = await Promise.all(BS.map(async ([chain, host, sym]) => {
     if (prev && !prev[chain]) return { chain, txs: [], next: null, tokens: [], native: 0 };
     const [info, toks, txs] = await Promise.all([
@@ -120,9 +167,13 @@ async function viaBlockscout(addr, after) {
     ]);
     const out = { chain, tokens: [], native: 0, txs: [], next: null, ok: !!(txs || info) };
     if (info) {
-      const q = Number(info.coin_balance || 0) / 1e18, px = info.exchange_rate != null ? Number(info.exchange_rate) : null;
+      const q = Number(info.coin_balance || 0) / 1e18, px = info.exchange_rate != null ? Number(info.exchange_rate) : (n0(mids[sym]) > 0 ? n0(mids[sym]) : null);
       out.native = px != null ? q * px : 0;
       if (q > 0) out.tokens.push({ sym, name: sym + " (native)", chain, qty: q, price: px, value: px != null ? q * px : null, ch1d: null });
+    }
+    if (!info && !prev && chain === "hyperevm") {
+      const q = await evmRpcBal(addr), px = n0(mids[sym]) > 0 ? n0(mids[sym]) : null;
+      if (q != null) { out.ok = true; out.native = px != null ? q * px : 0; if (q > 0) out.tokens.push({ sym, name: sym + " (native)", chain, qty: q, price: px, value: px != null ? q * px : null, ch1d: null }); }
     }
     (Array.isArray(toks) ? toks : []).forEach((t) => {
       const tk = t.token || {}; if (tk.type !== "ERC-20" || tk.exchange_rate == null) return;
@@ -260,6 +311,18 @@ export default {
 
     const url = new URL(req.url);
     if (url.searchParams.has("l")) return labels(url.searchParams.get("l") || "", cors);
+    if (url.searchParams.has("h")) {
+      const ha = (url.searchParams.get("h") || "").trim();
+      if (!RE_EVM.test(ha)) return j({ error: "bad_addr", msg: "0x 주소만 가능" }, 400, cors);
+      const hk = new Request(url.origin + "/?h=" + ha.toLowerCase());
+      const hh = await caches.default.match(hk);
+      if (hh) return new Response(hh.body, { status: 200, headers: { ...cors, "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60" } });
+      try {
+        const body = JSON.stringify(await viaHyperCore(ha));
+        await caches.default.put(hk, new Response(body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=60" } }));
+        return new Response(body, { headers: { ...cors, "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60" } });
+      } catch (e) { return j({ error: (e && e.code) || "upstream", msg: (e && e.msg) || "조회 실패" }, 502, cors); }
+    }
     const addr = (url.searchParams.get("a") || "").trim();
     const after = (url.searchParams.get("after") || "").trim();
     if (after && !RE_TOKEN.test(after)) return j({ error: "bad_addr", msg: "잘못된 요청" }, 400, cors);
