@@ -154,7 +154,10 @@ export default {
     try {
       let out;
       const key = String(env.ZERION_KEY || "").trim();
-      if (key && !/^[\x21-\x7e]+$/.test(key)) throw { code: "bad_key", msg: "저장된 Zerion 키 형식이 이상해(한글·공백 섞임?) — GitHub Secret을 다시 저장하고 배포를 다시 실행해줘" };
+      if (key && !/^[\x21-\x7e]+$/.test(key)) {
+        let pos = -1, cp = 0; for (let i = 0; i < key.length; i++) { const c = key.charCodeAt(i); if (c < 0x21 || c > 0x7e) { pos = i; cp = c; break; } }
+        throw { code: "bad_key", msg: "저장된 Zerion 키 형식 이상 (길이 " + key.length + ", " + (pos + 1) + "번째 문자 U+" + cp.toString(16).toUpperCase() + ") — GitHub Secret을 다시 저장해줘" };
+      }
       if (kind === "btc") {
         try { out = await viaBtc(addr, after); }
         catch (e) {
