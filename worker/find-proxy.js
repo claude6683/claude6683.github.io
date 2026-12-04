@@ -273,7 +273,7 @@ async function viaAlchemy(addr, after, key) {
   tokens.sort((a, b) => (b.value || 0) - (a.value || 0));
   const chains = {}; tokens.forEach((t) => { chains[t.chain] = (chains[t.chain] || 0) + (t.value || 0); });
   const total = tokens.reduce((s2, t) => s2 + (t.value || 0), 0);
-  return { kind: "evm", address: addr, total, change1d: null, chains, tokens, txs: tr.txs, next: tr.next, src: "alchemy", failed: [] };
+  return { kind: "evm", address: addr, total, change1d: null, chains, tokens, txs: tr.txs, next: tr.next, src: "alchemy", failed: tk.map((r, i) => (r ? null : "그룹" + (i + 1))).filter(Boolean) };
 }
 
 // ---------- Bitcoin (mempool.space) ----------
@@ -427,6 +427,7 @@ export default {
           const ak = String(env.ALCHEMY_KEY || "").trim();
           if (after.startsWith("al.")) out = await viaAlchemy(addr, after, ak);
           else if (after.startsWith("bs.")) out = await viaBlockscout(addr, after);
+          else if (after && key) out = await viaZerion(addr, kind, after, key);
           else if (ak) {
             try { out = await viaAlchemy(addr, after, ak); }
             catch (e) {
