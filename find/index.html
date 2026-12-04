@@ -209,7 +209,7 @@ function hyper(a){var box=$('hl');box.hidden=true;if(!/^0x[0-9a-fA-F]{40}$/.test
     box.hidden=false}).catch(function(){})}
 function look(a){a=String(a||'').trim();if(!a)return;if(state.busy)return;
   state.busy=true;var my=++state.seq;$('go').disabled=true;$('hl').hidden=true;say('조회 중…');
-  api(a).then(function(d){if(my!==state.seq)return;state.addr=d.address;state.kind=d.kind;say('');render(d);hyper(d.address);if(d.src==='blockscout')say('대체 경로(Blockscout)로 조회 — 이더리움·베이스·옵티미즘·아비트럼·폴리곤·하이퍼EVM만, 가격 있는 토큰만 표시'+(d.failed&&d.failed.length?' · 응답 없던 체인: '+d.failed.join(', ').replace(/[^a-z, \-]/g,''):''));
+  api(a).then(function(d){if(my!==state.seq)return;state.addr=d.address;state.kind=d.kind;say('');render(d);hyper(d.address);if(d.src==='alchemy')say('Alchemy 경유 — 이더리움·베이스·아비트럼·옵티미즘·폴리곤·BNB·아발란체·그노시스·셀로·로닌, 가격 있는 토큰만 (DeFi 예치 포지션은 미포함)');if(d.src==='blockscout')say('대체 경로(Blockscout)로 조회 — 이더리움·베이스·옵티미즘·아비트럼·폴리곤·하이퍼EVM만, 가격 있는 토큰만 표시'+(d.failed&&d.failed.length?' · 응답 없던 체인: '+d.failed.join(', ').replace(/[^a-z, \-]/g,''):''));
   })
   .catch(function(e){if(my!==state.seq)return;$('out').hidden=true;say((e&&e.message)||'조회 실패',true)})
   .then(function(){state.busy=false;$('go').disabled=false;drawTx()})}

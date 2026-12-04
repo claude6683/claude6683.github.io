@@ -206,6 +206,76 @@ async function viaBlockscout(addr, after) {
   return { kind: "evm", address: addr, total, change1d: null, chains, tokens, txs, next, src: "blockscout", failed: res.filter((r) => !r.ok).map((r) => r.chain) };
 }
 
+// ---------- EVM 1순위: Alchemy Portfolio·Transfers API (무료 키, 여러 체인 한 번에) ----------
+const AL = {
+  "eth-mainnet": ["ethereum", "ETH"], "base-mainnet": ["base", "ETH"], "arb-mainnet": ["arbitrum", "ETH"], "opt-mainnet": ["optimism", "ETH"],
+  "matic-mainnet": ["polygon", "POL"], "bnb-mainnet": ["binance-smart-chain", "BNB"], "avax-mainnet": ["avalanche", "AVAX"],
+  "gnosis-mainnet": ["gnosis", "xDAI"], "celo-mainnet": ["celo", "CELO"], "ronin-mainnet": ["ronin", "RON"],
+};
+const AL_IDS = Object.keys(AL);
+async function alPost(key, path, body) {
+  const c = new AbortController(); const tm = setTimeout(() => c.abort(), 12000);
+  try {
+    const r = await fetch("https://api.g.alchemy.com/data/v1/" + key + path, { method: "POST", headers: { ...UA, "content-type": "application/json" }, body: JSON.stringify(body), signal: c.signal });
+    if (r.status === 429) throw { code: "rate", msg: "Alchemy 한도 초과" };
+    if (r.status === 401 || r.status === 403) throw { code: "bad_key", msg: "Alchemy 키 거부됨" };
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) { if (e && e.code) throw e; return null; } finally { clearTimeout(tm); }
+}
+const AB64 = (o) => "al." + btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_");
+const AUB64 = (t) => { try { const o = JSON.parse(atob(t.replace(/^al\./, "").replace(/-/g, "+").replace(/_/g, "/"))); return o && typeof o === "object" ? o : null; } catch (e) { return null; } };
+async function alTransfers(key, addr, after) {
+  const prev = after ? AUB64(after) : null;
+  if (after && !prev) throw { code: "bad_addr", msg: "잘못된 요청" };
+  const groups = [AL_IDS.slice(0, 5), AL_IDS.slice(5, 10)];
+  const me = addr.toLowerCase();
+  const res = await Promise.all(groups.map(async (nets, i) => {
+    if (prev && prev["g" + i] == null) return { txs: [], next: null, ok: true };
+    const body = { address: addr, networks: nets, category: ["external", "erc20"], order: "desc", maxCount: 50 };
+    if (prev && typeof prev["g" + i] === "string" && /^[A-Za-z0-9_=\-]{1,1500}$/.test(prev["g" + i])) body.pageKey = prev["g" + i];
+    const r = await alPost(key, "/transfers/by-address", body);
+    if (!r) return { txs: [], next: null, ok: false };
+    const txs = (r.transfers || []).map((t) => {
+      const f = String(t.from || "").toLowerCase(), to = String(t.to || "").toLowerCase(), fu = t.fungible || {};
+      const net = AL[t.network] || [String(t.network || "").slice(0, 20), ""];
+      const dir = f === me ? "out" : "in", q = n0(fu.value);
+      return {
+        t: t.blockTimestamp || null, op: f === me && to === me ? "self" : f === me ? "send" : "receive", status: "confirmed",
+        hash: String(t.hash || ""), chain: net[0], from: t.from || "", to: t.to || "",
+        moves: q > 0 ? [{ dir, sym: String(fu.asset || (t.category === "external" ? net[1] : "?")).slice(0, 20), qty: q, usd: null }] : [], fee: null,
+      };
+    });
+    return { txs, next: r.pageKey || null, ok: true };
+  }));
+  const nextTok = {}; res.forEach((r, i) => { if (r.next) nextTok["g" + i] = r.next; });
+  return { txs: res.flatMap((r) => r.txs).sort((a, b) => String(b.t || "").localeCompare(String(a.t || ""))).slice(0, 150), next: Object.keys(nextTok).length ? AB64(nextTok) : null, ok: res.some((r) => r.ok) };
+}
+async function viaAlchemy(addr, after, key) {
+  if (!/^[A-Za-z0-9_\-]{10,80}$/.test(key)) throw { code: "bad_key", msg: "Alchemy 키 형식 이상" };
+  if (after) { const t = await alTransfers(key, addr, after); return { kind: "evm", address: addr, txs: t.txs, next: t.next, src: "alchemy" }; }
+  const [tk, tr, mids, hb] = await Promise.all([
+    Promise.all([AL_IDS.slice(0, 5), AL_IDS.slice(5, 10)].map((nets) => alPost(key, "/assets/tokens/by-address", { addresses: [{ address: addr, networks: nets }], withMetadata: true, withPrices: true, includeNativeTokens: true, includeErc20Tokens: true }))),
+    alTransfers(key, addr, ""), hlMids(), evmRpcBal(addr),
+  ]);
+  if (tk.every((x) => !x) && !tr.ok) throw { code: "upstream", msg: "Alchemy 응답 없음" };
+  const tokens = [];
+  tk.forEach((r) => ((r && r.data && r.data.tokens) || []).forEach((t) => {
+    const meta = t.tokenMetadata || {}, net = AL[t.network]; if (!net || t.error) return;
+    const pr = (t.tokenPrices || []).find((x) => x && x.currency === "usd"); const px = pr ? n0(pr.value) : 0;
+    let raw = 0n; try { raw = BigInt(t.tokenBalance || "0x0"); } catch (e) { return; }
+    const q = Number(raw) / Math.pow(10, n0(meta.decimals) || 18);
+    if (!(q > 0) || !(px > 0) || !isFinite(q * px)) return;
+    tokens.push({ sym: String(meta.symbol || (t.tokenAddress ? "?" : net[1])).slice(0, 20), name: String(meta.name || "").slice(0, 60), chain: net[0], qty: q, price: px, value: q * px, ch1d: null });
+  }));
+  const hp = n0(mids.HYPE);
+  if (hb > 0) tokens.push({ sym: "HYPE", name: "HYPE (native)", chain: "hyperevm", qty: hb, price: hp > 0 ? hp : null, value: hp > 0 ? hb * hp : null, ch1d: null });
+  tokens.sort((a, b) => (b.value || 0) - (a.value || 0));
+  const chains = {}; tokens.forEach((t) => { chains[t.chain] = (chains[t.chain] || 0) + (t.value || 0); });
+  const total = tokens.reduce((s2, t) => s2 + (t.value || 0), 0);
+  return { kind: "evm", address: addr, total, change1d: null, chains, tokens, txs: tr.txs, next: tr.next, src: "alchemy", failed: [] };
+}
+
 // ---------- Bitcoin (mempool.space) ----------
 async function viaBtc(addr, after) {
   const base = "https://mempool.space/api";
@@ -354,7 +424,20 @@ export default {
         }
       } else {
         if (kind === "evm") {
-          if (after.startsWith("bs.") || !key) out = await viaBlockscout(addr, after);
+          const ak = String(env.ALCHEMY_KEY || "").trim();
+          if (after.startsWith("al.")) out = await viaAlchemy(addr, after, ak);
+          else if (after.startsWith("bs.")) out = await viaBlockscout(addr, after);
+          else if (ak) {
+            try { out = await viaAlchemy(addr, after, ak); }
+            catch (e) {
+              if (after) throw e;
+              out = key ? null : await viaBlockscout(addr, after);
+              if (!out) {
+                try { out = await viaZerion(addr, kind, after, key); }
+                catch (e2) { if (e2 && (e2.code === "rate" || e2.code === "upstream")) out = await viaBlockscout(addr, after); else throw e2; }
+              }
+            }
+          } else if (!key) out = await viaBlockscout(addr, after);
           else {
             try { out = await viaZerion(addr, kind, after, key); }
             catch (e) { if (!after && e && (e.code === "rate" || e.code === "upstream")) out = await viaBlockscout(addr, after); else throw e; }
