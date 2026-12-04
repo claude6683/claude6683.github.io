@@ -123,7 +123,7 @@ async function viaHyperCore(addr) {
   if (!perp && !spot) throw { code: "upstream", msg: "Hyperliquid 응답 없음" };
   const px = { 0: 1 };
   if (Array.isArray(meta) && meta[0] && Array.isArray(meta[0].universe) && Array.isArray(meta[1])) {
-    meta[0].universe.forEach((u, i) => { const c = meta[1][i]; if (u && Array.isArray(u.tokens) && u.tokens[1] === 0 && c) { const p = n0(c.markPx || c.midPx); if (p > 0 && px[u.tokens[0]] == null) px[u.tokens[0]] = p; } });
+    meta[0].universe.forEach((u, i) => { const c = meta[1][u && u.index != null ? u.index : i]; if (u && Array.isArray(u.tokens) && u.tokens[1] === 0 && c) { const p = n0(c.markPx || c.midPx); if (p > 0 && px[u.tokens[0]] == null) px[u.tokens[0]] = p; } });
   }
   const bal = ((spot && spot.balances) || []).map((b) => {
     const q = n0(b.total), p = px[b.token] != null ? px[b.token] : null;
