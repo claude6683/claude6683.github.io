@@ -21,10 +21,10 @@ h1{font-size:18px;margin:6px 0 2px}
 .bar label{display:inline-flex;gap:5px;align-items:center;color:var(--mu);cursor:pointer;font-size:12px}
 .bar .sp{flex:1}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tbl{overflow:auto;-webkit-overflow-scrolling:touch;max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px)}
 table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 th,td{padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
-th{color:var(--mu);font-weight:500;background:#141a24;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;text-align:right}
+th{position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--line);color:var(--mu);font-weight:500;background:#141a24;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;text-align:right}
 th:hover{color:var(--tx)}
 th.on{color:var(--gold)}
 td{text-align:right}
@@ -32,9 +32,9 @@ th.l,td.l{text-align:left}
 th.c,td.c{text-align:center}
 tbody tr:hover td{background:#1b2230}
 .hd{width:26px;min-width:26px;padding:7px 2px!important;text-align:center!important;color:var(--mu);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;position:sticky;left:0;background:var(--panel);z-index:1}
-th.hd{background:#141a24;z-index:3;cursor:default}
+th.hd{background:#141a24;z-index:4;cursor:default}
 td.stk{position:sticky;left:26px;background:var(--panel);z-index:1}
-th.stk{position:sticky;left:26px;z-index:3}
+th.stk{position:sticky;left:26px;z-index:4}
 tbody tr:hover td.stk,tbody tr:hover td.hd{background:#1b2230}
 .rk{color:var(--mu)}
 .s{font-weight:700;color:#fff}
@@ -175,7 +175,8 @@ function onMove(e){
   if(drag.kind==='row'){
     var tr=el&&el.closest?el.closest('tr[data-s]'):null;
     if(tr&&tr!==drag.el){var r=tr.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;tr.classList.add(after?'ia':'ib');drag.tgt=tr.getAttribute('data-s');drag.after=after}
-    if(e.clientY<70)window.scrollBy(0,-14);else if(e.clientY>innerHeight-70)window.scrollBy(0,14);
+    var tw=document.querySelector('.tbl'),tr0=tw.getBoundingClientRect();
+    if(e.clientY<tr0.top+60)tw.scrollTop-=14;else if(e.clientY>tr0.bottom-50)tw.scrollTop+=14;
   }else{
     var h=el&&el.closest?el.closest('th[data-k]'):null;
     if(h&&h!==drag.el){var r2=h.getBoundingClientRect(),aft=e.clientX>r2.left+r2.width/2;h.classList.add(aft?'cr':'cl');drag.tgt=h.getAttribute('data-k');drag.after=aft}
