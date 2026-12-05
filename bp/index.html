@@ -18,6 +18,7 @@ h2{font-size:16px;margin:0 0 8px;color:#fff}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .stat span{display:block;color:var(--mu);font-size:12px}
 .stat b{display:block;font-size:17px;margin-top:2px;font-variant-numeric:tabular-nums}
+.stat .hl{display:flex;align-items:baseline;gap:6px;margin-top:3px}.stat .hl i{font-style:normal;color:var(--mu);font-size:11px;width:24px}.stat .hl b{display:inline;font-size:14px;margin:0}
 .stat small{color:var(--mu);font-size:11px}
 .sec{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
 .sec p{margin:6px 0}
@@ -383,20 +384,25 @@ setInterval(function(){var el=$('live'),age=Date.now()-lastFeed;
 /* ---------- 공급·스테이킹 데이터 ---------- */
 var SUP={circ:SNAP.circ,total:SNAP.total,staked:SNAP.staked,note:'공식 페이지 '+SNAP.asof+' 스냅샷'};
 var daily={};   // 일봉 지표
+function hl(p,hi,lo,dec){ // 고점·저점 대비 두 줄 (숫자만 계산해 넣음)
+  if(!(p>0))return '<b>-</b>';
+  if(hi&&p>hi)hi=p;if(lo&&p<lo)lo=p;
+  function row(n,v,ref){var x=v?(p/v-1)*100:null;return '<div class="hl"><i>'+n+'</i><b class="'+(x==null?'':x>=0?'up':'dn')+'">'+(x==null?'-':pc(x))+'</b><small>$'+(v?fmt(v,dec):'-')+'</small></div>'}
+  return row('고점',hi)+row('저점',lo)}
 function renderStats(){
   var bp=q.BP_USDC,box=$('stats');if(!bp){return}
   var p=bp.p,ch=bp.o>0?(p/bp.o-1)*100:null,mc=p*SUP.circ,fdv=p*SUP.total,st=SUP.staked/SUP.circ*100;
-  var ath=daily.BP_USDC&&daily.BP_USDC.ath,dd=ath?(p/ath-1)*100:null;
-  var bp2=q.BTC_USDC&&q.BTC_USDC.p,bath=btcAth||(daily.BTC_USDC&&daily.BTC_USDC.ath),bdd=(bp2&&bath)?(Math.max(bp2,bath)>bath?0:(bp2/bath-1)*100):null;if(bp2&&bath&&bp2>bath)bath=bp2;
+  var ath=daily.BP_USDC&&daily.BP_USDC.ath,atl=daily.BP_USDC&&daily.BP_USDC.atl;
+  var bp2=q.BTC_USDC&&q.BTC_USDC.p,bath=btcAth||(daily.BTC_USDC&&daily.BTC_USDC.ath),batl=btcAtl||(daily.BTC_USDC&&daily.BTC_USDC.atl);
   var items=[
     ['BP 현재가','$'+fmt(p,4),ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">24h '+pc(ch)+'</small>'],
     ['시총 (MC)','$'+fmt(mc/1e6,2)+'M','<small>유통 '+fmt(SUP.circ/1e6,0)+'M BP</small>'],
     ['FDV','$'+fmt(fdv/1e6,2)+'M','<small>총공급 '+fmt(SUP.total/1e9,2)+'B BP</small>'],
     ['스테이킹률',st.toFixed(1)+'%','<small>'+fmt(SUP.staked/1e6,2)+'M BP 스테이킹</small>'],
-    ['고점 대비',dd==null?'-':pc(dd),ath?'<small>ATH $'+fmt(ath,4)+'</small>':''],
-    ['BTC 고점 대비',bdd==null?'-':pc(bdd),bath?'<small>ATH $'+fmt(bath,0)+'</small>':'']
+    ['고점 · 저점 대비',hl(p,ath,atl,4),'','raw'],
+    ['BTC 고점 · 저점 대비',hl(bp2,bath,batl,0),'','raw']
   ];
-  box.innerHTML=items.map(function(i){return '<div class="stat"><span>'+esc(i[0])+'</span><b>'+esc(i[1])+'</b>'+i[2]+'</div>'}).join('');
+  box.innerHTML=items.map(function(i){return '<div class="stat"><span>'+esc(i[0])+'</span>'+(i[3]==='raw'?i[1]:'<b>'+esc(i[1])+'</b>'+i[2])+'</div>'}).join('');
   renderCheck();
 }
 function rsi(c,n){if(c.length<n+1)return null;var g=0,l=0,i,d;for(i=1;i<=n;i++){d=c[i]-c[i-1];if(d>=0)g+=d;else l-=d}g/=n;l/=n;
@@ -409,16 +415,17 @@ function loadPrev(){
       :getJ('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-5*86400)).then(function(j){return j.length>=2?+j[j.length-2].close:null});
     return p.then(function(v){if(v>0)prevC[s.k]=v}).catch(function(){})})).then(function(){panels.forEach(function(p){p.price()})});
 }
-var btcAth=null;
+var btcAth=null,btcAtl=null;
 function loadBtcAth(){ // BTC 전체 기간 고점(하이퍼리퀴드 일봉, 약 4년)
   return fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:'BTC',interval:'1d',startTime:Date.now()-1500*864e5,endTime:Date.now()}})})
-    .then(function(r){return r.json()}).then(function(j){var h=j.map(function(x){return +x.h}).filter(isFinite);if(h.length)btcAth=Math.max.apply(null,h);renderStats()}).catch(function(){});
+    .then(function(r){return r.json()}).then(function(j){var h=j.map(function(x){return +x.h}).filter(isFinite),l=j.map(function(x){return +x.l}).filter(isFinite);if(h.length)btcAth=Math.max.apply(null,h);if(l.length)btcAtl=Math.min.apply(null,l);renderStats()}).catch(function(){});
 }
 function loadDaily(){
   return Promise.all(BPS.map(function(s){
     return getJ('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-400*86400)).then(function(j){
       var c=j.map(function(x){return +x.close}).filter(isFinite),h=j.map(function(x){return +x.high}).filter(isFinite);
-      daily[s.k]={c:c,ath:h.length?Math.max.apply(null,h):null,rsi:rsi(c,14),s50:sma(c,50),s200:sma(c,200),
+      var lo=j.map(function(x){return +x.low}).filter(isFinite);
+      daily[s.k]={c:c,ath:h.length?Math.max.apply(null,h):null,atl:lo.length?Math.min.apply(null,lo):null,rsi:rsi(c,14),s50:sma(c,50),s200:sma(c,200),
         d30:c.length>30?(c[c.length-1]/c[c.length-31]-1)*100:null,d7:c.length>7?(c[c.length-1]/c[c.length-8]-1)*100:null,n:c.length};
     }).catch(function(){})}));
 }
