@@ -20,6 +20,7 @@ h2{font-size:16px;margin:0 0 8px;color:#fff}
 .stat b{display:block;font-size:17px;margin-top:2px;font-variant-numeric:tabular-nums}
 .stat .hl{display:flex;align-items:baseline;gap:6px;margin-top:3px}.stat .hl i{font-style:normal;color:var(--mu);font-size:11px;width:34px}.stat .hl b{display:inline;font-size:14px;margin:0}
 .stat small{color:var(--mu);font-size:11px}
+.stat.big{border-color:#3a4659}.stat.big span{color:#cfd6e4}.stat.big b{font-size:clamp(16px,1.9vw,22px);white-space:nowrap}.stat.big b i{font-style:normal}
 .sec{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
 .sec p{margin:6px 0}
 .tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
@@ -389,6 +390,25 @@ function hl(p,hi,lo,dec){ // 고점·저점 대비 두 줄 (숫자만 계산해 
   if(hi&&p>hi)hi=p;if(lo&&p<lo)lo=p;
   function row(n,v,ref){var x=v?(p/v-1)*100:null;return '<div class="hl"><i>'+n+'</i><b class="'+(x==null?'':x>=0?'up':'dn')+'">'+(x==null?'-':pc(x))+'</b><small>$'+(v?fmt(v,dec):'-')+'</small></div>'}
   return row('고점',hi)+row('저점 1M',lo)}
+var h1base={};   // 1시간 전 가격 (BP·BTC)
+function loadH1(){
+  return Promise.all(['BP_USDC','BTC_USDC'].map(function(k){
+    return getJ('https://api.backpack.exchange/api/v1/klines?symbol='+k+'&interval=1m&startTime='+(Math.floor(Date.now()/1000)-10800)).then(function(j){
+      var T=Date.now()-3600000,v=null;
+      j.forEach(function(x){var t=Date.parse(String(x.start).replace(' ','T')+'Z');if(t<=T&&+x.close>0)v=+x.close});
+      h1base[k]=v;
+    }).catch(function(){})})).then(renderStats);
+}
+function cmpItem(){ // 상승률 비교 · BP vs BTC : 1D(24h) 차이 (1H 차이)
+  var a=q.BP_USDC,b=q.BTC_USDC;
+  function gap(pa,oa,pb,ob){return(pa>0&&oa>0&&pb>0&&ob>0)?((pa/oa-1)-(pb/ob-1))*100:null}
+  function sg(x){return x==null?'-':(x>0?'+':'')+x.toFixed(1)+'%'}
+  function cl(x){return x==null?'mu':x>=0?'up':'dn'}
+  var d1=a&&b?gap(a.p,a.o,b.p,b.o):null;
+  var h1=a&&b?gap(a.p,h1base.BP_USDC,b.p,h1base.BTC_USDC):null;
+  var who=d1==null?'':d1>0?'BP 우세':d1<0?'BTC 우세':'동률';
+  return ['상승률 비교 · BP vs BTC','<b><i class="'+cl(d1)+'">'+sg(d1)+'</i> <i class="'+cl(h1)+'">('+sg(h1)+')</i></b><small>1D 기준 (1H 기준)'+(who?' · '+who:'')+'</small>','','big'];
+}
 function renderStats(){
   var bp=q.BP_USDC,box=$('stats');if(!bp){return}
   var p=bp.p,ch=bp.o>0?(p/bp.o-1)*100:null,mc=p*SUP.circ,fdv=p*SUP.total,st=SUP.staked/SUP.circ*100;
@@ -398,11 +418,11 @@ function renderStats(){
     ['BP 현재가','$'+fmt(p,4),ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">24h '+pc(ch)+'</small>'],
     ['시총 (MC)','$'+fmt(mc/1e6,2)+'M','<small>유통 '+fmt(SUP.circ/1e6,0)+'M BP</small>'],
     ['FDV','$'+fmt(fdv/1e6,2)+'M','<small>총공급 '+fmt(SUP.total/1e9,2)+'B BP</small>'],
-    ['스테이킹률',st.toFixed(1)+'%','<small>'+fmt(SUP.staked/1e6,2)+'M BP 스테이킹</small>'],
+    cmpItem(),
     ['고점 · 저점 대비',hl(p,ath,atl,4),'','raw'],
     ['BTC 고점 · 저점 대비',hl(bp2,bath,batl,0),'','raw']
   ];
-  box.innerHTML=items.map(function(i){return '<div class="stat"><span>'+esc(i[0])+'</span>'+(i[3]==='raw'?i[1]:'<b>'+esc(i[1])+'</b>'+i[2])+'</div>'}).join('');
+  box.innerHTML=items.map(function(i){return '<div class="stat'+(i[3]==='big'?' big':'')+'"><span>'+esc(i[0])+'</span>'+(i[3]==='raw'||i[3]==='big'?i[1]:'<b>'+esc(i[1])+'</b>'+i[2])+'</div>'}).join('');
   renderCheck();
 }
 function rsi(c,n){if(c.length<n+1)return null;var g=0,l=0,i,d;for(i=1;i<=n;i++){d=c[i]-c[i-1];if(d>=0)g+=d;else l-=d}g/=n;l/=n;
@@ -521,7 +541,7 @@ connect();
 connectHL();
 poll();
 reloadAll();
-loadPrev();setInterval(loadPrev,600000);
+loadPrev();setInterval(loadPrev,600000);loadH1();setInterval(loadH1,60000);
 loadDaily().then(renderStats);loadBtcAth();
 loadServer().then(renderStats);
 renderStats();
