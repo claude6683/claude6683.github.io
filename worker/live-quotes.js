@@ -8,7 +8,7 @@ const ALLOW = {
   "api.upbit.com": ["/v1/candles/"],
   "api.binance.com": ["/api/v3/klines"],
   "api.hyperliquid.xyz": ["/info"],
-  "api.backpack.exchange": ["/api/v1/klines", "/api/v1/ticker"],
+  "api.backpack.exchange": ["/api/v1/klines", "/api/v1/ticker", "/api/v1/depth"],
 };
 const UA = { "user-agent": "Mozilla/5.0 (compatible; LiveShow/1.0)" };
 
