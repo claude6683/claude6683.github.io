@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UPT · 업비트 상장 시총 TOP100 · #6683</title>
+<style>
+:root{--bg:#10141b;--panel:#171d27;--line:#2a3342;--tx:#d7dde8;--mu:#8793a6;--gold:#f2b84b;--up:#e5484d;--dn:#4c8dff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;font-size:13px;line-height:1.45}
+.wrap{max-width:1200px;margin:0 auto;padding:10px 10px 40px}
+h1{font-size:18px;margin:6px 0 2px}
+.mu{color:var(--mu)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.bar input[type=search]{background:#0e1219;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:13px;min-width:140px}
+.bar input[type=search]:focus{outline:none;border-color:var(--gold)}
+.bar label{display:inline-flex;gap:5px;align-items:center;color:var(--mu);cursor:pointer;font-size:12px}
+.bar .sp{flex:1}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mu);font-weight:500;background:#141a24;position:sticky;top:0;cursor:pointer;user-select:none;text-align:right}
+th:hover{color:var(--tx)}
+th.on{color:var(--gold)}
+td{text-align:right}
+th.l,td.l{text-align:left}
+tbody tr:hover td{background:#1b2230}
+td.sym{position:sticky;left:0;background:var(--panel);z-index:1}
+tbody tr:hover td.sym{background:#1b2230}
+th.sym{left:0;z-index:2}
+.rk{color:var(--mu);width:34px;text-align:center}
+.s{font-weight:700;color:#fff}
+.n{color:var(--mu);font-size:11px;margin-left:6px}
+.tag{display:inline-block;margin-left:5px;padding:0 6px;border:1px solid var(--line);border-radius:9px;font-size:10px;color:var(--mu)}
+.msg{padding:14px;color:var(--mu)}
+.msg.err{color:#ffb4b6}
+footer{margin-top:12px;color:var(--mu);font-size:11.5px;line-height:1.6}
+@media(max-width:640px){body{font-size:12px}th,td{padding:6px 7px}.n{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>UPT · 업비트 상장 시총 TOP100</h1>
+  <div class="mu" id="sub">시총 100위 안에 있는 코인 중 업비트 원화마켓 상장 종목 · 가격은 업비트 원화 기준</div>
+  <div class="bar">
+    <input type="search" id="q" placeholder="종목 검색 (BTC, 비트)" autocomplete="off">
+    <label><input type="checkbox" id="hs"> 스테이블코인 숨기기</label>
+    <span class="sp"></span>
+    <span class="mu" id="upd"></span>
+  </div>
+  <div class="panel">
+    <div class="tbl">
+      <table>
+        <thead><tr>
+          <th class="rk" data-k="rank" title="시가총액 순위">#</th>
+          <th class="l sym" data-k="sym">종목</th>
+          <th data-k="price">현재가(원)</th>
+          <th data-k="d1">1일</th>
+          <th data-k="w1">1주</th>
+          <th data-k="m1">1달</th>
+          <th data-k="hi" title="52주 고점 대비">52주 고점 대비</th>
+          <th data-k="lo" title="52주 저점 대비">52주 저점 대비</th>
+          <th data-k="lo1m" title="최근 1달 저점 대비">1M 저점 대비</th>
+        </tr></thead>
+        <tbody id="tb"><tr><td colspan="9" class="msg">불러오는 중…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <footer>
+    · 열 제목을 누르면 정렬(다시 누르면 반대 방향). 상승=빨강, 하락=파랑.<br>
+    · 1일·1주·1달은 현재가를 24시간·7일·30일 전 가격과 비교(업비트 4시간봉 기준). 52주 고점/저점은 업비트 일봉 기준으로 현재가가 그 고점·저점에서 몇 % 떨어졌는지/올랐는지.<br>
+    · <span class="tag">신규</span> 표시는 상장 1년 미만이라 있는 기간만으로 계산한 값. 시총 순위는 CoinGecko 기준, 서버가 30분마다 갱신(지연될 수 있음). 투자 조언이 아님.
+  </footer>
+</div>
+<script>
+(function(){
+var DATA_URL='https://raw.githubusercontent.com/claude6683/claude6683.github.io/upt-data/upt.json';
+var rows=[],sk='rank',sd=1,tb=document.getElementById('tb');
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function num(v){return typeof v==='number'&&isFinite(v)?v:null}
+function fp(p){if(p==null)return'-';var a=Math.abs(p);if(a>=100)return Math.round(p).toLocaleString('ko-KR');if(a>=1)return p.toLocaleString('ko-KR',{maximumFractionDigits:2});if(a>=0.01)return p.toLocaleString('ko-KR',{maximumFractionDigits:4});return p.toLocaleString('ko-KR',{maximumSignificantDigits:3})}
+function fc(v){v=num(v);if(v==null)return'<td class="mu">-</td>';var c=v>0?'up':v<0?'dn':'mu';return'<td class="'+c+'">'+(v>0?'+':'')+v.toFixed(2)+'%</td>'}
+function render(){
+  var q=document.getElementById('q').value.trim().toLowerCase(),hs=document.getElementById('hs').checked;
+  var a=rows.filter(function(r){
+    if(hs&&r.stable)return false;
+    if(!q)return true;
+    return r.sym.toLowerCase().indexOf(q)>=0||String(r.name).toLowerCase().indexOf(q)>=0||String(r.en).toLowerCase().indexOf(q)>=0;
+  });
+  a.sort(function(x,y){
+    var u=x[sk],v=y[sk];
+    if(sk==='sym'){return sd*String(u).localeCompare(String(v))}
+    if(u==null&&v==null)return 0;if(u==null)return 1;if(v==null)return -1;
+    return sd*(u-v);
+  });
+  if(!a.length){tb.innerHTML='<tr><td colspan="9" class="msg">해당하는 종목이 없어.</td></tr>';return}
+  tb.innerHTML=a.map(function(r){
+    return'<tr><td class="rk">'+esc(r.rank)+'</td><td class="l sym"><span class="s">'+esc(r.sym)+'</span><span class="n">'+esc(r.name)+'</span>'+(r.short?'<span class="tag">신규</span>':'')+'</td>'
+      +'<td>'+fp(num(r.price))+'</td>'+fc(r.d1)+fc(r.w1)+fc(r.m1)+fc(r.hi)+fc(r.lo)+fc(r.lo1m)+'</tr>';
+  }).join('');
+  var ths=document.querySelectorAll('th[data-k]');
+  for(var i=0;i<ths.length;i++)ths[i].className=ths[i].className.replace(/\s?on/,'')+(ths[i].getAttribute('data-k')===sk?' on':'');
+}
+Array.prototype.forEach.call(document.querySelectorAll('th[data-k]'),function(th){
+  th.addEventListener('click',function(){
+    var k=th.getAttribute('data-k');
+    if(sk===k)sd=-sd;else{sk=k;sd=(k==='rank'||k==='sym')?1:-1}
+    render();
+  });
+});
+document.getElementById('q').addEventListener('input',render);
+document.getElementById('hs').addEventListener('change',render);
+function load(){
+  fetch(DATA_URL+'?t='+Math.floor(Date.now()/300000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
+    if(!d||!Array.isArray(d.rows))throw 0;
+    rows=d.rows.filter(function(r){return r&&typeof r.sym==='string'});
+    var t=new Date(d.updated);
+    document.getElementById('upd').textContent=isNaN(t)?'':'업데이트 '+t.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})+' · '+rows.length+'종목';
+    render();
+  }).catch(function(){tb.innerHTML='<tr><td colspan="9" class="msg err">데이터를 불러오지 못했어. 잠시 뒤 새로고침해줘.</td></tr>'});
+}
+load();
+setInterval(load,300000);
+})();
+</script>
+<script src="/nav/tabs.js?v=18"></script>
+</body>
+</html>
