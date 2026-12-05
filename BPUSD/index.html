@@ -70,7 +70,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     <h2>구간별 호가 (5% 단위 합계)</h2>
     <div class="tbl" id="tblbox">
       <table class="book">
-        <thead><tr><th>구간 (중간가 대비)</th><th>수량 (BP)</th><th>금액 (USDC)</th><th>누적수량 (BP)</th></tr></thead>
+        <thead><tr><th>구간 (중간가 대비)</th><th style="text-align:center">끝 가격</th><th>수량 (BP)</th><th>금액 (USDC)</th><th>누적수량 (BP)</th></tr></thead>
         <tbody id="bk"></tbody>
       </table>
     </div>
@@ -279,12 +279,13 @@ function renderBook(d,b){
     var lo=i*W,hi=(i+1)*W;
     var p1=sign>0?mid*(1+lo/100):mid*(1-hi/100),p2=sign>0?mid*(1+hi/100):mid*(1-lo/100);
     tr.appendChild(h('td','',(sign>0?'+':'−')+lo+'~'+hi+'%  ($'+fmt(p1,2)+'~'+fmt(p2,2)+')'));
+    var ec=h('td','','$'+fmt(p2,2));ec.style.textAlign='center';tr.appendChild(ec);
     tr.appendChild(h('td','',bp(x.q)));tr.appendChild(h('td','',usd(x.u)));tr.appendChild(h('td','',bp(x.c)));
     tb.appendChild(tr);
   }
   for(var i=N-1;i>=0;i--)row('a',A[i],1,i);
   var spread=d.asks[0].p-d.bids[0].p;
-  var tr=h('tr','mid'),td=h('td');td.colSpan=4;
+  var tr=h('tr','mid'),td=h('td');td.colSpan=5;
   td.appendChild(h('b','','중간가 $'+fmt(mid,pd)));
   td.appendChild(h('span','mu','   스프레드 '+fmt(spread,pd)+' ('+(spread/mid*100).toFixed(3)+'%)'));
   tr.appendChild(td);tb.appendChild(tr);
