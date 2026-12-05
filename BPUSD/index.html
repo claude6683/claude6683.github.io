@@ -75,7 +75,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   </div>
 
   <div class="sec">
-    <h2>호가창 (각 20단계)</h2>
+    <h2>호가창 (각 최대 20단계)</h2>
     <div class="tbl">
       <table class="book">
         <thead><tr><th>가격 (USDC)</th><th>수량 (BP)</th><th>누적수량 (BP)</th></tr></thead>
@@ -100,7 +100,7 @@ var st={range:20,xmode:'pct',data:null,fails:0,busy:false};
 var $=function(i){return document.getElementById(i)};
 
 function fmt(n,d){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
-function usd(n){n=Number(n);if(n>=1e6)return '$'+fmt(n/1e6,2)+'M';if(n>=1e3)return '$'+fmt(n/1e3,1)+'K';return '$'+fmt(n,0)}
+function usd(n){n=Number(n);if(n>=999950)return '$'+fmt(n/1e6,2)+'M';if(n>=1e3)return '$'+fmt(n/1e3,1)+'K';return '$'+fmt(n,n<10?2:0)}
 function bp(n){n=Number(n);return n>=1000?fmt(n,0):fmt(n,2)}
 function el(tag,attrs,txt){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(txt!=null)e.textContent=txt;return e}
 function h(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
@@ -128,21 +128,25 @@ function parse(side){
   });
   return out;
 }
+function getJ(url){
+  var c=new AbortController(),t=setTimeout(function(){c.abort()},8000);
+  return fetch(url,{cache:'no-store',signal:c.signal}).then(function(r){clearTimeout(t);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()},function(e){clearTimeout(t);throw e});
+}
 function load(){
   if(st.busy)return;st.busy=true;
   var url=WORKER+'/?u='+encodeURIComponent(API)+'&_='+Date.now();
-  fetch(url,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
-  .catch(function(){return fetch(API,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})})
+  getJ(url)
+  .catch(function(){return getJ(API)})
   .then(function(j){
     var bids=parse(j.bids).sort(function(a,b){return b.p-a.p});
     var asks=parse(j.asks).sort(function(a,b){return a.p-b.p});
     if(!bids.length||!asks.length)throw new Error('빈 호가');
     st.data={bids:bids,asks:asks,id:j.lastUpdateId,t:new Date()};
     st.fails=0;
-    var s=$('st');s.textContent='● 실시간 (5초)';s.className='live on';
+    var s=$('st');s.textContent='● 실시간 (약 5~10초)';s.className='live on';
     var d=st.data.t;
     $('upd').textContent='마지막 갱신 '+d.toLocaleTimeString('ko-KR',{hour12:false})+' · lastUpdateId '+(j.lastUpdateId==null?'-':j.lastUpdateId);
-    render();
+    try{render()}catch(e){console.error('render',e)}
   })
   .catch(function(e){
     st.fails++;
@@ -188,7 +192,7 @@ function renderChart(d,b){
   var W=box.clientWidth||600,H=box.clientHeight||340;
   var ml=54,mr=8,mt=10,mb=26,pw=W-ml-mr,ph=H-mt-mb;
   svg.setAttribute('viewBox','0 0 '+W+' '+H);
-  svg.textContent='';
+  svg.textContent='';$('tip').style.display='none';
   var max=0;b.B.concat(b.A).forEach(function(x){if(x.usd>max)max=x.usd});
   var top=niceMax(max*1.05);
   var y=function(v){return mt+ph-v/top*ph};
