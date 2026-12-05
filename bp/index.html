@@ -417,10 +417,10 @@ function renderStats(){
   var ath=daily.BP_USDC&&daily.BP_USDC.ath,atl=daily.BP_USDC&&daily.BP_USDC.atl;
   var bp2=q.BTC_USDC&&q.BTC_USDC.p,bath=btcAth||(daily.BTC_USDC&&daily.BTC_USDC.ath),batl=btcAtl||(daily.BTC_USDC&&daily.BTC_USDC.atl);
   var items=[
-    cmpItem(),
     ['고점 · 저점 대비',hl(p,ath,atl,4),'','raw'],
-    ['BTC 고점 · 저점 대비',hl(bp2,bath,batl,0),'','raw']
-  ];
+    ['BTC 고점 · 저점 대비',hl(bp2,bath,batl,0),'','raw'],
+    cmpItem()
+  ].concat(upCmpItems());
   var mf=$('mcfd');if(mf)mf.textContent='시총 $'+fmt(mc/1e6,2)+'M (유통 '+fmt(SUP.circ/1e6,0)+'M BP) · FDV $'+fmt(fdv/1e6,2)+'M (총공급 '+fmt(SUP.total/1e9,2)+'B BP)';
   box.innerHTML=items.map(function(i){return '<div class="stat'+(i[3]==='big'?' big':'')+'"><span>'+esc(i[0])+'</span>'+(i[3]==='raw'||i[3]==='big'?i[1]:'<b>'+esc(i[1])+'</b>'+i[2])+'</div>'}).join('');
   renderCheck();
@@ -536,6 +536,47 @@ function loadServer(){
     $('upd').textContent='유통·스테이킹: '+SUP.note;
   }).catch(function(){$('upd').textContent='유통·스테이킹: '+SUP.note+' (자동 갱신 대기)'});
 }
+
+/* ---------- 상승률 비교 · BTC vs ETH / BTC vs SOL (BTH 탭과 같은 계산: 업비트 원화 1시간봉 약 400개, 공통 시작점 대비 알트−BTC %p) ---------- */
+var UPC={BTC:'KRW-BTC',ETH:'KRW-ETH',SOL:'KRW-SOL'},upD={},upLive={};
+function upLoad(id){
+  function page(to){return getJ('https://api.upbit.com/v1/candles/minutes/60?market='+UPC[id]+'&count=200'+(to?'&to='+encodeURIComponent(to):''))}
+  return page().then(function(a){
+    if(a.length<200)return a;
+    return new Promise(function(r){setTimeout(r,150)}).then(function(){return page(a[a.length-1].candle_date_time_utc+'Z')}).then(function(b){return a.concat(b)},function(){return a});
+  }).then(function(a){
+    var m={};a.forEach(function(x){var u=Math.floor(Date.parse(x.candle_date_time_utc+'Z')/1000);if(isFinite(u)&&+x.trade_price>0)m[u]=+x.trade_price});
+    upD[id]=m;
+  }).catch(function(){});
+}
+function upLoadAll(){return upLoad('BTC').then(function(){return upLoad('ETH')}).then(function(){return upLoad('SOL')}).then(renderStats)}
+function upGap(id){
+  var b=upD.BTC,c=upD[id];if(!b||!c)return null;
+  var nowU=Math.floor(Date.now()/1000),cur=nowU-nowU%3600,m1={},m2={};
+  Object.keys(b).forEach(function(u){m1[u]=b[u]});Object.keys(c).forEach(function(u){m2[u]=c[u]});
+  if(upLive.BTC>0)m1[cur]=upLive.BTC;if(upLive[id]>0)m2[cur]=upLive[id];
+  var us=Object.keys(m1).filter(function(u){return m2[u]>0}).map(Number).sort(function(x,y){return x-y});
+  if(us.length<2)return null;
+  var f=us[0],g=function(u){return (m2[u]/m2[f]-(m1[u]/m1[f]))*100},l=us[us.length-1],T=nowU-3600,k=-1;
+  for(var i=us.length-2;i>=0;i--){if(us[i]+3600<=T){k=i;break}}
+  return {v:g(l),d:k<0?null:g(l)-g(us[k])};
+}
+function upCmpItems(){
+  function sg(x){return (x>0?'+':'')+x.toFixed(1)+'%'}
+  return ['ETH','SOL'].map(function(id){
+    var r=upGap(id),v=r?r.v:null,d=r?r.d:null;
+    return ['상승률 비교 · BTC vs '+id,'<b><i class="'+(v==null?'mu':v>=0?'up':'dn')+'">'+(v==null?'-':sg(v))+'</i> <i class="'+(d==null?'mu':d>=0?'up':'dn')+'">'+(d==null?'':'('+sg(d)+')')+'</i></b><small>'+(v==null?'':v>0?id+' 우세':v<0?'BTC 우세':'동률')+'</small>','','big'];
+  });
+}
+function wsUp(){
+  var w;try{w=new WebSocket('wss://api.upbit.com/websocket/v1')}catch(e){setTimeout(wsUp,5000);return}
+  w.binaryType='arraybuffer';
+  w.onopen=function(){w.send(JSON.stringify([{ticket:'bp'},{type:'ticker',codes:['KRW-BTC','KRW-ETH','KRW-SOL'],isOnlyRealtime:true}]))};
+  w.onmessage=function(e){var m;try{m=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.data))}catch(_){return}
+    if(m&&m.trade_price>0&&m.code){upLive[String(m.code).slice(4)]=m.trade_price}};
+  w.onclose=function(){setTimeout(wsUp,3000)};w.onerror=function(){try{w.close()}catch(_){}};
+}
+wsUp();upLoadAll();setInterval(function(){if(!document.hidden)upLoadAll()},600000);setInterval(function(){if(!document.hidden)renderStats()},3000);
 
 connect();
 connectHL();

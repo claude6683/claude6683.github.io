@@ -19,7 +19,6 @@ h2{font-size:16px;margin:0 0 8px;color:#fff}
 .stat span{display:block;color:var(--mu);font-size:12px}
 .stat b{display:block;font-size:17px;margin-top:2px;font-variant-numeric:tabular-nums}
 .stat.big{border-color:#3a4659}.stat.big span{color:#cfd6e4;font-size:12px}.stat.big b{font-size:clamp(16px,2.1vw,24px);white-space:nowrap}.stat small{color:var(--mu);font-size:11px}
-.stat .hl{display:flex;align-items:baseline;gap:6px;margin-top:3px}.stat .hl i{font-style:normal;color:var(--mu);font-size:11px;width:34px}.stat .hl b{display:inline;font-size:14px;margin:0}.stat.big b i{font-style:normal}.stat.big{min-width:0;overflow:hidden}
 .sec{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
 .tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
 .tb .bar{width:1px;height:22px;background:var(--line);margin:0 2px}
@@ -64,8 +63,6 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
     <h1>BTH · BTC vs ETH</h1>
     <span class="live" id="live">연결 중…</span>
   </div>
-
-  <div class="stats" id="bpStats" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
 
   <div class="stats" id="stats"></div>
 
@@ -790,68 +787,6 @@ wsUp();renderStats();setTimeout(reloadAll,2500);
     b.addEventListener('click',function(){var hide=body[0].style.display!=='none';apply(hide);st[t[0]]=hide;try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}});
     apply(!!st[t[0]]);
   });
-})();
-</script>
-<script>
-/* BP 탭 상단 3칸(상승률 비교 BP vs BTC · BP 고점/저점 · BTC 고점/저점) 복사본 — BP 탭과 같은 계산 */
-(function(){
-'use strict';
-var WORKER='https://live-quotes.nikemix99.workers.dev',q={},daily={},h1base={},btcAth=null,btcAtl=null,ws=null;
-function $(i){return document.getElementById(i)}
-function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function fmt(n,d){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
-function pc(v){return (v>0?'+':'')+v.toFixed(2)+'%'}
-function getJ(url){return fetch(WORKER+'/?u='+encodeURIComponent(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).catch(function(){return fetch(url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})})}
-function hl(p,hi,lo,dec){
-  if(!(p>0))return '<b>-</b>';
-  if(hi&&p>hi)hi=p;if(lo&&p<lo)lo=p;
-  function row(n,v){var x=v?(p/v-1)*100:null;return '<div class="hl"><i>'+n+'</i><b class="'+(x==null?'':x>=0?'up':'dn')+'">'+(x==null?'-':pc(x))+'</b><small>$'+(v?fmt(v,dec):'-')+'</small></div>'}
-  return row('고점',hi)+row('저점 1M',lo)}
-function cmpItem(){
-  var a=q.BP_USDC,b=q.BTC_USDC;
-  function gap(pa,oa,pb,ob){return(pa>0&&oa>0&&pb>0&&ob>0)?((pa/oa-1)-(pb/ob-1))*100:null}
-  function sg(x){return x==null?'-':(x>0?'+':'')+x.toFixed(1)+'%'}
-  function cl(x){return x==null?'mu':x>=0?'up':'dn'}
-  var d1=a&&b?gap(a.p,a.o,b.p,b.o):null;
-  var h1=a&&b?gap(a.p,h1base.BP_USDC,b.p,h1base.BTC_USDC):null;
-  var who=d1==null?'':d1>0?'BP 우세':d1<0?'BTC 우세':'동률';
-  return ['상승률 비교 · BP vs BTC','<b><i class="'+cl(d1)+'">'+sg(d1)+'</i> <i class="'+cl(h1)+'">('+sg(h1)+')</i></b><small>1D 기준 (1H 기준)'+(who?' · '+who:'')+'</small>','','big'];
-}
-function render(){
-  var bp=q.BP_USDC,box=$('bpStats');if(!bp||!box)return;
-  var p=bp.p,ath=daily.BP_USDC&&daily.BP_USDC.ath,atl=daily.BP_USDC&&daily.BP_USDC.atl;
-  var bp2=q.BTC_USDC&&q.BTC_USDC.p,bath=btcAth||(daily.BTC_USDC&&daily.BTC_USDC.ath),batl=btcAtl||(daily.BTC_USDC&&daily.BTC_USDC.atl);
-  var items=[cmpItem(),['고점 · 저점 대비',hl(p,ath,atl,4),'','raw'],['BTC 고점 · 저점 대비',hl(bp2,bath,batl,0),'','raw']];
-  box.innerHTML=items.map(function(i){return '<div class="stat'+(i[3]==='big'?' big':'')+'"><span>'+esc(i[0])+'</span>'+(i[3]==='raw'||i[3]==='big'?i[1]:'<b>'+esc(i[1])+'</b>'+i[2])+'</div>'}).join('');
-}
-function onTick(sym,p,o){if(!(p>0))return;q[sym]={p:p,o:(o>0?o:(q[sym]&&q[sym].o))};render()}
-function connect(){
-  try{ws=new WebSocket('wss://ws.backpack.exchange')}catch(e){setTimeout(connect,5000);return}
-  ws.onopen=function(){ws.send(JSON.stringify({method:'SUBSCRIBE',params:['ticker.BP_USDC','ticker.BTC_USDC']}))};
-  ws.onmessage=function(e){var m;try{m=JSON.parse(e.data).data}catch(_){return}if(m&&m.s&&m.c)onTick(m.s,+m.c,+m.o)};
-  ws.onclose=function(){setTimeout(connect,3000)};ws.onerror=function(){try{ws.close()}catch(_){}};
-}
-function poll(){['BP_USDC','BTC_USDC'].forEach(function(k){if(q[k])return;getJ('https://api.backpack.exchange/api/v1/ticker?symbol='+k).then(function(j){onTick(k,+j.lastPrice,+j.firstPrice)}).catch(function(){})})}
-function loadH1(){
-  return Promise.all(['BP_USDC','BTC_USDC'].map(function(k){
-    return getJ('https://api.backpack.exchange/api/v1/klines?symbol='+k+'&interval=1m&startTime='+(Math.floor(Date.now()/1000)-10800)).then(function(j){
-      var T=Date.now()-3600000,v=null;
-      j.forEach(function(x){var t=Date.parse(String(x.start).replace(' ','T')+'Z');if(t<=T&&+x.close>0)v=+x.close});
-      h1base[k]=v;
-    }).catch(function(){})})).then(render);
-}
-function loadDaily(){
-  return Promise.all(['BP_USDC','BTC_USDC'].map(function(k){
-    return getJ('https://api.backpack.exchange/api/v1/klines?symbol='+k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-400*86400)).then(function(j){
-      var h=j.map(function(x){return +x.high}).filter(isFinite),lo=j.slice(-30).map(function(x){return +x.low}).filter(isFinite);
-      daily[k]={ath:h.length?Math.max.apply(null,h):null,atl:lo.length?Math.min.apply(null,lo):null};
-    }).catch(function(){})})).then(render);
-}
-function loadBtcAth(){
-  return fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:'BTC',interval:'1d',startTime:Date.now()-1500*864e5,endTime:Date.now()}})})
-    .then(function(r){return r.json()}).then(function(j){var h=j.map(function(x){return +x.h}).filter(isFinite),l=j.slice(-30).map(function(x){return +x.l}).filter(isFinite);if(h.length)btcAth=Math.max.apply(null,h);if(l.length)btcAtl=Math.min.apply(null,l);render()}).catch(function(){});
-}
-connect();poll();setInterval(poll,10000);loadH1();setInterval(function(){if(!document.hidden)loadH1()},60000);loadDaily();loadBtcAth();
 })();
 </script>
 <script src="/nav/tabs.js?v=18"></script>
