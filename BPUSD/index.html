@@ -40,7 +40,10 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .book tr.a td:first-child{color:var(--sell)}.book tr.b td:first-child{color:var(--buy)}
 .book tr.mid td{text-align:center;padding:8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#10141b;color:#fff}
 .book tr.mid b{font-size:16px}
-.tbl{overflow-x:auto}
+.tbl{overflow:auto}
+.tbl thead th{position:sticky;top:0;background:var(--panel);z-index:1}
+.rh{height:26px;margin-top:6px;border-radius:6px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;background:#1b2330;border:1px solid var(--line);color:var(--mu);font-size:11px}
+.rh:hover{border-color:var(--mu)}
 </style>
 </head>
 <body>
@@ -72,16 +75,18 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     </div>
     <div class="note" style="margin:0 0 6px">← 매수 대기(중간가 아래) · 매도 대기(중간가 위) → · 막대 = 구간 안 (수량×가격) 합계, 점선 = 중간가</div>
     <div id="chartbox"><svg id="svg"></svg><div id="tip"></div></div>
+    <div class="rh" id="rhC" title="드래그해서 높이 조절">⋯ 드래그로 높이 조절 ⋯</div>
   </div>
 
   <div class="sec">
     <h2>구간별 호가 (5% 단위 합계)</h2>
-    <div class="tbl">
+    <div class="tbl" id="tblbox">
       <table class="book">
         <thead><tr><th>구간 (중간가 대비)</th><th>수량 (BP)</th><th>금액 (USDC)</th><th>누적수량 (BP)</th></tr></thead>
         <tbody id="bk"></tbody>
       </table>
     </div>
+    <div class="rh" id="rhT" title="드래그해서 높이 조절">⋯ 드래그로 높이 조절 ⋯</div>
     <p class="note" id="meta"></p>
   </div>
   <p class="note">데이터: Backpack 공개 호가 API(BP_USDC) 5초 간격. 중계 Worker 경유(CORS 우회). 투자 조언이 아님.</p>
@@ -293,6 +298,23 @@ function render(){
   renderSummary(d,b);renderChart(d,b);renderBook(d,b);
 }
 
+/* ---------- 높이 드래그 조절 (마우스·터치) ---------- */
+function ld(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function grip(handle,box,key,min,max,onChange){
+  var saved=ld(key);if(typeof saved==='number'&&saved>=min&&saved<=max){box.style.height=saved+'px';box.style.maxHeight=saved+'px';onChange()}
+  var sy=0,sh=0,on=false;
+  handle.addEventListener('pointerdown',function(e){on=true;sy=e.clientY;sh=box.getBoundingClientRect().height;try{handle.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});
+  handle.addEventListener('pointermove',function(e){
+    if(!on)return;
+    var mxh=box.id==='tblbox'?Math.max(min,box.scrollHeight):max;var hh=Math.max(min,Math.min(mxh,sh+e.clientY-sy));
+    box.style.height=hh+'px';box.style.maxHeight=hh+'px';onChange();
+  });
+  function end(){if(!on)return;on=false;sv(key,Math.round(box.getBoundingClientRect().height))}
+  handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);
+}
+grip($('rhC'),$('chartbox'),'bpusd-h-chart',140,900,function(){render()});
+grip($('rhT'),$('tblbox'),'bpusd-h-tbl',100,2000,function(){});
 window.addEventListener('resize',function(){render()});
 load();
 setInterval(function(){if(!document.hidden)load()},5000);
