@@ -44,6 +44,13 @@ tbody tr:hover td.stk,tbody tr:hover td.hd{background:#1b2230}
 .msg.err{color:#ffb4b6}
 .dl{width:28px;min-width:28px;padding:7px 4px!important;text-align:center!important;color:var(--mu);cursor:pointer;user-select:none}
 .dl:hover{color:var(--up)}
+#fb{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;gap:6px 16px}
+#fb .fl{display:inline-flex;align-items:center;gap:4px;color:var(--mu);font-size:12px}
+#fb .fl b{color:var(--tx);font-weight:500;min-width:70px}
+#fb input{width:64px;background:#0e1219;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12px}
+#fb input:focus{outline:none;border-color:var(--gold)}
+#fb input.act{border-color:var(--gold)}
+.bar button.act{border-color:var(--gold);color:var(--gold)}
 tr.dragging td{opacity:.4}
 tr.ib td{box-shadow:inset 0 2px 0 var(--gold)}
 tr.ia td{box-shadow:inset 0 -2px 0 var(--gold)}
@@ -62,12 +69,16 @@ footer{margin-top:12px;color:var(--mu);font-size:11.5px;line-height:1.6}
     <input type="search" id="q" placeholder="종목 검색 (BTC, 비트)" autocomplete="off">
     <select id="so" title="정렬 기준"></select>
     <button id="sdir" title="정렬 방향">▼</button>
+    <select id="so2" title="같은 값일 때 2차 정렬 기준"></select>
+    <button id="sdir2" title="2차 정렬 방향">▼</button>
+    <button id="ft" title="범위 필터 (여러 개 동시 적용)">필터</button>
     <label><input type="checkbox" id="hs"> 스테이블 숨기기</label>
     <button id="rs" title="열·행 순서와 정렬을 처음 상태로">순서 초기화</button>
     <button id="rr" title="삭제한 종목 되살리기" style="display:none">삭제 복원</button>
     <span class="sp"></span>
-    <span class="mu" id="upd"></span>
+    <span class="mu" id="cn"></span><span class="mu" id="upd"></span>
   </div>
+  <div class="bar" id="fb" style="display:none"></div>
   <div class="panel">
     <div class="tbl">
       <table>
@@ -77,6 +88,7 @@ footer{margin-top:12px;color:var(--mu);font-size:11.5px;line-height:1.6}
     </div>
   </div>
   <footer>
+    · 필터: [필터] 버튼을 누르면 1일·1주·1달·52주 고점/저점·1M 저점 대비 %를 최소~최대 범위로 걸 수 있고, 여러 개를 동시에 적용돼(예: 1일 +3% 이상 그리고 1주 +10% 이상). 2차 정렬은 1차 값이 같을 때의 정렬 기준.<br>
     · 정렬: 위 선택박스로 기준·방향을 고르거나 열 제목을 눌러. 상승=빨강, 하락=파랑.<br>
     · 행 순서: 왼쪽 ⋮⋮ 손잡이를 끌어서 이동(내 순서로 저장). 열 순서: 열 제목을 끌어서 이동(아이패드는 제목을 0.35초 길게 누른 뒤 끌기). 이 브라우저에 저장돼. 오른쪽 ✕로 종목 삭제(숨김), 위 [삭제 복원]으로 되살리기.<br>
     · 1일·1주·1달은 현재가를 24시간·7일·30일 전 가격과 비교(업비트 4시간봉 기준). 52주 고점/저점은 업비트 일봉 기준으로 현재가가 그 고점·저점에서 몇 % 떨어졌는지/올랐는지.<br>
@@ -94,6 +106,10 @@ var cols=ld('upt-cols',DEF);
 if(!Array.isArray(cols)||cols.length!==DEF.length||DEF.some(function(k){return cols.indexOf(k)<0}))cols=DEF.slice();
 var order=ld('upt-rows',[]);if(!Array.isArray(order))order=[];
 var hidden=ld('upt-del',[]);if(!Array.isArray(hidden))hidden=[];
+var FK=['d1','w1','m1','hi','lo','lo1m'];
+var flt=ld('upt-flt',{});if(!flt||typeof flt!=='object'||Array.isArray(flt))flt={};
+var sk2=ld('upt-sk2',''),sd2=ld('upt-sd2',-1);
+if(sk2&&!COLS[sk2])sk2='';if(sd2!==1&&sd2!==-1)sd2=-1;
 var sk=ld('upt-sk','rank'),sd=ld('upt-sd',1);
 if(sk!=='custom'&&!COLS[sk])sk='rank';
 if(sd!==1&&sd!==-1)sd=1;
@@ -115,22 +131,42 @@ function syncOrder(){
   rows.slice().sort(function(a,b){return a.rank-b.rank}).forEach(function(r){if(o.indexOf(r.sym)<0)o.push(r.sym)});
   order=o;
 }
+function cmp(k,d,x,y){
+  var u=x[k],v=y[k];
+  if(k==='sym')return d*String(u).localeCompare(String(v));
+  if(u==null&&v==null)return 0;if(u==null)return 1;if(v==null)return -1;
+  return d*(u-v);
+}
 function sorted(list){
   var idx={};order.forEach(function(s,i){idx[s]=i});
   return list.slice().sort(function(x,y){
     if(sk==='custom')return idx[x.sym]-idx[y.sym];
-    var u=x[sk],v=y[sk];
-    if(sk==='sym')return sd*String(u).localeCompare(String(v));
-    if(u==null&&v==null)return 0;if(u==null)return 1;if(v==null)return -1;
-    return sd*(u-v);
+    var c=cmp(sk,sd,x,y);
+    if(c===0&&sk2&&sk2!==sk)c=cmp(sk2,sd2,x,y);
+    return c;
   });
 }
+function passF(r){
+  for(var i=0;i<FK.length;i++){
+    var f=flt[FK[i]];if(!f)continue;
+    var lo=num(f[0]),hi=num(f[1]);if(lo==null&&hi==null)continue;
+    var v=num(r[FK[i]]);if(v==null)return false;
+    if(lo!=null&&v<lo)return false;if(hi!=null&&v>hi)return false;
+  }
+  return true;
+}
+function nF(){var n=0;FK.forEach(function(k){var f=flt[k];if(f&&(num(f[0])!=null||num(f[1])!=null))n++});return n}
 function fillSel(){
   var h='<option value="custom">내 순서</option>';
   DEF.forEach(function(k){h+='<option value="'+k+'">'+esc(COLS[k].tip||COLS[k].t)+'</option>'});
   so.innerHTML=h;so.value=sk;
   document.getElementById('sdir').textContent=sd===1?'▲':'▼';
   document.getElementById('sdir').disabled=sk==='custom';
+  var h2='<option value="">2차 정렬 없음</option>';
+  DEF.forEach(function(k){if(k!=='rank')h2+='<option value="'+k+'">2차: '+esc(COLS[k].tip||COLS[k].t)+'</option>'});
+  var s2=document.getElementById('so2');s2.innerHTML=h2;s2.value=sk2;s2.disabled=sk==='custom';
+  var d2=document.getElementById('sdir2');d2.textContent=sd2===1?'▲':'▼';d2.disabled=!sk2||sk==='custom';
+  var n=nF(),ft=document.getElementById('ft');ft.textContent=n?'필터 ('+n+')':'필터';ft.className=n?'act':'';
   var rr=document.getElementById('rr');rr.style.display=hidden.length?'':'none';rr.textContent='삭제 복원 ('+hidden.length+')';
 }
 function render(){
@@ -138,10 +174,12 @@ function render(){
   var q=document.getElementById('q').value.trim().toLowerCase(),hs=document.getElementById('hs').checked;
   var a=sorted(rows.filter(function(r){
     if(hidden.indexOf(r.sym)>=0)return false;
+    if(!passF(r))return false;
     if(hs&&r.stable)return false;
     if(!q)return true;
     return r.sym.toLowerCase().indexOf(q)>=0||String(r.name).toLowerCase().indexOf(q)>=0||String(r.en).toLowerCase().indexOf(q)>=0;
   }));
+  document.getElementById('cn').textContent=(nF()||q||hidden.length)?a.length+'개 표시':'';
   th.innerHTML='<tr><th class="hd"></th>'+cols.map(function(k,i){
     var c=COLS[k],on=k===sk;
     return'<th data-k="'+k+'" class="'+(c.a||'')+(on?' on':'')+(i===0?' stk':'')+'" title="'+esc(c.tip||c.t)+'">'+esc(c.t)+(on?(sd===1?' ▲':' ▼'):'')+'</th>';
@@ -152,7 +190,7 @@ function render(){
   }).join('');
   fillSel();
 }
-function saveAll(){sv('upt-del',hidden);sv('upt-cols',cols);sv('upt-rows',order);sv('upt-sk',sk);sv('upt-sd',sd)}
+function saveAll(){sv('upt-flt',flt);sv('upt-sk2',sk2);sv('upt-sd2',sd2);sv('upt-del',hidden);sv('upt-cols',cols);sv('upt-rows',order);sv('upt-sk',sk);sv('upt-sd',sd)}
 
 /* ---------- 드래그 (마우스·터치 공통) ---------- */
 var drag=null;
@@ -250,6 +288,22 @@ so.addEventListener('change',function(){
   saveAll();render();
 });
 document.getElementById('sdir').addEventListener('click',function(){sd=-sd;saveAll();render()});
+var fb=document.getElementById('fb');
+fb.innerHTML=FK.map(function(k){return'<span class="fl"><b>'+esc(COLS[k].t)+'</b><input type="number" step="any" inputmode="decimal" data-f="'+k+'" data-b="0" placeholder="최소"> ~ <input type="number" step="any" inputmode="decimal" data-f="'+k+'" data-b="1" placeholder="최대"> %</span>'}).join('')+'<button id="fr">필터 초기화</button>';
+function fbSync(){Array.prototype.forEach.call(fb.querySelectorAll('input'),function(i){var f=flt[i.getAttribute('data-f')],v=f?f[+i.getAttribute('data-b')]:null;i.value=v==null?'':v;i.className=v==null?'':'act'})}
+fbSync();
+fb.addEventListener('input',function(e){
+  var i=e.target;if(!i.getAttribute||!i.getAttribute('data-f'))return;
+  var k=i.getAttribute('data-f'),b=+i.getAttribute('data-b'),v=i.value===''?null:parseFloat(i.value);
+  if(v!=null&&!isFinite(v))v=null;
+  if(!flt[k])flt[k]=[null,null];flt[k][b]=v;
+  i.className=v==null?'':'act';saveAll();render();
+});
+document.getElementById('fr').addEventListener('click',function(){flt={};fbSync();saveAll();render()});
+document.getElementById('ft').addEventListener('click',function(){fb.style.display=fb.style.display==='none'?'flex':'none'});
+if(nF())fb.style.display='flex';
+document.getElementById('so2').addEventListener('change',function(){sk2=this.value;saveAll();render()});
+document.getElementById('sdir2').addEventListener('click',function(){sd2=-sd2;saveAll();render()});
 document.getElementById('rr').addEventListener('click',function(){hidden=[];saveAll();render()});
 document.getElementById('rs').addEventListener('click',function(){
   cols=DEF.slice();order=[];sk='rank';sd=1;saveAll();render();
