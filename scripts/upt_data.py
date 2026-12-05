@@ -1,5 +1,5 @@
 """UPT 탭용 데이터 수집 → upt.json (upt-data 브랜치로 게시).
-- 시총 100위: CoinGecko(실패 시 CoinPaprika, 그것도 실패 시 이전 upt.json의 명단)
+- 고정 10종목(WANT) 시총 순위: CoinGecko(실패 시 CoinPaprika, 그것도 실패 시 이전 upt.json의 명단)
 - 업비트 원화(KRW) 마켓에 상장된 것만 남김
 - 업비트 시세·캔들로 현재가 / 1일·1주·1달 변화 / 52주 고점·저점 / 1M 저점 대비 계산 (모두 원화 기준)
 외부 값은 숫자·짧은 문자열로만 검증해서 저장한다."""
@@ -10,6 +10,7 @@ UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/1
       "Accept": "application/json"}
 UPBIT = "https://api.upbit.com/v1"
 STABLE = {"USDT", "USDC", "DAI", "USDE", "FDUSD", "PYUSD", "USD1", "USDS", "TUSD", "USDD", "BUSD", "USDG", "RLUSD", "FRAX", "LUSD", "GUSD"}
+WANT = ["LIT", "UNI", "XAUT", "XRP", "HYPE", "SOL", "AVAX", "AAVE", "BTC", "ETH"]  # 표시할 종목(고정)
 NOW = datetime.now(timezone.utc)
 
 
@@ -29,7 +30,7 @@ def get(url, timeout=25, tries=4):
 def top100():
     """[(심볼, 시총순위, 달러가격)] 시총순위 오름차순"""
     try:
-        d = get("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&sparkline=false")
+        d = get("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&sparkline=false")
         out = [(str(c["symbol"]).upper(), int(c["market_cap_rank"]), c.get("current_price")) for c in d if c.get("symbol") and c.get("market_cap_rank")]
         if len(out) >= 50:
             return out, "coingecko"
@@ -37,11 +38,11 @@ def top100():
         print("coingecko fail:", e, file=sys.stderr)
     try:
         d = get("https://api.coinpaprika.com/v1/tickers?quotes=USD", timeout=60)
-        d = [c for c in d if c.get("rank") and c["rank"] <= 130]
+        d = [c for c in d if c.get("rank") and c["rank"] <= 300]
         d.sort(key=lambda c: c["rank"])
         out = [(str(c["symbol"]).upper(), int(c["rank"]), ((c.get("quotes") or {}).get("USD") or {}).get("price")) for c in d]
         if len(out) >= 50:
-            return out[:100], "coinpaprika"
+            return out, "coinpaprika"
     except Exception as e:
         print("coinpaprika fail:", e, file=sys.stderr)
     try:
@@ -77,6 +78,17 @@ def price_at(c4, t):
     return prev  # 빈 구간이면 직전 봉 종가, 그보다 앞이면 None
 
 
+def price_1h(mk, price):
+    """1시간 전 가격: 1분봉(최근 ~70분)에서 NOW-1h 를 덮는 봉의 종가"""
+    t = NOW - timedelta(hours=1)
+    best = None
+    for c in candles("minutes/1", mk, 75):
+        st = ts(c["candle_date_time_utc"])
+        if st <= t and (best is None or st > best[0]):
+            best = (st, float(c["trade_price"]))
+    return best[1] if best else None
+
+
 def pct(a, b):
     return None if not b else round((a / b - 1) * 100, 2)
 
@@ -93,7 +105,7 @@ def main():
 
     picked, seen, usd = [], set(), {}
     for sym, rank, up in tops:
-        if sym in krw and sym not in seen and re.fullmatch(r"[A-Z0-9]{1,12}", sym):
+        if sym in WANT and sym in krw and sym not in seen and re.fullmatch(r"[A-Z0-9]{1,12}", sym):
             seen.add(sym)
             picked.append((sym, rank))
             usd[sym] = up
@@ -136,6 +148,7 @@ def main():
             r = {
                 "sym": sym, "rank": rank, "name": kname or ename, "en": ename,
                 "price": price,
+                "h1": pct(price, price_1h(mk, price)),
                 "d1": pct(price, price_at(c4p, NOW - timedelta(days=1))),
                 "w1": pct(price, price_at(c4p, NOW - timedelta(days=7))),
                 "m1": pct(price, price_at(c4p, NOW - timedelta(days=30))),
@@ -146,7 +159,7 @@ def main():
         except Exception as e:
             print("skip", sym, e, file=sys.stderr)
 
-    if len(rows) < 10 or len(rows) < 0.8 * len(picked) - 3:  # 호출 실패로 많이 빠지면 이전 데이터 유지
+    if len(rows) < max(1, len(WANT) - 2) or len(rows) < len(picked) - 2:  # 호출 실패로 많이 빠지면 이전 데이터 유지
         print("too few rows (%d/%d) — keep old data" % (len(rows), len(picked)), file=sys.stderr)
         sys.exit(1)
     rows.sort(key=lambda r: r["rank"])

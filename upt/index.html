@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>UPT · 업비트 상장 시총 TOP100 · #6683</title>
+<title>UPT · 업비트 10종목 · #6683</title>
 <style>
 :root{--bg:#10141b;--panel:#171d27;--line:#2a3342;--tx:#d7dde8;--mu:#8793a6;--gold:#f2b84b;--up:#e5484d;--dn:#4c8dff}
 *{box-sizing:border-box}
@@ -63,8 +63,8 @@ footer{margin-top:12px;color:var(--mu);font-size:11.5px;line-height:1.6}
 </head>
 <body>
 <div class="wrap">
-  <h1>UPT · 업비트 상장 시총 TOP100</h1>
-  <div class="mu" id="sub">시총 100위 안에 있는 코인 중 업비트 원화마켓 상장 종목 · 가격은 업비트 원화 기준</div>
+  <h1>UPT · 업비트 10종목</h1>
+  <div class="mu" id="sub">LIT·UNI·XAUT·XRP·HYPE·SOL·AVAX·AAVE·BTC·ETH · 가격은 업비트 원화 기준 · 갱신 때마다 1시간 등락률 순(반등 최강=맨 위, 하락 최대=맨 아래)</div>
   <div class="bar">
     <input type="search" id="q" placeholder="종목 검색 (BTC, 비트)" autocomplete="off">
     <select id="so" title="정렬 기준"></select>
@@ -83,36 +83,37 @@ footer{margin-top:12px;color:var(--mu);font-size:11.5px;line-height:1.6}
     <div class="tbl">
       <table>
         <thead id="th"></thead>
-        <tbody id="tb"><tr><td colspan="11" class="msg">불러오는 중…</td></tr></tbody>
+        <tbody id="tb"><tr><td colspan="12" class="msg">불러오는 중…</td></tr></tbody>
       </table>
     </div>
   </div>
   <footer>
     · 필터: [필터] 버튼을 누르면 1일·1주·1달·52주 고점/저점·1M 저점 대비 %를 최소~최대 범위로 걸 수 있고, 여러 개를 동시에 적용돼(예: 1일 +3% 이상 그리고 1주 +10% 이상). 2차 정렬은 1차 값이 같을 때의 정렬 기준.<br>
+    · 기본 정렬은 1시간 등락률 순(자동): 갱신될 때마다 가장 많이 반등한 종목이 위, 가장 많이 빠진 종목이 아래로 바뀜. 끌어서 순서를 바꾸면 '내 순서'로 고정되니, 다시 자동으로 하려면 [순서 초기화].<br>
     · 정렬: 위 선택박스로 기준·방향을 고르거나 열 제목을 눌러. 상승=빨강, 하락=파랑.<br>
     · 행 순서: 왼쪽 ⋮⋮ 손잡이를 끌어서 이동(내 순서로 저장). 열 순서: 열 제목을 끌어서 이동(아이패드는 제목을 0.35초 길게 누른 뒤 끌기). 이 브라우저에 저장돼. 오른쪽 ✕로 종목 삭제(숨김), 위 [삭제 복원]으로 되살리기.<br>
-    · 1일·1주·1달은 현재가를 24시간·7일·30일 전 가격과 비교(업비트 4시간봉 기준). 52주 고점/저점은 업비트 일봉 기준으로 현재가가 그 고점·저점에서 몇 % 떨어졌는지/올랐는지.<br>
-    · <span class="tag">신규</span> 표시는 상장 1년 미만이라 있는 기간만으로 계산한 값. 시총 순위는 CoinGecko 등 공개 시총 순위 기준, 서버가 30분마다 갱신(지연될 수 있음). 투자 조언이 아님.
+    · 1시간은 1분봉, 1일·1주·1달은 현재가를 24시간·7일·30일 전 가격과 비교(업비트 4시간봉 기준). 52주 고점/저점은 업비트 일봉 기준으로 현재가가 그 고점·저점에서 몇 % 떨어졌는지/올랐는지.<br>
+    · <span class="tag">신규</span> 표시는 상장 1년 미만이라 있는 기간만으로 계산한 값. 시총 순위는 CoinGecko 등 공개 시총 순위 기준, 서버가 약 15분마다 갱신(지연될 수 있음). 투자 조언이 아님.
   </footer>
 </div>
 <script>
 (function(){
 var DATA_URL='https://raw.githubusercontent.com/claude6683/claude6683.github.io/upt-data/upt.json';
-var COLS={rank:{t:'#',a:'c',tip:'시가총액 순위'},sym:{t:'종목',a:'l'},price:{t:'현재가(원)'},d1:{t:'1일'},w1:{t:'1주'},m1:{t:'1달'},hi:{t:'52주 고점 대비'},lo:{t:'52주 저점 대비'},lo1m:{t:'1M 저점 대비',tip:'최근 1달 저점 대비'}};
-var DEF=['rank','sym','price','d1','w1','m1','hi','lo','lo1m'];
+var COLS={rank:{t:'#',a:'c',tip:'시가총액 순위'},sym:{t:'종목',a:'l'},price:{t:'현재가(원)'},h1:{t:'1시간'},d1:{t:'1일'},w1:{t:'1주'},m1:{t:'1달'},hi:{t:'52주 고점 대비'},lo:{t:'52주 저점 대비'},lo1m:{t:'1M 저점 대비',tip:'최근 1달 저점 대비'}};
+var DEF=['rank','sym','price','h1','d1','w1','m1','hi','lo','lo1m'];
 function ld(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var cols=ld('upt-cols',DEF);
 if(!Array.isArray(cols)||cols.length!==DEF.length||DEF.some(function(k){return cols.indexOf(k)<0}))cols=DEF.slice();
 var order=ld('upt-rows',[]);if(!Array.isArray(order))order=[];
 var hidden=ld('upt-del',[]);if(!Array.isArray(hidden))hidden=[];
-var FK=['d1','w1','m1','hi','lo','lo1m'];
+var FK=['h1','d1','w1','m1','hi','lo','lo1m'];
 var flt=ld('upt-flt',{});if(!flt||typeof flt!=='object'||Array.isArray(flt))flt={};
 var sk2=ld('upt-sk2',''),sd2=ld('upt-sd2',-1);
 if(sk2&&!COLS[sk2])sk2='';if(sd2!==1&&sd2!==-1)sd2=-1;
-var sk=ld('upt-sk','rank'),sd=ld('upt-sd',1);
-if(sk!=='custom'&&!COLS[sk])sk='rank';
-if(sd!==1&&sd!==-1)sd=1;
+var sk=ld('upt-sk2v','h1'),sd=ld('upt-sd2v',-1);
+if(sk!=='custom'&&!COLS[sk])sk='h1';
+if(sd!==1&&sd!==-1)sd=-1;
 var rows=[],tb=document.getElementById('tb'),th=document.getElementById('th'),so=document.getElementById('so');
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function num(v){return typeof v==='number'&&isFinite(v)?v:null}
@@ -184,13 +185,13 @@ function render(){
     var c=COLS[k],on=k===sk;
     return'<th data-k="'+k+'" class="'+(c.a||'')+(on?' on':'')+(i===0?' stk':'')+'" title="'+esc(c.tip||c.t)+'">'+esc(c.t)+(on?(sd===1?' ▲':' ▼'):'')+'</th>';
   }).join('')+'<th class="hd"></th></tr>';
-  if(!a.length){tb.innerHTML='<tr><td colspan="11" class="msg">해당하는 종목이 없어.</td></tr>';fillSel();return}
+  if(!a.length){tb.innerHTML='<tr><td colspan="12" class="msg">해당하는 종목이 없어.</td></tr>';fillSel();return}
   tb.innerHTML=a.map(function(r){
     return'<tr data-s="'+esc(r.sym)+'"><td class="hd" title="끌어서 순서 이동">⋮⋮</td>'+cols.map(function(k,i){return cell(r,k,i===0)}).join('')+'<td class="dl" data-d="'+esc(r.sym)+'" title="이 종목 삭제">✕</td></tr>';
   }).join('');
   fillSel();
 }
-function saveAll(){sv('upt-flt',flt);sv('upt-sk2',sk2);sv('upt-sd2',sd2);sv('upt-del',hidden);sv('upt-cols',cols);sv('upt-rows',order);sv('upt-sk',sk);sv('upt-sd',sd)}
+function saveAll(){sv('upt-flt',flt);sv('upt-sk2',sk2);sv('upt-sd2',sd2);sv('upt-del',hidden);sv('upt-cols',cols);sv('upt-rows',order);sv('upt-sk2v',sk);sv('upt-sd2v',sd)}
 
 /* ---------- 드래그 (마우스·터치 공통) ---------- */
 var drag=null;
@@ -306,7 +307,7 @@ document.getElementById('so2').addEventListener('change',function(){sk2=this.val
 document.getElementById('sdir2').addEventListener('click',function(){sd2=-sd2;saveAll();render()});
 document.getElementById('rr').addEventListener('click',function(){hidden=[];saveAll();render()});
 document.getElementById('rs').addEventListener('click',function(){
-  cols=DEF.slice();order=[];sk='rank';sd=1;saveAll();render();
+  cols=DEF.slice();order=[];sk='h1';sd=-1;saveAll();render();
 });
 function load(){
   fetch(DATA_URL+'?t='+Math.floor(Date.now()/300000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
@@ -315,7 +316,7 @@ function load(){
     var t=new Date(d.updated);
     document.getElementById('upd').textContent=isNaN(t)?'':'업데이트 '+t.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})+' · '+rows.length+'종목';
     if(!drag)render();
-  }).catch(function(){if(!rows.length)tb.innerHTML='<tr><td colspan="11" class="msg err">데이터를 불러오지 못했어. 잠시 뒤 새로고침해줘.</td></tr>'});
+  }).catch(function(){if(!rows.length)tb.innerHTML='<tr><td colspan="12" class="msg err">데이터를 불러오지 못했어. 잠시 뒤 새로고침해줘.</td></tr>'});
 }
 fillSel();
 load();

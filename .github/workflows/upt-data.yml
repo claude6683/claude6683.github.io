@@ -2,7 +2,7 @@ name: upt-data
 
 on:
   schedule:
-    - cron: "23,53 * * * *"   # 30분마다 (GitHub 크론은 가끔 지연됨)
+    - cron: "7,22,37,52 * * * *"   # 15분마다 (GitHub 크론은 가끔 지연됨)
   workflow_dispatch:
 
 permissions:
