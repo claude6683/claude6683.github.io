@@ -436,7 +436,6 @@ function renderStats(){
   COINS.forEach(function(c){var v=l&&l[c.id]!=null?l[c.id]:null;
     items.push([c.id+' 변동률',v==null?'-':pc(v),'<small>비교 구간 시작 대비</small>',v==null?'':(v>=0?'up':'dn')])});
   var g=l&&l.GAP!=null?l.GAP:null;
-  items.push(['ETH − BTC',g==null?'-':(g>0?'+':'')+g.toFixed(2)+'%p','<small>'+(g==null?'':g>0?'ETH가 더 상승/덜 하락':g<0?'BTC가 더 상승/덜 하락':'동률')+'</small>',g==null?'':(g>=0?'up':'dn')]);
   COINS.slice(0,1).forEach(function(c){var u=q.up[c.id],pv=q.prev[c.id],ch=(u>0&&pv>0)?(u/pv-1)*100:null;
     items.push([c.id+' 업비트',u>0?'₩'+fmt(u,0):'-',ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">전일 종가 대비 '+pc(ch)+'</small>',''])});
   var g2=window.BOL_GAP;
