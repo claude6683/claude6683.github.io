@@ -767,6 +767,28 @@ function renderStats(){
 wsUp();renderStats();setTimeout(reloadAll,2500);
 })();
 </script>
+<script>
+/* 숨기기 기능: 두 원화 차트 블록(BTC·ETH / BTC·SOL)을 접고 펼침. 상태는 이 브라우저에만 저장 */
+(function(){
+  var K='bth-hidden-v1',st={};
+  try{st=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){}
+  [['eth','BTC · ETH 원화 차트'],['sol','BTC · SOL 원화 차트']].forEach(function(t){
+    var h=[].slice.call(document.querySelectorAll('.sec > h2')).filter(function(x){return x.textContent.indexOf(t[1])===0})[0];
+    if(!h)return;
+    var sec=h.parentNode,body=[].slice.call(sec.children).filter(function(c){return c!==h});
+    var b=document.createElement('button');b.type='button';b.style.cssText='font-size:12px;padding:3px 9px;margin-left:10px;font-weight:400';
+    h.appendChild(b);
+    function apply(hide){
+      body.forEach(function(c){c.style.display=hide?'none':''});
+      b.textContent=hide?'보이기':'숨기기';
+      sec.style.paddingBottom=hide?'4px':'';h.style.marginBottom=hide?'4px':'';
+      if(!hide)setTimeout(function(){window.dispatchEvent(new Event('resize'))},50);
+    }
+    b.addEventListener('click',function(){var hide=body[0].style.display!=='none';apply(hide);st[t[0]]=hide;try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}});
+    apply(!!st[t[0]]);
+  });
+})();
+</script>
 <script src="/nav/tabs.js?v=17"></script>
 </body>
 </html>
