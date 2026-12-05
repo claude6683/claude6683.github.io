@@ -19,6 +19,7 @@ h2{font-size:16px;margin:0 0 8px;color:#fff}
 .stat span{display:block;color:var(--mu);font-size:12px}
 .stat b{display:block;font-size:17px;margin-top:2px;font-variant-numeric:tabular-nums}
 .stat.big{border-color:#3a4659}.stat.big span{color:#cfd6e4;font-size:12px}.stat.big b{font-size:clamp(16px,2.1vw,24px);white-space:nowrap}.stat small{color:var(--mu);font-size:11px}
+.stat.big b i{font-style:normal}
 .sec{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
 .tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
 .tb .bar{width:1px;height:22px;background:var(--line);margin:0 2px}
@@ -440,13 +441,12 @@ function renderStats(){
   COINS.forEach(function(c){var v=l&&l[c.id]!=null?l[c.id]:null;
     items.push([c.id+' 변동률',v==null?'-':pc(v),'<small>비교 구간 시작 대비</small>',v==null?'':(v>=0?'up':'dn')])});
   var g=l&&l.GAP!=null?l.GAP:null;
-  COINS.slice(0,1).forEach(function(c){var u=q.up[c.id],pv=q.prev[c.id],ch=(u>0&&pv>0)?(u/pv-1)*100:null;
-    items.push([c.id+' 업비트',u>0?'₩'+fmt(u,0):'-',ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">전일 종가 대비 '+pc(ch)+'</small>',''])});
+  items.push(window.BPX_CMP?(function(r){return [r[0],r[1],'','','big',1]})(window.BPX_CMP()):['상승률 비교 · BP vs BTC','<b>-</b>','','','big',1]);
   var g2=window.BOL_GAP;
   function sg(x){return (x>0?'+':'')+x.toFixed(1)+'%'}
   function big(t,v,n,d){return [t,v==null?'-':sg(v)+(d==null?'':' ('+sg(d)+')'),'<small>'+(v==null?'':v>0?n+' 우세':v<0?'BTC 우세':'동률')+'</small>',v==null?'':(v>=0?'up':'dn'),'big']}
   items.push(big('상승률 비교 · BTC vs ETH',g,'ETH',d1h()));items.push(big('상승률 비교 · BTC vs SOL',g2==null?null:g2,'SOL',window.BOL_D));
-  $('stats').innerHTML=items.map(function(i){return '<div class="stat'+(i[4]?' big':'')+'"><span>'+esc(i[0])+'</span><b class="'+i[3]+'">'+esc(i[1])+'</b>'+i[2]+'</div>'}).join('');
+  $('stats').innerHTML=items.map(function(i){return '<div class="stat'+(i[4]?' big':'')+'"><span>'+esc(i[0])+'</span>'+(i[5]?i[1]:'<b class="'+i[3]+'">'+esc(i[1])+'</b>')+i[2]+'</div>'}).join('');
 }
 
 
@@ -787,6 +787,47 @@ wsUp();renderStats();setTimeout(reloadAll,2500);
     b.addEventListener('click',function(){var hide=body[0].style.display!=='none';apply(hide);st[t[0]]=hide;try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}});
     apply(!!st[t[0]]);
   });
+})();
+</script>
+<script>
+/* BP 탭 3번째 칸(상승률 비교 · BP vs BTC) 복사본 — BP 탭과 같은 계산 */
+(function(){
+'use strict';
+var WORKER='https://live-quotes.nikemix99.workers.dev',q={},h1base={},ws=null;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmt(n,d){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function pc(v){return (v>0?'+':'')+v.toFixed(2)+'%'}
+function getJ(url){return fetch(WORKER+'/?u='+encodeURIComponent(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).catch(function(){return fetch(url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})})}
+function cmpItem(){
+  var a=q.BP_USDC,b=q.BTC_USDC;
+  function gap(pa,oa,pb,ob){return(pa>0&&oa>0&&pb>0&&ob>0)?((pa/oa-1)-(pb/ob-1))*100:null}
+  function sg(x){return x==null?'-':(x>0?'+':'')+x.toFixed(1)+'%'}
+  function cl(x){return x==null?'mu':x>=0?'up':'dn'}
+  var d1=a&&b?gap(a.p,a.o,b.p,b.o):null;
+  var h1=a&&b?gap(a.p,h1base.BP_USDC,b.p,h1base.BTC_USDC):null;
+  var who=d1==null?'':d1>0?'BP 우세':d1<0?'BTC 우세':'동률';
+  return ['상승률 비교 · BP vs BTC','<b><i class="'+cl(d1)+'">'+sg(d1)+'</i> <i class="'+cl(h1)+'">('+sg(h1)+')</i></b><small>1D 기준 (1H 기준)'+(who?' · '+who:'')+'</small>','','big'];
+}
+window.BPX_CMP=cmpItem;
+function render(){}
+function onTick(sym,p,o){if(!(p>0))return;q[sym]={p:p,o:(o>0?o:(q[sym]&&q[sym].o))};render()}
+function connect(){
+  try{ws=new WebSocket('wss://ws.backpack.exchange')}catch(e){setTimeout(connect,5000);return}
+  ws.onopen=function(){ws.send(JSON.stringify({method:'SUBSCRIBE',params:['ticker.BP_USDC','ticker.BTC_USDC']}))};
+  ws.onmessage=function(e){var m;try{m=JSON.parse(e.data).data}catch(_){return}if(m&&m.s&&m.c)onTick(m.s,+m.c,+m.o)};
+  ws.onclose=function(){setTimeout(connect,3000)};ws.onerror=function(){try{ws.close()}catch(_){}};
+}
+function poll(){['BP_USDC','BTC_USDC'].forEach(function(k){if(q[k])return;getJ('https://api.backpack.exchange/api/v1/ticker?symbol='+k).then(function(j){onTick(k,+j.lastPrice,+j.firstPrice)}).catch(function(){})})}
+function loadH1(){
+  return Promise.all(['BP_USDC','BTC_USDC'].map(function(k){
+    return getJ('https://api.backpack.exchange/api/v1/klines?symbol='+k+'&interval=1m&startTime='+(Math.floor(Date.now()/1000)-10800)).then(function(j){
+      var T=Date.now()-3600000,v=null;
+      j.forEach(function(x){var t=Date.parse(String(x.start).replace(' ','T')+'Z');if(t<=T&&+x.close>0)v=+x.close});
+      h1base[k]=v;
+    }).catch(function(){})})).then(render);
+}
+connect();poll();setInterval(poll,10000);loadH1();setInterval(function(){if(!document.hidden)loadH1()},60000);
 })();
 </script>
 <script src="/nav/tabs.js?v=18"></script>
