@@ -75,10 +75,10 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   </div>
 
   <div class="sec">
-    <h2>호가창 (각 최대 20단계)</h2>
+    <h2>구간별 호가 (5% 단위 합계)</h2>
     <div class="tbl">
       <table class="book">
-        <thead><tr><th>가격 (USDC)</th><th>수량 (BP)</th><th>누적수량 (BP)</th></tr></thead>
+        <thead><tr><th>구간 (중간가 대비)</th><th>수량 (BP)</th><th>금액 (USDC)</th><th>누적수량 (BP)</th></tr></thead>
         <tbody id="bk"></tbody>
       </table>
     </div>
@@ -258,28 +258,33 @@ function renderChart(d,b){
   box.ontouchstart=show;box.ontouchmove=show;box.ontouchend=function(){setTimeout(hide,1500)};
 }
 
-/* ---------- 호가표 ---------- */
+/* ---------- 호가표: 5% 구간별 합계 (중간가 기준 ±50%) ---------- */
 function renderBook(d,b){
-  var N=20,pd=Math.max(decs(d.bids),decs(d.asks));
-  var asks=d.asks.slice(0,N),bids=d.bids.slice(0,N);
+  var W=5,N=10,mid=b.mid,pd=Math.max(decs(d.bids),decs(d.asks));
+  var A=[],B=[];
+  for(var i=0;i<N;i++){A.push({q:0,u:0,n:0});B.push({q:0,u:0,n:0})}
+  d.asks.forEach(function(l){var i=Math.floor((l.p-mid)/mid*100/W);if(i<0)i=0;if(i<N){A[i].q+=l.q;A[i].u+=l.p*l.q;A[i].n++}});
+  d.bids.forEach(function(l){var i=Math.floor((mid-l.p)/mid*100/W);if(i<0)i=0;if(i<N){B[i].q+=l.q;B[i].u+=l.p*l.q;B[i].n++}});
   var ca=0,cb=0;
-  asks.forEach(function(l){ca+=l.q;l.c=ca});
-  bids.forEach(function(l){cb+=l.q;l.c=cb});
+  A.forEach(function(x){ca+=x.q;x.c=ca});B.forEach(function(x){cb+=x.q;x.c=cb});
   var mx=Math.max(ca,cb)||1;
   var tb=$('bk');tb.textContent='';
-  function row(cls,l){
-    var tr=h('tr',cls);tr.style.setProperty('--w',(l.c/mx*100).toFixed(1)+'%');
-    tr.appendChild(h('td','',fmt(l.p,pd)));tr.appendChild(h('td','',bp(l.q)));tr.appendChild(h('td','',bp(l.c)));
+  function row(cls,x,sign,i){
+    var tr=h('tr',cls);tr.style.setProperty('--w',(x.c/mx*100).toFixed(1)+'%');
+    var lo=i*W,hi=(i+1)*W;
+    var p1=sign>0?mid*(1+lo/100):mid*(1-hi/100),p2=sign>0?mid*(1+hi/100):mid*(1-lo/100);
+    tr.appendChild(h('td','',(sign>0?'+':'−')+lo+'~'+hi+'%  ($'+fmt(p1,pd)+'~'+fmt(p2,pd)+')'));
+    tr.appendChild(h('td','',bp(x.q)));tr.appendChild(h('td','',usd(x.u)));tr.appendChild(h('td','',bp(x.c)));
     tb.appendChild(tr);
   }
-  asks.slice().reverse().forEach(function(l){row('a',l)});
+  for(var i=N-1;i>=0;i--)row('a',A[i],1,i);
   var spread=d.asks[0].p-d.bids[0].p;
-  var tr=h('tr','mid'),td=h('td');td.colSpan=3;
-  var bb=h('b','','중간가 $'+fmt(b.mid,pd));td.appendChild(bb);
-  td.appendChild(h('span','mu','   스프레드 '+fmt(spread,pd)+' ('+(spread/b.mid*100).toFixed(3)+'%)'));
+  var tr=h('tr','mid'),td=h('td');td.colSpan=4;
+  td.appendChild(h('b','','중간가 $'+fmt(mid,pd)));
+  td.appendChild(h('span','mu','   스프레드 '+fmt(spread,pd)+' ('+(spread/mid*100).toFixed(3)+'%)'));
   tr.appendChild(td);tb.appendChild(tr);
-  bids.forEach(function(l){row('b',l)});
-  $('meta').textContent='매도 20단계 누적 '+bp(ca)+' BP · 매수 20단계 누적 '+bp(cb)+' BP · 상단 매도(빨강)는 위로 갈수록 비싼 가격';
+  for(var j=0;j<N;j++)row('b',B[j],-1,j);
+  $('meta').textContent='5% 구간 합계(중간가 기준 ±50%) · 매도 '+bp(ca)+' BP / 매수 '+bp(cb)+' BP · 누적은 중간가에서 멀어지는 방향 · 막대 = 누적 비율';
 }
 
 function render(){
