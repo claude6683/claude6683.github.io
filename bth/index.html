@@ -18,7 +18,7 @@ h2{font-size:16px;margin:0 0 8px;color:#fff}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .stat span{display:block;color:var(--mu);font-size:12px}
 .stat b{display:block;font-size:17px;margin-top:2px;font-variant-numeric:tabular-nums}
-.stat small{color:var(--mu);font-size:11px}
+.stat.big{border-color:#3a4659}.stat.big span{color:#cfd6e4;font-size:12px}.stat.big b{font-size:clamp(22px,3vw,30px)}.stat small{color:var(--mu);font-size:11px}
 .sec{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
 .tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
 .tb .bar{width:1px;height:22px;background:var(--line);margin:0 2px}
@@ -437,14 +437,17 @@ function renderStats(){
     items.push([c.id+' 변동률',v==null?'-':pc(v),'<small>비교 구간 시작 대비</small>',v==null?'':(v>=0?'up':'dn')])});
   var g=l&&l.GAP!=null?l.GAP:null;
   items.push(['ETH − BTC',g==null?'-':(g>0?'+':'')+g.toFixed(2)+'%p','<small>'+(g==null?'':g>0?'ETH가 더 상승/덜 하락':g<0?'BTC가 더 상승/덜 하락':'동률')+'</small>',g==null?'':(g>=0?'up':'dn')]);
-  COINS.forEach(function(c){var u=q.up[c.id],pv=q.prev[c.id],ch=(u>0&&pv>0)?(u/pv-1)*100:null;
+  COINS.slice(0,1).forEach(function(c){var u=q.up[c.id],pv=q.prev[c.id],ch=(u>0&&pv>0)?(u/pv-1)*100:null;
     items.push([c.id+' 업비트',u>0?'₩'+fmt(u,0):'-',ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">전일 종가 대비 '+pc(ch)+'</small>',''])});
-  $('stats').innerHTML=items.map(function(i){return '<div class="stat"><span>'+esc(i[0])+'</span><b class="'+i[3]+'">'+esc(i[1])+'</b>'+i[2]+'</div>'}).join('');
+  var g2=window.BOL_GAP;
+  function big(t,v,n){return [t,v==null?'-':v.toFixed(1).replace(/^(\d)/,'+$1')+'%','<small>'+(v==null?'':v>0?n+' 우세':v<0?'BTC 우세':'동률')+'</small>',v==null?'':(v>=0?'up':'dn'),'big']}
+  items.push(big('상승률 비교 · BTC vs ETH',g,'ETH'));items.push(big('상승률 비교 · BTC vs SOL',g2==null?null:g2,'SOL'));
+  $('stats').innerHTML=items.map(function(i){return '<div class="stat'+(i[4]?' big':'')+'"><span>'+esc(i[0])+'</span><b class="'+i[3]+'">'+esc(i[1])+'</b>'+i[2]+'</div>'}).join('');
 }
 
 
 
-wsUp();renderStats();reloadAll();
+wsUp();renderStats();reloadAll();setInterval(renderStats,1000);
 })();
 (function(){
 'use strict';
@@ -744,7 +747,7 @@ function renderStats(){
   var l=lastRel(),items=[];
   COINS.forEach(function(c){var v=l&&l[c.id]!=null?l[c.id]:null;
     items.push([c.id+' 변동률',v==null?'-':pc(v),'<small>비교 구간 시작 대비</small>',v==null?'':(v>=0?'up':'dn')])});
-  var g=l&&l.GAP!=null?l.GAP:null;
+  var g=l&&l.GAP!=null?l.GAP:null;window.BOL_GAP=g;
   items.push(['SOL − BTC',g==null?'-':(g>0?'+':'')+g.toFixed(2)+'%p','<small>'+(g==null?'':g>0?'SOL가 더 상승/덜 하락':g<0?'BTC가 더 상승/덜 하락':'동률')+'</small>',g==null?'':(g>=0?'up':'dn')]);
   COINS.forEach(function(c){var u=q.up[c.id],pv=q.prev[c.id],ch=(u>0&&pv>0)?(u/pv-1)*100:null;
     items.push([c.id+' 업비트',u>0?'₩'+fmt(u,0):'-',ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">전일 종가 대비 '+pc(ch)+'</small>',''])});
