@@ -71,6 +71,7 @@ footer{margin-top:12px;color:var(--mu);font-size:11.5px;line-height:1.6}
     <button id="sdir" title="정렬 방향">▼</button>
     <select id="so2" title="같은 값일 때 2차 정렬 기준"></select>
     <button id="sdir2" title="2차 정렬 방향">▼</button>
+    <select id="bk" title="1차 값이 이 범위 안이면 같은 것으로 보고 2차 기준으로 정렬"><option value="0">1차 묶음: 정확히 같을 때</option><option value="0.5">1차 묶음: ±0.5%p</option><option value="1">1차 묶음: ±1%p</option><option value="2">1차 묶음: ±2%p</option><option value="5">1차 묶음: ±5%p</option></select>
     <button id="ft" title="범위 필터 (여러 개 동시 적용)">필터</button>
     <label><input type="checkbox" id="hs"> 스테이블 숨기기</label>
     <button id="rs" title="열·행 순서와 정렬을 처음 상태로">순서 초기화</button>
@@ -88,7 +89,7 @@ footer{margin-top:12px;color:var(--mu);font-size:11.5px;line-height:1.6}
     </div>
   </div>
   <footer>
-    · 필터: [필터] 버튼을 누르면 1일·1주·1달·52주 고점/저점·1M 저점 대비 %를 최소~최대 범위로 걸 수 있고, 여러 개를 동시에 적용돼(예: 1일 +3% 이상 그리고 1주 +10% 이상). 2차 정렬은 1차 값이 같을 때의 정렬 기준.<br>
+    · 필터: [필터] 버튼을 누르면 1일·1주·1달·52주 고점/저점·1M 저점 대비 %를 최소~최대 범위로 걸 수 있고, 여러 개를 동시에 적용돼(예: 1일 +3% 이상 그리고 1주 +10% 이상). 2차 정렬은 1차 값이 같을 때(1차 묶음 범위 안일 때)의 정렬 기준 — 2차를 고르면 [1차 묶음]이 나타나, 예: 1시간 ±1%p 이내는 같은 것으로 보고 1일 순으로.<br>
     · 기본 정렬은 1시간 등락률 순(자동): 갱신될 때마다 가장 많이 반등한 종목이 위, 가장 많이 빠진 종목이 아래로 바뀜. 끌어서 순서를 바꾸면 '내 순서'로 고정되니, 다시 자동으로 하려면 [순서 초기화].<br>
     · 정렬: 위 선택박스로 기준·방향을 고르거나 열 제목을 눌러. 상승=빨강, 하락=파랑.<br>
     · 행 순서: 왼쪽 ⋮⋮ 손잡이를 끌어서 이동(내 순서로 저장). 열 순서: 열 제목을 끌어서 이동(아이패드는 제목을 0.35초 길게 누른 뒤 끌기). 이 브라우저에 저장돼. 오른쪽 ✕로 종목 삭제(숨김), 위 [삭제 복원]으로 되살리기.<br>
@@ -111,6 +112,7 @@ var FK=['h1','d1','w1','m1','hi','lo','lo1m'];
 var flt=ld('upt-flt',{});if(!flt||typeof flt!=='object'||Array.isArray(flt))flt={};
 var sk2=ld('upt-sk2',''),sd2=ld('upt-sd2',-1);
 if(sk2&&!COLS[sk2])sk2='';if(sd2!==1&&sd2!==-1)sd2=-1;
+var bk=ld('upt-bk',1);if(typeof bk!=='number'||!(bk>=0))bk=1;
 var sk=ld('upt-sk2v','h1'),sd=ld('upt-sd2v',-1);
 if(sk!=='custom'&&!COLS[sk])sk='h1';
 if(sd!==1&&sd!==-1)sd=-1;
@@ -142,7 +144,15 @@ function sorted(list){
   var idx={};order.forEach(function(s,i){idx[s]=i});
   return list.slice().sort(function(x,y){
     if(sk==='custom')return idx[x.sym]-idx[y.sym];
-    var c=cmp(sk,sd,x,y);
+    var c;
+    if(sk2&&sk2!==sk&&bk>0&&sk!=='sym'&&sk!=='rank'){ // 1차 값을 bk%p 단위로 묶어서 같은 묶음끼리는 2차 기준으로
+      var u=x[sk],v=y[sk],bu=u==null?null:Math.round(u/bk),bv=v==null?null:Math.round(v/bk);
+      c=cmp('_',sd,{_:bu},{_:bv});
+      if(c===0)c=cmp(sk2,sd2,x,y);
+      if(c===0)c=cmp(sk,sd,x,y);
+      return c;
+    }
+    c=cmp(sk,sd,x,y);
     if(c===0&&sk2&&sk2!==sk)c=cmp(sk2,sd2,x,y);
     return c;
   });
@@ -166,6 +176,7 @@ function fillSel(){
   var h2='<option value="">2차 정렬 없음</option>';
   DEF.forEach(function(k){if(k!=='rank')h2+='<option value="'+k+'">2차: '+esc(COLS[k].tip||COLS[k].t)+'</option>'});
   var s2=document.getElementById('so2');s2.innerHTML=h2;s2.value=sk2;s2.disabled=sk==='custom';
+  var bks=document.getElementById('bk');bks.value=String(bk);bks.disabled=!sk2||sk==='custom';bks.style.display=sk2?'':'none';
   var d2=document.getElementById('sdir2');d2.textContent=sd2===1?'▲':'▼';d2.disabled=!sk2||sk==='custom';
   var n=nF(),ft=document.getElementById('ft');ft.textContent=n?'필터 ('+n+')':'필터';ft.className=n?'act':'';
   var rr=document.getElementById('rr');rr.style.display=hidden.length?'':'none';rr.textContent='삭제 복원 ('+hidden.length+')';
@@ -304,6 +315,7 @@ document.getElementById('fr').addEventListener('click',function(){flt={};fbSync(
 document.getElementById('ft').addEventListener('click',function(){fb.style.display=fb.style.display==='none'?'flex':'none'});
 if(nF())fb.style.display='flex';
 document.getElementById('so2').addEventListener('change',function(){sk2=this.value;saveAll();render()});
+document.getElementById('bk').addEventListener('change',function(){bk=parseFloat(this.value)||0;sv('upt-bk',bk);render()});
 document.getElementById('sdir2').addEventListener('click',function(){sd2=-sd2;saveAll();render()});
 document.getElementById('rr').addEventListener('click',function(){hidden=[];saveAll();render()});
 document.getElementById('rs').addEventListener('click',function(){
