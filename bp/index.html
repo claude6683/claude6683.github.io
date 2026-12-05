@@ -387,13 +387,14 @@ function renderStats(){
   var bp=q.BP_USDC,box=$('stats');if(!bp){return}
   var p=bp.p,ch=bp.o>0?(p/bp.o-1)*100:null,mc=p*SUP.circ,fdv=p*SUP.total,st=SUP.staked/SUP.circ*100;
   var ath=daily.BP_USDC&&daily.BP_USDC.ath,dd=ath?(p/ath-1)*100:null;
+  var bp2=q.BTC_USDC&&q.BTC_USDC.p,bath=btcAth||(daily.BTC_USDC&&daily.BTC_USDC.ath),bdd=(bp2&&bath)?(Math.max(bp2,bath)>bath?0:(bp2/bath-1)*100):null;if(bp2&&bath&&bp2>bath)bath=bp2;
   var items=[
     ['BP 현재가','$'+fmt(p,4),ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">24h '+pc(ch)+'</small>'],
     ['시총 (MC)','$'+fmt(mc/1e6,2)+'M','<small>유통 '+fmt(SUP.circ/1e6,0)+'M BP</small>'],
     ['FDV','$'+fmt(fdv/1e6,2)+'M','<small>총공급 '+fmt(SUP.total/1e9,2)+'B BP</small>'],
     ['스테이킹률',st.toFixed(1)+'%','<small>'+fmt(SUP.staked/1e6,2)+'M BP 스테이킹</small>'],
     ['고점 대비',dd==null?'-':pc(dd),ath?'<small>ATH $'+fmt(ath,4)+'</small>':''],
-    ['BTC','$'+(q.BTC_USDC?fmt(q.BTC_USDC.p,0):'-'),q.BTC_USDC&&q.BTC_USDC.o>0?'<small class="'+(q.BTC_USDC.p>=q.BTC_USDC.o?'up':'dn')+'">24h '+pc((q.BTC_USDC.p/q.BTC_USDC.o-1)*100)+'</small>':'']
+    ['BTC 고점 대비',bdd==null?'-':pc(bdd),bath?'<small>ATH $'+fmt(bath,0)+'</small>':'']
   ];
   box.innerHTML=items.map(function(i){return '<div class="stat"><span>'+esc(i[0])+'</span><b>'+esc(i[1])+'</b>'+i[2]+'</div>'}).join('');
   renderCheck();
@@ -407,6 +408,11 @@ function loadPrev(){
       ?fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:s.k,interval:'1d',startTime:Date.now()-5*864e5,endTime:Date.now()}})}).then(function(r){return r.json()}).then(function(j){return j.length>=2?+j[j.length-2].c:null})
       :getJ('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-5*86400)).then(function(j){return j.length>=2?+j[j.length-2].close:null});
     return p.then(function(v){if(v>0)prevC[s.k]=v}).catch(function(){})})).then(function(){panels.forEach(function(p){p.price()})});
+}
+var btcAth=null;
+function loadBtcAth(){ // BTC 전체 기간 고점(하이퍼리퀴드 일봉, 약 4년)
+  return fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:'BTC',interval:'1d',startTime:Date.now()-1500*864e5,endTime:Date.now()}})})
+    .then(function(r){return r.json()}).then(function(j){var h=j.map(function(x){return +x.h}).filter(isFinite);if(h.length)btcAth=Math.max.apply(null,h);renderStats()}).catch(function(){});
 }
 function loadDaily(){
   return Promise.all(BPS.map(function(s){
@@ -509,7 +515,7 @@ connectHL();
 poll();
 reloadAll();
 loadPrev();setInterval(loadPrev,600000);
-loadDaily().then(renderStats);
+loadDaily().then(renderStats);loadBtcAth();
 loadServer().then(renderStats);
 renderStats();
 })();
