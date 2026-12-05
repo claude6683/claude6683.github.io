@@ -35,7 +35,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .leg b{font-size:13px}
 .pw{position:absolute;left:8px;top:44px;z-index:4;pointer-events:none;font-size:clamp(15px,2.4vw,22px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
 .pg{position:absolute;right:70px;top:6px;z-index:4;pointer-events:none;font-size:clamp(15px,2.4vw,22px);font-weight:700;font-variant-numeric:tabular-nums;color:#cfd6e4;opacity:.78;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
-#cp0 .leg{max-width:calc(100% - 190px)}
+#cp0 .leg,#cp02 .leg{max-width:calc(100% - 190px)}
 .tb input{background:#10141b;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:5px 6px;width:62px;font-size:13px}
 details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
 .lg{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;font-variant-numeric:tabular-nums}
@@ -58,6 +58,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
 </head>
 <body>
 <div class="wrap">
+<div id="blk">
   <div class="head">
     <h1>BTH · BTC vs ETH</h1>
     <span class="live" id="live">연결 중…</span>
@@ -91,28 +92,47 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
     <p class="note">휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 기본은 [%] 모드이고 0% 점선은 불러온 시점의 마지막 종가예요. 아래 막대를 위로 끌면 차트가 낮아지고 아래로 끌면 높아져요. 시간은 KST.</p>
   </div>
 
-  <div class="sec" id="bt">
-    <h2>백테스트 · 갈아타기 vs 그냥 보유</h2>
-    <div class="tb">
-      <span class="mu">시작: 1억원 BTC 매수</span>
-      <span class="bar"></span>
-      <label class="mu">기간 <input id="btDays" type="number" step="1" min="30" max="1825" value="730"> 일</label>
-      <label class="mu">갈아타기 기준 <input id="btThr" type="number" step="0.1" min="0.1" value="2"> %p</label>
-      <label class="mu">수수료(편도) <input id="btFee" type="number" step="0.01" min="0" value="0.05"> %</label>
-      <button id="btRun">다시 계산</button>
-      <span class="bar"></span>
-      <span id="btModes"></span>
-      <span class="sp"></span>
-      <button id="btReset">초기화</button>
-    </div>
-    <div class="stats" id="btStats"></div>
-    <div class="cp" id="btCp" style="height:380px"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="cmsg">불러오는 중…</div></div>
-    <p class="note" id="btSum"></p>
-    <p class="note">규칙(일봉 종가 기준): 처음에 BTC 1억원어치를 사요. BTC를 들고 있을 때 그날 BTC가 ETH보다 기준(기본 1%p) 이상 더 오르면 종가에 BTC를 팔고 ETH를 사요. ETH를 들고 있을 때 ETH가 BTC보다 기준 이상 더 오르면 ETH를 팔고 BTC를 사요. 업비트 원화 일봉(최대 5년치를 불러와 입력한 일수만큼만 써요), 마지막 봉은 오늘 현재가예요. 수수료는 사고팔 때마다 편도로 적용하고 슬리피지·세금은 빼요. 과거 결과이며 투자 권유가 아니에요.</p>
-    <details><summary>매매 내역 보기</summary><div id="btLog"></div></details>
+
+</div>
+
+<div id="blk2" style="margin-top:34px;padding-top:6px;border-top:2px solid var(--line)">
+  <div class="head">
+    <h1>BOL · BTC vs SOL</h1>
+    <span class="live" id="live2">연결 중…</span>
   </div>
 
-  <p class="note" style="margin-top:14px">데이터: Upbit(KRW-BTC·KRW-ETH 캔들·실시간, 시세 중계 Worker 경유). 학습·참고용이며 투자 권유가 아니에요.</p>
+  <div class="stats" id="stats2"></div>
+
+  <div class="sec">
+    <h2>상승률 비교 · BTC vs SOL</h2>
+    <div class="tb">
+      <span id="tfs2"></span>
+      <span class="bar"></span>
+      <span id="modes2"></span>
+      <span class="bar"></span>
+      <span id="tools2"></span>
+      <span class="sp"></span>
+      <button id="reset2">초기화</button>
+    </div>
+    <div class="cp" id="cp02"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pg"></div><div class="cmsg">불러오는 중…</div></div>
+    <div class="rh" data-k="hp" title="위로 끌면 줄어들고 아래로 끌면 늘어나요 (더블클릭: 기본 높이)"><i></i></div>
+    <p class="note">불러온 구간의 첫 봉을 0%로 맞춘 업비트 원화 기준 변동률이에요. 위에 있는 선이 더 많이 오른(덜 내린) 쪽이고, 흰 점선은 SOL − BTC 차이(%p)로 0 위면 SOL가 앞서고 0 아래면 BTC가 앞서요. 5m·15m·1h·4h·1d로 비교 기간을 바꿔요.</p>
+  </div>
+
+  <div class="sec">
+    <h2>BTC · SOL 원화 차트 (업비트)</h2>
+    <div class="charts">
+      <div class="cp" id="cp12" style="height:430px"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
+      <div class="cp" id="cp22" style="height:430px"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
+    </div>
+    <div class="rh" data-k="hc" title="위로 끌면 줄어들고 아래로 끌면 늘어나요 (더블클릭: 기본 높이)"><i></i></div>
+    <p class="note">휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 기본은 [%] 모드이고 0% 점선은 불러온 시점의 마지막 종가예요. 아래 막대를 위로 끌면 차트가 낮아지고 아래로 끌면 높아져요. 시간은 KST.</p>
+  </div>
+
+
+</div>
+
+  <p class="note" style="margin-top:14px">데이터: Upbit(KRW-BTC·KRW-ETH·KRW-SOL 캔들·실시간, 시세 중계 Worker 경유). 학습·참고용이며 투자 권유가 아니에요.</p>
 </div>
 
 <script src="./lw.js"></script>
@@ -179,7 +199,7 @@ var HDEF={hp:320,hc:430},HK='bth-h-v1',HS=ld(HK)||{},HT={hp:HDEF.hp,hc:HDEF.hc};
 ['hp','hc'].forEach(function(k){if(typeof HS[k]==='number'&&isFinite(HS[k]))HT[k]=Math.max(160,Math.min(1000,HS[k]))});
 function applyH(){$('cp0').style.height=HT.hp+'px';$('cp1').style.height=HT.hc+'px';$('cp2').style.height=HT.hc+'px'}
 applyH();
-[].slice.call(document.querySelectorAll('.rh')).forEach(function(h){
+[].slice.call($('blk').querySelectorAll('.rh')).forEach(function(h){
   var k=h.getAttribute('data-k'),sy=0,sh=0,on=false;
   h.addEventListener('pointerdown',function(e){on=true;sy=e.clientY;sh=HT[k];h.className='rh drag';try{h.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
   h.addEventListener('pointermove',function(e){if(!on)return;HT[k]=Math.round(Math.max(160,Math.min(1000,sh+e.clientY-sy)));applyH()});
@@ -423,119 +443,317 @@ function renderStats(){
 }
 
 
-/* ---------- 2년 백테스트: 갈아타기 vs 보유 (일봉) ---------- */
-var V0=1e8,BT={mode:'pct',rows:[],res:null,chart:null,ser:{},pl:null};
-var BTS=[{id:'S',name:'갈아타기',color:'#ffffff',w:3},{id:'B',name:'BTC 보유',color:COINS[0].color,w:2},{id:'E',name:'ETH 보유',color:COINS[1].color,w:2}];
-function btY(v){return BT.mode==='pct'?pc(v):'₩'+fmt(v/1e8,2)+'억'}
-function dayBars(c,startU){
-  var all=[];
-  function page(to){return getW('https://api.upbit.com/v1/candles/days?market='+c.up+'&count=200'+(to?'&to='+encodeURIComponent(to):''))}
-  function step(to,n){return page(to).then(function(a){
-    all=all.concat(a);
-    var old=a.length?Math.floor(Date.parse(a[a.length-1].candle_date_time_utc+'Z')/1000):0;
-    if(a.length<200||old<=startU||n>=12)return;
-    return sleep(200).then(function(){return step(a[a.length-1].candle_date_time_utc+'Z',n+1)})})}
-  return step(null,1).then(function(){
-    var seen={},out=[];
-    all.forEach(function(x){var u=Math.floor(Date.parse(x.candle_date_time_utc+'Z')/1000),cl=+x.trade_price;if(seen[u]||!isFinite(u)||!(cl>0))return;seen[u]=1;out.push({u:u,time:u+SH,close:cl})});
-    out.sort(function(a,b){return a.u-b.u});
-    if(!out.length)throw new Error('업비트 일봉 없음');return out});
+
+wsUp();renderStats();reloadAll();
+})();
+(function(){
+'use strict';
+var UP='#e5484d', DN='#4c8dff', SH=9*3600;
+var WORKER='https://live-quotes.nikemix99.workers.dev';
+var COINS=[{id:'BTC',up:'KRW-BTC',bn:'BTCUSDT',color:'#f2b84b'},{id:'SOL',up:'KRW-SOL',bn:'SOLUSDT',color:'#2dd4bf'}];
+var TFS={'5m':{step:300,up:'minutes/5',bn:'5m',fx:['5d','5m']},'15m':{step:900,up:'minutes/15',bn:'15m',fx:['1mo','15m']},
+         '1h':{step:3600,up:'minutes/60',bn:'1h',fx:['1mo','60m']},'4h':{step:14400,up:'minutes/240',bn:'4h',fx:['3mo','60m']},'1d':{step:86400,up:'days',bn:'1d',fx:['2y','1d']}};
+var state={tf:'1h',mode:'pct',tool:null,last:0};
+var $=function(i){return document.getElementById(i+'2')};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function ld(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function fmt(n,d){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function pc(v){return (v>0?'+':'')+v.toFixed(2)+'%'}
+function kst(t){var s=new Date(t*1000).toISOString();return s.slice(0,10)+' '+s.slice(11,16)}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+
+/* ---------- 데이터 요청 (직접 → 실패 시 허용 목록 Worker) ---------- */
+function fetchJ(u){
+  var c=new AbortController(),t=setTimeout(function(){c.abort()},12000);
+  function go(k){return fetch(u,{signal:c.signal}).then(function(r){
+    if(r.status===429&&k<2)return sleep(900*(k+1)).then(function(){return go(k+1)});
+    if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
+  return go(0).then(function(j){clearTimeout(t);return j},function(e){clearTimeout(t);throw e});
 }
-function btMake(){
-  var root=$('btCp'),host=root.querySelector('.host'),LW=window.LightweightCharts;
-  BT.ov=root.querySelector('canvas');BT.sig=false;BT.leg=root.querySelector('.leg');BT.msg=root.querySelector('.cmsg');
-  BT.chart=LW.createChart(host,{width:host.clientWidth||300,height:host.clientHeight||300,
+function getJ(url){return fetchJ(url).catch(function(){return fetchJ(WORKER+'/?u='+encodeURIComponent(url))})}
+function getW(url){return fetchJ(WORKER+'/?u='+encodeURIComponent(url)).catch(function(){return sleep(500).then(function(){return fetchJ(url)})})}   // 업비트: 직접 호출은 429가 잦아 Worker 우선
+
+function upBars(c,tf){
+  var T=TFS[tf];
+  function page(to){return getW('https://api.upbit.com/v1/candles/'+T.up+'?market='+c.up+'&count=200'+(to?'&to='+encodeURIComponent(to):''))}
+  return page().then(function(a){
+    if(a.length<200)return a;
+    return sleep(150).then(function(){return page(a[a.length-1].candle_date_time_utc+'Z')}).then(function(b){return a.concat(b)},function(){return a});
+  }).then(function(a){
+    var seen={},out=[];
+    a.forEach(function(x){var u=Math.floor(Date.parse(x.candle_date_time_utc+'Z')/1000);if(seen[u]||!isFinite(u))return;seen[u]=1;
+      var b={u:u,time:u+SH,open:+x.opening_price,high:+x.high_price,low:+x.low_price,close:+x.trade_price};
+      if(isFinite(b.open)&&isFinite(b.high)&&isFinite(b.low)&&isFinite(b.close))out.push(b)});
+    out.sort(function(a,b){return a.u-b.u});
+    if(!out.length)throw new Error('업비트 데이터 없음');return out;
+  });
+}
+/* ---------- 컨트롤 ---------- */
+function btn(parent,label,on,fn){var b=document.createElement('button');b.textContent=label;if(on)b.className='on';b.onclick=fn;parent.appendChild(b);return b}
+var tfBtns={},modeBtns={},toolBtns={};
+Object.keys(TFS).forEach(function(k){tfBtns[k]=btn($('tfs'),k,k===state.tf,function(){state.tf=k;mark(tfBtns,k);reloadAll()})});
+modeBtns.px=btn($('modes'),'가격',false,function(){setMode('px')});modeBtns.pct=btn($('modes'),'%',true,function(){setMode('pct')});
+var TOOLS=[['h','수평선'],['v','수직선'],['t','추세선'],['f','피보'],['r','사각형'],['m','재기'],['e','지우개']];
+TOOLS.forEach(function(t){toolBtns[t[0]]=btn($('tools'),t[1],false,function(){setTool(state.tool===t[0]?null:t[0])})});
+btn($('tools'),'되돌리기',false,function(){var p=panels[state.last];if(p&&p.draws.length){p.draws.pop();sv('bol-draw-v1-'+p.key,p.draws);p.draw()}});
+btn($('tools'),'전체삭제',false,function(){panels.forEach(function(p){p.draws=[];p.meas=null;sv('bol-draw-v1-'+p.key,[]);p.draw()})});
+$('reset').onclick=function(){panels.forEach(function(p){p.chart.timeScale().fitContent();p.chart.priceScale('right').applyOptions({autoScale:true})})};
+function mark(map,key){Object.keys(map).forEach(function(k){map[k].className=(k===key)?'on':''})}
+function setTool(t){state.tool=t;mark(toolBtns,t);panels.forEach(function(p){p.ov.className='ov'+(t?' act':'');p.meas=null;p.draw()})}
+function setMode(m){state.mode=m;mark(modeBtns,m);panels.forEach(function(p){p.render()})}
+
+/* ---------- 차트 높이 조절 (아래 막대: 위로 끌면 줄고 아래로 끌면 늚) ---------- */
+var HDEF={hp:320,hc:430},HK='bol-h-v1',HS=ld(HK)||{},HT={hp:HDEF.hp,hc:HDEF.hc};
+['hp','hc'].forEach(function(k){if(typeof HS[k]==='number'&&isFinite(HS[k]))HT[k]=Math.max(160,Math.min(1000,HS[k]))});
+function applyH(){$('cp0').style.height=HT.hp+'px';$('cp1').style.height=HT.hc+'px';$('cp2').style.height=HT.hc+'px'}
+applyH();
+[].slice.call($('blk').querySelectorAll('.rh')).forEach(function(h){
+  var k=h.getAttribute('data-k'),sy=0,sh=0,on=false;
+  h.addEventListener('pointerdown',function(e){on=true;sy=e.clientY;sh=HT[k];h.className='rh drag';try{h.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+  h.addEventListener('pointermove',function(e){if(!on)return;HT[k]=Math.round(Math.max(160,Math.min(1000,sh+e.clientY-sy)));applyH()});
+  function end(){if(!on)return;on=false;h.className='rh';sv(HK,HT)}
+  h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+  h.addEventListener('dblclick',function(){HT[k]=HDEF[k];applyH();sv(HK,HT)});
+});
+
+/* ---------- 차트 패널 ---------- */
+var panels=[],q={up:{},bn:{},prev:{},fx:null},lastFeed=0;
+function Panel(i,cfg){
+  var self=this,root=$('cp'+i),host=root.querySelector('.host'),LW=window.LightweightCharts;
+  this.i=i;this.coin=cfg.coin||null;this.line=!cfg.coin;this.key=cfg.coin?cfg.coin.id:'PREM';
+  this.bars=[];this.base=null;this.draws=(function(d){return Array.isArray(d)?d:[]})(ld('bol-draw-v1-'+this.key));this.meas=null;this.root=root;this.pl=null;
+  this.ov=root.querySelector('canvas');this.leg=root.querySelector('.leg');this.pw=root.querySelector('.pw');this.pg=root.querySelector('.pg');this.msg=root.querySelector('.cmsg');
+  this.chart=LW.createChart(host,{width:host.clientWidth||300,height:host.clientHeight||300,
     layout:{background:{color:'#171d27'},textColor:'#8793a6',fontSize:11},
     grid:{vertLines:{color:'#1f2735'},horzLines:{color:'#1f2735'}},
     rightPriceScale:{borderColor:'#2a3342'},
-    timeScale:{borderColor:'#2a3342',timeVisible:false,rightOffset:3},
+    timeScale:{borderColor:'#2a3342',timeVisible:true,secondsVisible:false,rightOffset:4},
     crosshair:{mode:LW.CrosshairMode.Normal},
     handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true},
     handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}});
-  BTS.forEach(function(s){BT.ser[s.id]=BT.chart.addLineSeries({color:s.color,lineWidth:s.w,priceLineVisible:false,lastValueVisible:true,
-    priceFormat:{type:'custom',minMove:0.01,formatter:btY}})});
-  new ResizeObserver(function(){BT.chart.applyOptions({width:host.clientWidth,height:host.clientHeight});btDraw()}).observe(host);
-  BT.chart.timeScale().subscribeVisibleLogicalRangeChange(function(){btDraw()});
-  setInterval(function(){if(BT.sig)btDraw()},250);
-  BT.chart.subscribeCrosshairMove(function(p){
-    var rows=BT.rows;if(!rows.length)return;
-    if(!p||!p.time){btLeg(rows.length-1);return}
-    var lo=0,hi=rows.length-1;while(lo<hi){var m=(lo+hi)>>1;if(rows[m].time<p.time)lo=m+1;else hi=m}
-    if(rows[lo].time===p.time)btLeg(lo)});
-  $('btReset').onclick=function(){BT.chart.timeScale().fitContent();BT.chart.priceScale('right').applyOptions({autoScale:true})};
-  BT.btM={};
-  BT.btM.px=btn($('btModes'),'금액',false,function(){btMode('px')});
-  BT.btM.pct=btn($('btModes'),'%',true,function(){btMode('pct')});
-  BT.btSig=btn($('btModes'),'신호선',false,function(){BT.sig=!BT.sig;BT.btSig.className=BT.sig?'on':'';btDraw()});BT.btSig.title='갈아타기 조건이 맞은 날을 약한 수직 점선으로 표시';
-  $('btRun').onclick=btApply;$('btDays').onchange=btApply;$('btThr').onchange=btApply;$('btFee').onchange=btApply;
-}
-function btMode(m){BT.mode=m;mark(BT.btM,m);if(BT.res)btRender()}
-function mdd(a){var p=a[0],m=0;a.forEach(function(x){if(x>p)p=x;var d=x/p-1;if(d<m)m=d});return m*100}
-function btCalc(){
-  var rows=BT.rows,n=rows.length,t=parseFloat($('btThr').value),f=parseFloat($('btFee').value);
-  var thr=(isFinite(t)&&t>0?t:2)/100,fee=(isFinite(f)&&f>=0?f:0.05)/100,k=1-fee;
-  var S=[V0*k],B=[V0*k],E=[V0*k],tr=[],days={B:0,E:0},hold='B',v=V0*k,b=V0*k,e=V0*k;
-  for(var i=1;i<n;i++){
-    var rb=rows[i].B/rows[i-1].B-1,re=rows[i].E/rows[i-1].E-1;
-    b*=1+rb;e*=1+re;
-    var rh=hold==='B'?rb:re,ro=hold==='B'?re:rb;
-    v*=1+rh;days[hold]++;
-    if(rh-ro>=thr){v*=k*k;hold=hold==='B'?'E':'B';tr.push({i:i,to:hold,v:v})}
-    S.push(v);B.push(b);E.push(e);
+  if(this.line){
+    this.sers={};
+    COINS.forEach(function(c){self.sers[c.id]=self.chart.addLineSeries({color:c.color,lineWidth:2,priceLineVisible:false,lastValueVisible:true,
+      priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pc(v)}}})});
+    this.sers.GAP=this.chart.addLineSeries({color:'#cfd6e4',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:true,
+      priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pc(v)}}});
+    this.series=this.sers.BTC;
+  }else{
+    this.series=this.chart.addCandlestickSeries({upColor:UP,downColor:DN,borderUpColor:UP,borderDownColor:DN,wickUpColor:UP,wickDownColor:DN});
   }
-  BT.res={S:S,B:B,E:E,tr:tr,days:days,thr:thr,fee:fee};
+  new ResizeObserver(function(){self.chart.applyOptions({width:host.clientWidth,height:host.clientHeight});self.draw()}).observe(host);
+  this.chart.subscribeCrosshairMove(function(p){self.cross(p)});
+  this.chart.timeScale().subscribeVisibleLogicalRangeChange(function(){self.draw()});
+  root.addEventListener('pointerdown',function(){state.last=i},true);
+  this.initDraw();
+  setInterval(function(){self.draw()},150);
 }
-function btRender(){
-  var R=BT.res,rows=BT.rows;
-  BTS.forEach(function(s){BT.ser[s.id].setData(rows.map(function(r,i){var v=R[s.id][i];return {time:r.time,value:BT.mode==='pct'?(v/V0-1)*100:v}}))});
-  if(BT.pl){try{BT.ser.S.removePriceLine(BT.pl)}catch(_){}}
-  BT.pl=BT.ser.S.createPriceLine({price:BT.mode==='pct'?0:V0,color:'#6b7689',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
-  BT.chart.timeScale().fitContent();btLeg(rows.length-1);btDraw();
-}
-function btDraw(){
-  var ov=BT.ov;if(!ov)return;var W=ov.clientWidth,H=ov.clientHeight,dpr=window.devicePixelRatio||1;
+Panel.prototype.disp=function(v){if(this.line)return v;return state.mode==='pct'?(v/this.base-1)*100:v};
+Panel.prototype.inv=function(v){if(this.line)return v;return state.mode==='pct'?this.base*(1+v/100):v};
+Panel.prototype.fp=function(v){return this.line?fmt(v,2)+'%':fmt(v,0)};
+Panel.prototype.fmtY=function(v){return (this.line||state.mode==='pct')?pc(v):fmt(v,0)};
+Panel.prototype.setBars=function(bars){
+  this.bars=bars;if(!this.line)this.base=bars[bars.length-1].close;
+  this.msg.style.display='none';this.render();this.chart.timeScale().fitContent();
+};
+Panel.prototype.fail=function(t){this.bars=[];this.msg.style.display='flex';this.msg.textContent=t};
+Panel.prototype.render=function(){
+  var self=this;if(!this.bars.length)return;
+  if(this.line){
+    COINS.concat([{id:'GAP'}]).forEach(function(c){self.sers[c.id].setData(self.bars.filter(function(r){return r[c.id]!=null}).map(function(r){return {time:r.time,value:r[c.id]}}))});
+    if(this.pl){try{this.sers.BTC.removePriceLine(this.pl)}catch(e){}}
+    this.pl=this.sers.BTC.createPriceLine({price:0,color:'#6b7689',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
+    this.draw();this.legend(null);return;
+  }
+  var d=this.bars.map(function(b){return {time:b.time,open:self.disp(b.open),high:self.disp(b.high),low:self.disp(b.low),close:self.disp(b.close)}});
+  this.series.applyOptions({priceFormat:{type:'custom',minMove:state.mode==='pct'?0.01:1,formatter:function(v){return self.fmtY(v)}}});
+  this.series.setData(d);
+  if(this.pl){try{this.series.removePriceLine(this.pl)}catch(e){}}
+  this.pl=this.series.createPriceLine({price:this.disp(this.base),color:'#6b7689',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
+  this.draw();this.legend(this.bars[this.bars.length-1]);this.price();
+};
+Panel.prototype.price=function(){
+  if(this.line||!this.pw)return;var l=this.bars[this.bars.length-1];if(!l)return;
+  var pv=q.prev[this.coin.id],up=pv>0?l.close>=pv:l.close>=l.open;
+  this.pw.textContent=fmt(l.close,0);this.pw.style.color=up?UP:DN};
+Panel.prototype.legend=function(b){
+  var tf=state.tf;
+  if(this.line){
+    var r=b||this.bars[this.bars.length-1],h='<b>상승률</b> <span class="mu">'+esc(tf)+(b?' · '+esc(kst(b.time)):'')+'</span>';
+    if(this.pg){this.pg.textContent=(r&&r.GAP!=null)?pc(r.GAP):''}
+    if(!r){this.leg.innerHTML=h;return}
+    COINS.forEach(function(c){var v=r[c.id];if(v==null)return;h+=' &nbsp;<span style="color:'+c.color+'">'+c.id+' '+pc(v)+'</span>'});
+    if(r.GAP!=null)h+=' &nbsp;<span class="mu">SOL−BTC '+(r.GAP>0?'+':'')+r.GAP.toFixed(2)+'%p · '+(r.GAP>0?'SOL 우세':r.GAP<0?'BTC 우세':'동률')+'</span>';
+    this.leg.innerHTML=h;return;
+  }
+  if(!b)return;var r=(b.close/this.base-1)*100,cls=r>=0?'up':'dn';
+  this.leg.innerHTML='<b>'+esc(this.coin.id)+'/KRW</b> <span class="mu">업비트 '+esc(tf)+' · '+esc(kst(b.time))+'</span> '+esc(fmt(b.close,0))+' <span class="'+cls+'">'+pc(r)+'</span>';
+};
+Panel.prototype.cross=function(p){
+  var last=this.bars[this.bars.length-1];
+  if(!p||!p.time||!this.bars.length){this.legend(this.line?null:last);return}
+  var t=p.time,lo=0,hi=this.bars.length-1;
+  while(lo<hi){var m=(lo+hi)>>1;if(this.bars[m].time<t)lo=m+1;else hi=m}
+  var b=this.bars[lo];if(b&&b.time===t)this.legend(b)
+};
+Panel.prototype.startFor=function(){
+  var step=TFS[state.tf].step,nowU=Math.floor(Date.now()/1000)+SH,l=this.bars[this.bars.length-1];
+  var s=l.time+Math.floor((nowU-l.time)/step)*step;return s<l.time?l.time:s;
+};
+Panel.prototype.live=function(price){
+  if(this.line||!this.bars.length||!(price>0))return;
+  var start=this.startFor(),l=this.bars[this.bars.length-1];
+  if(start>l.time){l={u:start-SH,time:start,open:price,high:price,low:price,close:price};this.bars.push(l)}
+  else{l.close=price;if(price>l.high)l.high=price;if(price<l.low)l.low=price}
+  this.series.update({time:l.time,open:this.disp(l.open),high:this.disp(l.high),low:this.disp(l.low),close:this.disp(l.close)});
+  this.legend(l);this.price();
+};
+Panel.prototype.liveRel=function(id,v){
+  if(!this.line||!this.bars.length||!isFinite(v))return;
+  var start=this.startFor(),l=this.bars[this.bars.length-1];
+  if(start>l.time){l={u:start-SH,time:start};this.bars.push(l)}
+  l[id]=v;this.sers[id].update({time:l.time,value:v});
+  if(l.BTC!=null&&l.SOL!=null){l.GAP=l.SOL-l.BTC;this.sers.GAP.update({time:l.time,value:l.GAP})}
+  this.legend(null);
+};
+
+/* ---------- 그리기 ---------- */
+Panel.prototype.idxAt=function(x){
+  var l=this.chart.timeScale().coordinateToLogical(x);if(l==null)return null;
+  return Math.max(0,Math.min(this.bars.length-1,Math.round(l)))};
+Panel.prototype.xOf=function(t){
+  var b=this.bars,lo=0,hi=b.length-1;if(!b.length)return null;
+  while(lo<hi){var m=(lo+hi)>>1;if(b[m].time<t)lo=m+1;else hi=m}
+  return this.chart.timeScale().logicalToCoordinate(lo)};
+Panel.prototype.yOf=function(p){return this.series.priceToCoordinate(this.disp(p))};
+Panel.prototype.pt=function(e){
+  var r=this.ov.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,i=this.idxAt(x),pr=this.series.coordinateToPrice(y);
+  if(i==null||pr==null)return null;return {t:this.bars[i].time,p:this.inv(pr),i:i}};
+Panel.prototype.save=function(){sv('bol-draw-v1-'+this.key,this.draws)};
+Panel.prototype.initDraw=function(){
+  var self=this,ov=this.ov,cur=null;
+  ov.addEventListener('wheel',function(e){var old=ov.style.pointerEvents;ov.style.pointerEvents='none';var t=document.elementFromPoint(e.clientX,e.clientY);ov.style.pointerEvents=old;if(t&&t!==ov){e.preventDefault();t.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,clientX:e.clientX,clientY:e.clientY,deltaX:e.deltaX,deltaY:e.deltaY,deltaMode:e.deltaMode}))}},{passive:false});
+  ov.addEventListener('pointerdown',function(e){
+    if(!state.tool)return;state.last=self.i;var p=self.pt(e);if(!p)return;
+    try{ov.setPointerCapture(e.pointerId)}catch(_){}
+    if(state.tool==='e'){self.erase(e);return}
+    if(state.tool==='h'||state.tool==='v'){self.draws.push({k:state.tool,a:{t:p.t,p:p.p}});self.save();self.draw();return}
+    cur={k:state.tool,a:{t:p.t,p:p.p,i:p.i},b:{t:p.t,p:p.p,i:p.i}};self.meas=state.tool==='m'?cur:null;self.cur=cur;self.draw();
+  });
+  ov.addEventListener('pointermove',function(e){if(!cur)return;var p=self.pt(e);if(!p)return;cur.b={t:p.t,p:p.p,i:p.i};self.draw()});
+  function end(){
+    if(!cur)return;var c=cur;cur=null;self.cur=null;
+    if(c.k!=='m'&&(c.a.t!==c.b.t||c.a.p!==c.b.p)){delete c.a.i;delete c.b.i;self.draws.push(c);self.save()}
+    self.draw();
+  }
+  ov.addEventListener('pointerup',end);ov.addEventListener('pointercancel',end);
+};
+Panel.prototype.dist=function(d,x,y){
+  var a=d.a,b=d.b,ax=this.xOf(a.t),ay=this.yOf(a.p),bx=b?this.xOf(b.t):0,by=b?this.yOf(b.p):0,W=this.ov.clientWidth;
+  if(d.k==='h')return ay==null?1e9:Math.abs(y-ay);
+  if(d.k==='v')return ax==null?1e9:Math.abs(x-ax);
+  if(ax==null||ay==null||bx==null||by==null)return 1e9;
+  if(d.k==='t'){var dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/L)):0;return Math.hypot(x-(ax+t*dx),y-(ay+t*dy))}
+  if(d.k==='r'){var x1=Math.min(ax,bx),x2=Math.max(ax,bx),y1=Math.min(ay,by),y2=Math.max(ay,by);
+    if(x>=x1&&x<=x2&&y>=y1&&y<=y2)return 4;return Math.max(x1-x,x-x2,0)+Math.max(y1-y,y-y2,0)}
+  if(d.k==='f'){var m=1e9;[0,.236,.382,.5,.618,.786,1].forEach(function(qq){var yy=this.yOf(b.p+(a.p-b.p)*qq);if(yy!=null&&x>=Math.min(ax,bx)-6&&x<=W)m=Math.min(m,Math.abs(y-yy))},this);return m}
+  return 1e9};
+Panel.prototype.erase=function(e){
+  var r=this.ov.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,best=-1,bd=12;
+  for(var i=0;i<this.draws.length;i++){var d=this.dist(this.draws[i],x,y);if(d<bd){bd=d;best=i}}
+  if(best>=0){this.draws.splice(best,1);this.save();this.draw()}};
+Panel.prototype.draw=function(){
+  var ov=this.ov,W=ov.clientWidth,H=ov.clientHeight,dpr=window.devicePixelRatio||1;
   if(ov.width!==Math.round(W*dpr)||ov.height!==Math.round(H*dpr)){ov.width=Math.round(W*dpr);ov.height=Math.round(H*dpr)}
   var c=ov.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
-  if(!BT.sig||!BT.res)return;
-  var ts=BT.chart.timeScale();c.strokeStyle='rgba(207,214,228,.28)';c.lineWidth=1;c.setLineDash([2,4]);
-  BT.res.tr.forEach(function(t){var x=ts.timeToCoordinate(BT.rows[t.i].time);if(x==null||x<0||x>W-60)return;var X=Math.round(x)+.5;c.beginPath();c.moveTo(X,0);c.lineTo(X,H-26);c.stroke()});
-}
-function btLeg(i){
-  var R=BT.res,rows=BT.rows,n=rows.length,h='<b>'+esc(kst(rows[i].time).slice(0,10))+'</b>'+(i===n-1?' <span class="mu">오늘 현재가</span>':'');
-  BTS.forEach(function(s){var v=R[s.id][i],last=R[s.id][n-1];
-    h+='<br><span style="color:'+s.color+'">'+esc(s.name)+' ₩'+esc(fmt(v,0))+' · 시작 대비 '+esc(pc((v/V0-1)*100))+' · 오늘 대비 '+esc(pc((v/last-1)*100))+'</span>'});
-  BT.leg.innerHTML=h;
-}
-function btShow(){
-  var R=BT.res,rows=BT.rows,n=rows.length;
-  var cls=function(x){return x>=0?'up':'dn'};
-  $('btStats').innerHTML=BTS.map(function(s){var a=R[s.id],f=a[n-1],ret=(f/V0-1)*100;
-    var ex=s.id==='S'?'<small>매매 '+R.tr.length+'회</small>':'';
-    return '<div class="stat"><span style="color:'+s.color+'">'+esc(s.name)+'</span><b>₩'+esc(fmt(f/1e8,2))+'억</b><small class="'+cls(ret)+'">수익 '+esc(pc(ret))+'</small><small>낙폭 '+esc(pc(mdd(a)))+'</small>'+ex+'</div>'}).join('')
-   +(function(){var A=BT.all,m=A.length-1,i0=Math.max(0,m-365),g=(A[m].E/A[i0].E-1)*100-(A[m].B/A[i0].B-1)*100;
-     return '<div class="stat gap"><span>최근 1년 ETH−BTC</span><b class="'+cls(g)+'">'+esc(pc(g))+'</b></div>'})();
-  var fS=R.S[n-1],fB=R.B[n-1],fE=R.E[n-1],d=function(x,y){var q=(x/y-1)*100;return (q>0?'+':'')+q.toFixed(2)+'%'};
-  $('btSum').textContent=kst(rows[0].time).slice(0,10)+' 시작(BTC ₩'+fmt(rows[0].B,0)+' · ETH ₩'+fmt(rows[0].E,0)+') → 오늘. 갈아타기 최종금액은 BTC만 보유 대비 '+d(fS,fB)+', ETH만 보유 대비 '+d(fS,fE)+'예요. 기준 '+(R.thr*100).toFixed(2)+'%p · 수수료 '+(R.fee*100).toFixed(3)+'% 적용.';
-  var L=R.tr.slice().reverse().slice(0,300);
-  $('btLog').innerHTML=L.length?'<table class="lg"><tr><th>날짜</th><th>갈아탐</th><th>평가금액</th></tr>'+L.map(function(t){return '<tr><td>'+esc(kst(rows[t.i].time).slice(0,10))+'</td><td>'+(t.to==='E'?'BTC → ETH':'ETH → BTC')+'</td><td>₩'+esc(fmt(t.v,0))+'</td></tr>'}).join('')+'</table>'+(R.tr.length>300?'<p class="note">최근 300건만 표시해요.</p>':''):'<p class="note">갈아탄 기록이 없어요.</p>';
-}
-function btApply(){
-  var all=BT.all;if(!all||!all.length)return;
-  var d=parseInt($('btDays').value,10),mx=all.length-1;if(!isFinite(d)||d<=0)d=730;d=Math.max(30,Math.min(mx,d));$('btDays').value=d;
-  BT.rows=all.slice(all.length-1-d);btCalc();btShow();btRender();
-}
-function btLoad(){
-  var ago=new Date();ago.setFullYear(ago.getFullYear()-5);var startU=Math.floor(ago.getTime()/1000);
-  dayBars(COINS[0],startU).then(function(a){return sleep(250).then(function(){return dayBars(COINS[1],startU)}).then(function(b){return [a,b]})}).then(function(res){
-    var m={};res[1].forEach(function(x){m[x.u]=x});
-    BT.all=res[0].filter(function(x){return x.u>=startU&&m[x.u]}).map(function(x){return {u:x.u,time:x.time,B:x.close,E:m[x.u].close}});
-    if(BT.all.length<60)throw new Error('데이터가 부족해요');
-    BT.msg.style.display='none';btApply();
-  }).catch(function(e){BT.msg.style.display='flex';BT.msg.textContent='백테스트 데이터를 불러오지 못했어요 ('+e.message+')'});
-}
-btMake();btLoad();
+  if(!this.bars.length||(!this.line&&!this.base))return;
+  var self=this,list=this.draws.slice();if(this.cur&&this.cur.k!=='m')list.push(this.cur);
+  c.font='11px sans-serif';c.lineWidth=1.5;
+  list.forEach(function(d){
+    var a=d.a,b=d.b,ax=self.xOf(a.t),ay=self.yOf(a.p),bx=b?self.xOf(b.t):null,by=b?self.yOf(b.p):null;
+    c.strokeStyle='#f2b84b';c.fillStyle='#f2b84b';
+    if(d.k==='h'&&ay!=null){c.beginPath();c.moveTo(0,ay);c.lineTo(W,ay);c.stroke();c.fillText(self.fp(a.p)+((!self.line&&state.mode==='pct')?' ('+pc((a.p/self.base-1)*100)+')':''),6,ay-4)}
+    else if(d.k==='v'&&ax!=null){c.beginPath();c.moveTo(ax,0);c.lineTo(ax,H);c.stroke()}
+    else if(ax!=null&&ay!=null&&bx!=null&&by!=null){
+      if(d.k==='t'){c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke()}
+      else if(d.k==='r'){c.fillStyle='rgba(242,184,75,.12)';c.fillRect(Math.min(ax,bx),Math.min(ay,by),Math.abs(bx-ax),Math.abs(by-ay));c.strokeRect(Math.min(ax,bx),Math.min(ay,by),Math.abs(bx-ax),Math.abs(by-ay))}
+      else if(d.k==='f'){[0,.236,.382,.5,.618,.786,1].forEach(function(qq){var p=b.p+(a.p-b.p)*qq,y=self.yOf(p);if(y==null)return;
+        c.globalAlpha=.85;c.beginPath();c.moveTo(Math.min(ax,bx),y);c.lineTo(W,y);c.stroke();c.globalAlpha=1;c.fillText(qq+' · '+self.fp(p),Math.min(ax,bx)+4,y-3)})}
+    }
+  });
+  var m=this.meas;
+  if(m){var ax=this.xOf(m.a.t),ay=this.yOf(m.a.p),bx=this.xOf(m.b.t),by=this.yOf(m.b.p);
+    if(ax!=null&&ay!=null&&bx!=null&&by!=null){
+      var dv=m.b.p-m.a.p,r=this.line?dv:(m.b.p/m.a.p-1)*100,col=dv>=0?UP:DN;
+      c.fillStyle=dv>=0?'rgba(229,72,77,.15)':'rgba(76,141,255,.15)';c.strokeStyle=col;
+      c.fillRect(Math.min(ax,bx),Math.min(ay,by),Math.abs(bx-ax),Math.abs(by-ay));c.strokeRect(Math.min(ax,bx),Math.min(ay,by),Math.abs(bx-ax),Math.abs(by-ay));
+      var txt=(this.line?(dv>0?'+':'')+dv.toFixed(2)+'%p':pc(r))+' · '+Math.abs(m.b.i-m.a.i)+'봉'+(this.line?'':' · '+fmt(dv,0));c.fillStyle=col;
+      var tw=c.measureText(txt).width+12,tx=Math.max(2,Math.min(W-tw-2,(ax+bx)/2-tw/2)),ty=Math.max(2,Math.min(ay,by)-24);
+      c.fillRect(tx,ty,tw,18);c.fillStyle='#fff';c.fillText(txt,tx+6,ty+13)}}
+};
+panels=[new Panel(0,{}),new Panel(1,{coin:COINS[0]}),new Panel(2,{coin:COINS[1]})];
 
-wsUp();renderStats();reloadAll();
+/* ---------- 불러오기 ---------- */
+var loadSeq=0,CD={};
+function buildRel(){
+  var m={},t={},c0={};
+  COINS.forEach(function(c){m[c.id]={};CD[c.id].forEach(function(b){m[c.id][b.u]=b.close;t[b.u]=1});c0[c.id]=CD[c.id][0].close});
+  var rows=Object.keys(t).map(Number).sort(function(a,b){return a-b}).filter(function(u){return m.BTC[u]>0&&m.SOL[u]>0}).map(function(u){
+    var r={u:u,time:u+SH};COINS.forEach(function(c){r[c.id]=(m[c.id][u]/c0[c.id]-1)*100});r.GAP=r.SOL-r.BTC;return r});
+  if(!rows.length)throw new Error('비교할 데이터가 없어요');
+  // 공통 시작점(두 코인 모두 있는 첫 봉)을 0%로 다시 맞춤
+  var f=rows[0];rows.forEach(function(r){COINS.forEach(function(c){r[c.id]=((1+r[c.id]/100)/(1+f[c.id]/100)-1)*100});r.GAP=r.SOL-r.BTC});
+  REL0={BTC:m.BTC[f.u],SOL:m.SOL[f.u]};
+  panels[0].setBars(rows);
+}
+var REL0=null;
+function reloadAll(){
+  var tf=state.tf,seq=++loadSeq;
+  panels.forEach(function(p){p.bars=[];p.meas=null;if(p.line){COINS.concat([{id:'GAP'}]).forEach(function(c){p.sers[c.id].setData([])})}else p.series.setData([]);p.draw();p.msg.style.display='flex';p.msg.textContent='불러오는 중…'});
+  upBars(COINS[0],tf).then(function(a){return sleep(250).then(function(){return upBars(COINS[1],tf)}).then(function(b){return [a,b]})}).then(function(res){
+    if(seq!==loadSeq)return;
+    COINS.forEach(function(c,i){CD[c.id]=res[i]});
+    panels[1].setBars(res[0]);panels[2].setBars(res[1]);
+    try{buildRel()}catch(e){panels[0].fail('비교 차트를 만들지 못했어요 ('+e.message+')')}
+    renderStats();
+  }).catch(function(e){if(seq!==loadSeq)return;panels.forEach(function(p){p.fail('업비트 차트를 불러오지 못했어요 ('+e.message+')')})});
+}
+
+/* ---------- 실시간 (업비트 웹소켓) ---------- */
+function relOf(id){var u=q.up[id];return (u>0&&REL0&&REL0[id]>0)?(u/REL0[id]-1)*100:null}
+function onTick(id){
+  lastFeed=Date.now();
+  var v=relOf(id);if(v!=null)panels[0].liveRel(id,v);
+  renderStats();
+}
+function wsUp(){
+  var w;try{w=new WebSocket('wss://api.upbit.com/websocket/v1')}catch(e){setTimeout(wsUp,5000);return}
+  w.binaryType='arraybuffer';
+  w.onopen=function(){w.send(JSON.stringify([{ticket:'bth'},{type:'ticker',codes:COINS.map(function(c){return c.up}),isOnlyRealtime:true}]))};
+  w.onmessage=function(e){var m;try{m=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.data))}catch(_){return}
+    COINS.forEach(function(c,i){if(m.code===c.up&&m.trade_price>0){q.up[c.id]=m.trade_price;q.prev[c.id]=m.prev_closing_price;panels[i+1].live(m.trade_price);onTick(c.id)}})};
+  w.onclose=function(){setTimeout(wsUp,3000)};w.onerror=function(){try{w.close()}catch(_){}};
+}
+setInterval(function(){var el=$('live'),age=Date.now()-lastFeed;
+  if(lastFeed&&age<20000){el.textContent='● LIVE';el.className='live on'}else{el.textContent=lastFeed?'● 지연':'연결 중…';el.className='live '+(lastFeed?'off':'')}},1000);
+
+/* ---------- 상단 숫자 ---------- */
+function lastRel(){var b=panels[0]&&panels[0].bars;return b&&b.length?b[b.length-1]:null}
+function renderStats(){
+  var l=lastRel(),items=[];
+  COINS.forEach(function(c){var v=l&&l[c.id]!=null?l[c.id]:null;
+    items.push([c.id+' 변동률',v==null?'-':pc(v),'<small>비교 구간 시작 대비</small>',v==null?'':(v>=0?'up':'dn')])});
+  var g=l&&l.GAP!=null?l.GAP:null;
+  items.push(['SOL − BTC',g==null?'-':(g>0?'+':'')+g.toFixed(2)+'%p','<small>'+(g==null?'':g>0?'SOL가 더 상승/덜 하락':g<0?'BTC가 더 상승/덜 하락':'동률')+'</small>',g==null?'':(g>=0?'up':'dn')]);
+  COINS.forEach(function(c){var u=q.up[c.id],pv=q.prev[c.id],ch=(u>0&&pv>0)?(u/pv-1)*100:null;
+    items.push([c.id+' 업비트',u>0?'₩'+fmt(u,0):'-',ch==null?'':'<small class="'+(ch>=0?'up':'dn')+'">전일 종가 대비 '+pc(ch)+'</small>',''])});
+  $('stats').innerHTML=items.map(function(i){return '<div class="stat"><span>'+esc(i[0])+'</span><b class="'+i[3]+'">'+esc(i[1])+'</b>'+i[2]+'</div>'}).join('');
+}
+
+
+
+wsUp();renderStats();setTimeout(reloadAll,2500);
 })();
 </script>
 <script src="/nav/tabs.js?v=17"></script>
