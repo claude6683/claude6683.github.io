@@ -273,7 +273,7 @@ function renderBook(d,b){
     var tr=h('tr',cls);tr.style.setProperty('--w',(x.c/mx*100).toFixed(1)+'%');
     var lo=i*W,hi=(i+1)*W;
     var p1=sign>0?mid*(1+lo/100):mid*(1-hi/100),p2=sign>0?mid*(1+hi/100):mid*(1-lo/100);
-    tr.appendChild(h('td','',(sign>0?'+':'−')+lo+'~'+hi+'%  ($'+fmt(p1,pd)+'~'+fmt(p2,pd)+')'));
+    tr.appendChild(h('td','',(sign>0?'+':'−')+lo+'~'+hi+'%  ($'+fmt(p1,2)+'~'+fmt(p2,2)+')'));
     tr.appendChild(h('td','',bp(x.q)));tr.appendChild(h('td','',usd(x.u)));tr.appendChild(h('td','',bp(x.c)));
     tb.appendChild(tr);
   }
