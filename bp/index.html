@@ -20,7 +20,7 @@ h2{font-size:16px;margin:0 0 8px;color:#fff}
 .stat b{display:block;font-size:17px;margin-top:2px;font-variant-numeric:tabular-nums}
 .stat .hl{display:flex;align-items:baseline;gap:6px;margin-top:3px}.stat .hl i{font-style:normal;color:var(--mu);font-size:11px;width:34px}.stat .hl b{display:inline;font-size:14px;margin:0}
 .stat small{color:var(--mu);font-size:11px}
-.stat.big{border-color:#3a4659}.stat.big span{color:#cfd6e4}.stat.big b{font-size:clamp(16px,1.9vw,22px);white-space:nowrap}.stat.big b i{font-style:normal}
+.stat.big{border-color:#3a4659}.stat.big span{color:#cfd6e4}.stat.big b{font-size:clamp(14px,1.9vw,22px);white-space:nowrap}.stat.big{min-width:0;overflow:hidden}.stat.big b i{font-style:normal}
 .sec{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
 .sec p{margin:6px 0}
 .tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
@@ -541,7 +541,7 @@ connect();
 connectHL();
 poll();
 reloadAll();
-loadPrev();setInterval(loadPrev,600000);loadH1();setInterval(loadH1,60000);
+loadPrev();setInterval(loadPrev,600000);loadH1();setInterval(function(){if(!document.hidden)loadH1()},60000);
 loadDaily().then(renderStats);loadBtcAth();
 loadServer().then(renderStats);
 renderStats();
