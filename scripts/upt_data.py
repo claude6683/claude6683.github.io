@@ -146,8 +146,8 @@ def main():
         except Exception as e:
             print("skip", sym, e, file=sys.stderr)
 
-    if len(rows) < 10:
-        print("too few rows — keep old data", file=sys.stderr)
+    if len(rows) < 10 or len(rows) < 0.8 * len(picked) - 3:  # 호출 실패로 많이 빠지면 이전 데이터 유지
+        print("too few rows (%d/%d) — keep old data" % (len(rows), len(picked)), file=sys.stderr)
         sys.exit(1)
     rows.sort(key=lambda r: r["rank"])
     out = {"updated": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "mcap_source": src, "n": len(rows), "rows": rows}
