@@ -566,15 +566,17 @@ details.pro>summary{font-size:15px;font-weight:700}
   function bU(ibit) { return '$' + (Math.round(toB(ibit) / 100) * 100).toLocaleString('en-US'); }
   function bK(ibit) { var v = toB(ibit); return '$' + (v >= 1e5 ? Math.round(v / 1e3) : (v / 1e3).toFixed(1)) + 'K'; }
   var BTC = null; // 실시간 비트코인 {p, t}
+  function live() { return BTC && Date.now() - BTC.t < 120000 ? '실시간' : BTC ? '지연' : '추정'; }
   function pxNow(d) { return BTC ? BTC.p * BPS() : nowPx(d); } // 지금 위치(IBIT 단위)
   function loadBTC() {
     var srcs = [['https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT', function (j) { return +j.price; }],
                 ['https://api.exchange.coinbase.com/products/BTC-USD/ticker', function (j) { return +j.price; }]];
     (function next(i) {
       if (i >= srcs.length) return;
-      fetch(srcs[i][0], { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      var ac = window.AbortController ? new AbortController() : null; if (ac) setTimeout(function () { ac.abort(); }, 8000);
+      fetch(srcs[i][0], { cache: 'no-store', signal: ac ? ac.signal : undefined }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
         var p = srcs[i][1](j); if (!(p > 1000 && p < 1e7)) throw 0;
-        BTC = { p: p, t: Date.now() }; if (D) { priceParts(D); MAP.redraw(); }
+        var first = !BTC; BTC = { p: p, t: Date.now() }; if (D) { if (first) easy(D); else { priceParts(D); MAP.redraw(); } }
       }).catch(function () { next(i + 1); });
     })(0);
   }
@@ -607,7 +609,7 @@ details.pro>summary{font-size:15px;font-weight:700}
     else { mood = '😐 오른다·내린다 베팅이 비슷한 분위기'; mcls = ''; }
     var fear = d.ivRank == null ? '긴장감 정보 없음' : d.ivRank >= 80 ? '시장이 크게 겁먹은 상태 (옵션 값이 1년 중 최고 수준)' : d.ivRank <= 25 ? '시장이 조용한 상태 (옵션 값이 쌈)' : '보통 수준의 긴장감';
     var closeB = toB(d.price), nowB = BTC ? BTC.p : toB(nowPx(d)), ch = (nowB / closeB - 1) * 100;
-    $('hero').innerHTML = '<div class="px">비트코인 ' + money(nowB) + '<small class="' + cls(ch) + '">' + (BTC ? '실시간 · ' : '추정 · ') + '옵션 기준일 종가 대비 ' + sg(ch) + '%</small></div>' +
+    $('hero').innerHTML = '<div class="px">비트코인 ' + money(nowB) + '<small class="' + cls(ch) + '">' + (live() + ' · ') + '옵션 기준일 종가 대비 ' + sg(ch) + '%</small></div>' +
       '<div class="mood ' + mcls + '">' + esc(mood) + '</div>' +
       '<div class="sub">오늘 거래된 옵션: 풋이 콜의 <b>' + (pcV != null ? ratio(d.v.put, d.v.call) : '-') + '</b> · ' + esc(fear) + '</div>' +
       '<div class="note" style="margin-top:4px">이 페이지 가격은 전부 비트코인 가격으로 바꿔서 보여줘요 (IBIT $' + f2(d.price) + ' ≈ BTC ' + bU(d.price) + ', IBIT 1주 ≈ BTC ' + BPS().toFixed(6) + '개)</div>';
@@ -619,7 +621,7 @@ details.pro>summary{font-size:15px;font-weight:700}
   function ruler(d) {
     var box = $('ruler'); box.classList.toggle('hide', RHID); $('rHide').textContent = RHID ? '보이기' : '숨기기';
     var nowB = BTC ? BTC.p : toB(nowPx(d)), closeB = toB(d.price), ch = (nowB / closeB - 1) * 100;
-    $('rWm').className = 'rwm ' + cls(ch); $('rWm').innerHTML = esc(money(nowB)) + '<small>BTC ' + (BTC ? '실시간' : '추정') + '</small>';
+    $('rWm').className = 'rwm ' + cls(ch); $('rWm').innerHTML = esc(money(nowB)) + '<small>BTC ' + live() + '</small>';
     if (RHID) return;
     var px = pxNow(d), ag = aggStrikes(d, 45), M = [];
     var puts = topStrikes(ag, 2, 3, function (x) { return x[0] <= px && x[0] >= px * 0.6; });
@@ -734,7 +736,7 @@ details.pro>summary{font-size:15px;font-weight:700}
       cn.width = Math.round(W * dpr); cn.height = Math.round(Hh * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, Hh);
       ctx.font = '12px -apple-system,"Malgun Gothic",sans-serif'; ctx.textBaseline = 'middle';
       var px = pxNow(D), chB = (px / D.price - 1) * 100;
-      pwEl.innerHTML = esc(money(toB(px))) + '<small>BTC ' + (BTC ? '실시간' : '추정') + (D.strikesOld ? ' · 가격대는 이전 데이터' : '') + '</small>';
+      pwEl.innerHTML = esc(money(toB(px))) + '<small>BTC ' + live() + (D.strikesOld ? ' · 가격대는 이전 데이터' : '') + '</small>';
       pwEl.className = 'pw ' + cls(chB);
       if (!data.length) { ctx.fillStyle = '#8793a6'; ctx.textAlign = 'center'; ctx.fillText('가격대 데이터가 아직 없어요 — [↻ 업데이트]를 눌러 주세요', W / 2, Hh / 2); geo = null; return; }
       clampV();
@@ -825,6 +827,7 @@ details.pro>summary{font-size:15px;font-weight:700}
   initCharts();
   $('rHide').addEventListener('click', function () { RHID = !RHID; LS.set('ibit-ruler-hide', RHID); if (D) ruler(D); });
   loadBTC(); setInterval(function () { if (!document.hidden) loadBTC(); }, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) loadBTC(); });
   $('pro').addEventListener('toggle', function () { if ($('pro').open) charts.forEach(function (c) { c.reset(); c.draw(); }); });
   var saved = LS.get('ibit-last', null);
   getJSON('./snapshot.json').then(function (d) { adopt(d, false); }).catch(function () {})
