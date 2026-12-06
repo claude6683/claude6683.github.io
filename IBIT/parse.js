@@ -63,6 +63,10 @@
     var q = quote(iAC), ah = quote(iAH);
     if (q) { out.price = q.p; out.chg = q.c; out.chgPct = q.pct; out.closeLabel = q.label; }
     if (ah) out.ah = { p: ah.p, c: ah.c, pct: ah.pct, label: ah.label };
+    if (!(out.price > 0)) { // 서버가 받는 정적 HTML에는 헤더 시세가 없다 → FAQ 문장 "...above the $27.55 close"
+      var pm = /\$([\d,]+\.?\d*) close/.exec(L.join(' '));
+      if (pm) { out.price = num(pm[1]); out.chg = null; out.chgPct = null; }
+    }
 
     // 기준일: "... traded 1.64M contracts on Dec 4, 2026 ..."
     var full = L.join('\n');
@@ -106,8 +110,10 @@
       if (!dte) continue;
       var j = i + 2, type = '';
       if (/^(weekly|monthly|quarterly|daily)$/i.test(L[j] || '')) { type = L[j].toLowerCase(); j++; }
+      while (/^\d{1,2}\/\d{1,2}\/\d{2} \(\w\)$/.test(L[j] || '') || /^\d+ DTE$/.test(L[j] || '')) j++; // 서버 HTML 전용 중복 칸
       var em = /^[±+\-]?\s*([\d.,]+)\s*\(\s*([\d.,]+)%\s*\)$/.exec(L[j + 5] || '');
-      var mp = /^([\d.,]+)\s+([+\-−][\d.,]+)%$/.exec(L[j + 6] || '');
+      var mp = /^([\d.,]+)\s+([+\-\u2212][\d.,]+)%$/.exec(L[j + 6] || ''), used = 6;
+      if (!mp && /^[\d.,]+$/.test(L[j + 6] || '') && /^[+\-\u2212][\d.,]+%$/.test(L[j + 7] || '')) { mp = [0, L[j + 6], L[j + 7]]; used = 7; }
       var row = {
         exp: iso(dm[1], dm[2], dm[3]), dte: +dte[1], type: type, vol: num(L[j]), vpc: num(L[j + 1]),
         oi: num(L[j + 2]), opc: num(L[j + 3]), iv: num(L[j + 4]),
@@ -115,7 +121,7 @@
       };
       if (row.vol == null || row.oi == null || row.iv == null) continue;
       out.rows.push(row);
-      i = j + 6;
+      i = j + used;
     }
 
     // 최소한의 검증 — 페이지 모양이 바뀌면 여기서 걸러 이전 값을 유지한다
@@ -125,7 +131,29 @@
     return out;
   }
 
-  var api = { parse: parse, htmlToText: htmlToText };
+  // 야후 차트 JSON(일봉 range=5d, 5분봉 range=1d&includePrePost)으로 전일비·시간외 보강 (실패해도 무시)
+  function nyDate(ts) { return new Date(ts * 1000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); }
+  function nyHour(ts) { return +new Date(ts * 1000).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false }) % 24; }
+  function series(j) {
+    var r = j && j.chart && j.chart.result && j.chart.result[0]; if (!r) return [];
+    var ts = r.timestamp || [], cl = (r.indicators && r.indicators.quote && r.indicators.quote[0] && r.indicators.quote[0].close) || [], o = [];
+    for (var i = 0; i < ts.length; i++) if (cl[i] != null && isFinite(cl[i])) o.push({ t: ts[i], c: cl[i] });
+    return o;
+  }
+  function enrichYahoo(d, daily, intra) {
+    try {
+      var D = series(daily), prev = null;
+      for (var i = D.length - 1; i >= 0; i--) if (nyDate(D[i].t) < d.asOf) { prev = D[i].c; break; }
+      if (prev && d.price > 0 && d.chg == null) { d.chg = Math.round((d.price - prev) * 100) / 100; d.chgPct = Math.round((d.price / prev - 1) * 10000) / 100; }
+      var I = series(intra), last = I[I.length - 1];
+      if (last && d.price > 0 && !d.ah && nyDate(last.t) === d.asOf && nyHour(last.t) >= 16 && Math.abs(last.c - d.price) > 0.004) {
+        d.ah = { p: Math.round(last.c * 100) / 100, c: Math.round((last.c - d.price) * 100) / 100, pct: Math.round((last.c / d.price - 1) * 10000) / 100, label: 'After hours' };
+      }
+    } catch (e) {}
+    return d;
+  }
+
+  var api = { parse: parse, htmlToText: htmlToText, enrichYahoo: enrichYahoo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.IBITParse = api;
 })(typeof window !== 'undefined' ? window : globalThis);

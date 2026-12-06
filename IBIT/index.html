@@ -112,7 +112,7 @@ a{color:#8fb6ff;text-decoration:none}a:hover{text-decoration:underline}
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function f0(n) { return n == null ? '-' : Math.round(n).toLocaleString('en-US'); }
   function f2(n) { return n == null ? '-' : (+n).toFixed(2); }
-  function sg(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(2); }
+  function sg(n) { if (n == null) return '-'; return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(2); }
   function cmp(n) { n = Math.abs(n); return n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + 'K' : String(Math.round(n)); }
   function cls(n) { return n > 0 ? 'up' : n < 0 ? 'dn' : ''; }
   function md(iso) { var p = iso.split('-'); var y = p[0]; return (+p[1]) + '/' + (+p[2]) + (D && y !== String(D.asOf).slice(0, 4) ? "'" + y.slice(2) : ''); }
@@ -140,7 +140,9 @@ a{color:#8fb6ff;text-decoration:none}a:hover{text-decoration:underline}
     }).then(function (h) {
       var d = IBITParse.parse(IBITParse.htmlToText(h));
       d.ts = new Date().toISOString(); d.src = 'live';
-      return d;
+      var Y = 'https://query1.finance.yahoo.com/v8/finance/chart/IBIT?';
+      function yj(q) { return fetch(WORKER + '?u=' + encodeURIComponent(Y + q), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+      return Promise.all([yj('range=10d&interval=1d'), yj('range=1d&interval=5m&includePrePost=true')]).then(function (a) { return IBITParse.enrichYahoo(d, a[0], a[1]); });
     });
   }
   function setMsg(t, kind) { var m = $('msg'); m.textContent = t || ''; m.className = 'note' + (kind ? ' ' + kind : ''); m.style.color = kind === 'err' ? '#ffb4b6' : kind === 'ok' ? 'var(--ok)' : ''; }
@@ -188,8 +190,8 @@ a{color:#8fb6ff;text-decoration:none}a:hover{text-decoration:underline}
     var pcV = d.v.call ? d.v.put / d.v.call : null, pcO = d.oi.call ? d.oi.put / d.oi.call : null;
     var em = emRow(d);
     var cards = [
-      ['IBIT 종가', '$' + f2(d.price), '<span class="' + cls(d.chg) + '">' + sg(d.chg) + ' (' + sg(d.chgPct) + '%)</span>'],
-      ['시간외', d.ah ? '$' + f2(d.ah.p) : '-', d.ah ? '<span class="' + cls(d.ah.c) + '">' + sg(d.ah.c) + ' (' + sg(d.ah.pct) + '%)</span>' : ''],
+      ['IBIT 종가', '$' + f2(d.price), d.chg != null ? '<span class="' + cls(d.chg) + '">' + sg(d.chg) + ' (' + sg(d.chgPct) + '%)</span>' : '전일비 정보 없음'],
+      ['시간외', d.ah ? '$' + f2(d.ah.p) : '-', d.ah && d.ah.c != null ? '<span class="' + cls(d.ah.c) + '">' + sg(d.ah.c) + ' (' + sg(d.ah.pct) + '%)</span>' : ''],
       ['IV (30일)', f2(d.iv) + '%', 'HV ' + f2(d.hv) + '% · IV/HV ' + (d.hv ? (d.iv / d.hv).toFixed(2) + '배' : '-')],
       ['IV Rank / Percentile', f0(d.ivRank) + ' / ' + f0(d.ivPct), d.ivLow && d.ivHigh ? '1년 ' + f2(d.ivLow.v) + '~' + f2(d.ivHigh.v) + '%' : ''],
       ['옵션 거래량', cmp(d.v.total), '평균 대비 ' + f0(d.v.vsAvg) + '%'],
@@ -214,11 +216,11 @@ a{color:#8fb6ff;text-decoration:none}a:hover{text-decoration:underline}
     var rows = d.rows, items = [], tags = [], bear = 0;
     var vsa = d.v.vsAvg;
     // 가격
-    var pr = '종가 $' + f2(d.price) + ' (' + sg(d.chgPct) + '%)';
+    var pr = '종가 $' + f2(d.price) + (d.chgPct != null ? ' (' + sg(d.chgPct) + '%)' : '');
     if (d.ah) pr += ', 시간외 $' + f2(d.ah.p) + ' (' + sg(d.ah.pct) + '%)';
     if (d.lo52 && d.price < d.lo52) { pr += ' — <b>52주 저가($' + f2(d.lo52) + ')를 하회</b>했고 고점($' + f2(d.hi52) + ') 대비 ' + sg((d.price / d.hi52 - 1) * 100) + '%'; bear++; tags.push('<span class="tag bad">52주 신저가</span>'); }
     else if (d.hi52) pr += ' — 52주 고점 대비 ' + sg((d.price / d.hi52 - 1) * 100) + '%';
-    if (d.chgPct <= -5) bear++;
+    if (d.chgPct != null && d.chgPct <= -5) bear++;
     items.push('<b>가격</b> ' + pr);
     // 거래량 심리
     var vt = '당일 거래량 풋/콜 <b>' + f2(pcV) + '</b> — ' + (pcV >= 1.3 ? '풋 쏠림(하락 베팅·헤지 수요)' : pcV <= 0.8 ? '콜 쏠림(상승 베팅)' : '비교적 균형');
@@ -451,7 +453,7 @@ a{color:#8fb6ff;text-decoration:none}a:hover{text-decoration:underline}
         return { kind: 'line', zero: pct, labels: lab(d), series: [{ n: 'Max Pain', c: COLOR.gold, v: d.rows.map(function (r) { return r.mp == null ? null : pct ? (r.mp / base - 1) * 100 : r.mp; }) }],
           ref: pct ? 0 : base, refLabel: '종가 $' + f2(base) + (pct ? ' (0%)' : ''), yfmt: pct ? function (v) { return (v > 0 ? '+' : '') + v.toFixed(0) + '%'; } : function (v) { return '$' + v.toFixed(0); } };
       },
-      wm: function (d) { return { t: '$' + f2(d.price), s: sg(d.chgPct) + '%', cls: cls(d.chgPct) }; },
+      wm: function (d) { return { t: '$' + f2(d.price), s: d.chgPct != null ? sg(d.chgPct) + '%' : '', cls: cls(d.chgPct) }; },
       tip: function (d, M, i) { var r = d.rows[i]; return '<b>' + esc(r.exp) + '</b> (' + r.dte + '일)<br>Max Pain $' + f2(r.mp) + '<br>종가 대비 <span class="' + cls(r.mpPct) + '">' + sg(r.mpPct) + '%</span>'; } }
   ];
 
