@@ -62,6 +62,12 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
 .rz{position:absolute;left:0;right:0;bottom:0;height:16px;z-index:6;cursor:ns-resize;text-align:center;line-height:12px;color:var(--mu);font-size:14px;letter-spacing:3px;background:linear-gradient(rgba(16,20,27,0),rgba(16,20,27,.9));touch-action:none;user-select:none;-webkit-user-select:none}
 .rz:hover{color:var(--gold)}
 .hid{display:none!important}
+.al{display:inline-flex;gap:4px;align-items:center;margin-left:6px}
+.al button,.al select{font-size:12px;padding:3px 8px}
+.al select{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:6px}
+#alBtn.on{background:var(--ok);border-color:var(--ok);color:#06210f}
+#alBtn.fire{background:var(--up);border-color:var(--up);color:#fff;animation:blink .6s infinite}
+@keyframes blink{50%{opacity:.45}}
 .charts.one{grid-template-columns:1fr}
 .gh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px}
 .gh h2{margin:0}
@@ -93,6 +99,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <h1>BP↔BTC 갭 아비트라지</h1>
     <span class="live" id="live">연결 중…</span>
     <span class="mu" id="upd"></span>
+    <span class="al"><button id="alBtn" title="거래 조건이 성립하면 알림음">🔔 Alert OFF</button><select id="alSnd" title="알림음 선택"></select><button id="alTest" title="미리 듣기">▶</button></span>
   </div>
 
   <div class="stats" id="stats"></div>
@@ -482,7 +489,7 @@ function condBox(title,cls,c,lim,qtyLabel,btcLabel,gapTxt){
     '<li class="mu">체결 가능 금액 <b>$'+esc(fmt(c.n,0))+'</b> (최대 $'+fmt(MAXUSD,0)+')</li></ul></div>';
 }
 function renderCond(){
-  var e=evalCond(),box=$('cond');
+  var e=evalCond(),box=$('cond');alertCheck(e);
   if(!e){box.innerHTML='<div class="mu">호가 불러오는 중…</div>';return}
   box.innerHTML=condBox('BP BUY · BTC SELL','buy',e.buy,0,'BP 매도호가 +1% 이내 누적','BTC 매수호가 −1% 이내 누적($)','GAP ≤ −'+TH+'%p (지금 '+pp(e.g)+')')+
     condBox('BP SELL · BTC BUY','sell',e.sell,0,'BP 매수호가 −1% 이내 누적','BTC 매도호가 +1% 이내 누적($)','GAP ≥ +'+TH+'%p (지금 '+pp(e.g)+')');
@@ -490,6 +497,40 @@ function renderCond(){
 function loadBooks(){
   return Promise.all(['BP_USDC','BTC_USDC'].map(function(k){return getJ(API+'/depth?symbol='+k).then(function(d){books[k]=normBook(d)})}))
     .then(function(){booksAt=Date.now();renderCond();liveCheck();renderStats()}).catch(function(){});
+}
+
+/* ---------- Alert: 거래 조건이 성립하면 알림음 (소리 5종 중 선택, 이 브라우저에 저장) ---------- */
+var AL=ld('arbp-alert')||{on:false,snd:0},alOn=!!AL.on,actx=null,alPrev={buy:false,sell:false},alLast=0;
+var SNDS=[
+  ['1 차임 (딩동)',function(t,o){tone(t,o,880,.0,.35,'sine');tone(t,o,660,.3,.5,'sine')}],
+  ['2 비프 3연타',function(t,o){[0,.22,.44].forEach(function(d){tone(t,o,1000,d,.14,'square',.12)})}],
+  ['3 사이렌',function(t,o){sweep(t,o,500,1100,0,.45);sweep(t,o,1100,500,.45,.45);sweep(t,o,500,1100,.9,.45)}],
+  ['4 코인 (띠링)',function(t,o){tone(t,o,988,0,.09,'square',.12);tone(t,o,1319,.09,.45,'square',.12)}],
+  ['5 알람시계',function(t,o){for(var i=0;i<8;i++)tone(t,o,2000,i*.16,.08,'square',.1)}]
+];
+function tone(t,o,f,d,len,type,vol){var g=t.createGain(),os=t.createOscillator();os.type=type||'sine';os.frequency.value=f;
+  var v=vol||.25,st=t.currentTime+d;g.gain.setValueAtTime(0.0001,st);g.gain.exponentialRampToValueAtTime(v,st+.02);g.gain.exponentialRampToValueAtTime(0.0001,st+len);
+  os.connect(g);g.connect(o);os.start(st);os.stop(st+len+.05)}
+function sweep(t,o,f1,f2,d,len){var g=t.createGain(),os=t.createOscillator();os.type='sawtooth';var st=t.currentTime+d;
+  os.frequency.setValueAtTime(f1,st);os.frequency.linearRampToValueAtTime(f2,st+len);g.gain.setValueAtTime(.12,st);g.gain.linearRampToValueAtTime(.0001,st+len);
+  os.connect(g);g.connect(o);os.start(st);os.stop(st+len+.05)}
+function playSnd(i){
+  try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();
+    (SNDS[i]||SNDS[0])[1](actx,actx.destination)}catch(e){}}
+var alSel=$('alSnd');SNDS.forEach(function(x,i){var op=document.createElement('option');op.value=i;op.textContent=x[0];alSel.appendChild(op)});
+alSel.value=String(AL.snd||0);
+function alSave(){sv('arbp-alert',{on:alOn,snd:+alSel.value})}
+function alPaint(){var b=$('alBtn');b.textContent='🔔 Alert '+(alOn?'ON':'OFF');b.className=alOn?'on':''}
+$('alBtn').onclick=function(){alOn=!alOn;alPaint();alSave();if(alOn)playSnd(+alSel.value)};
+alSel.onchange=function(){alSave();playSnd(+alSel.value)};
+$('alTest').onclick=function(){playSnd(+alSel.value)};
+document.addEventListener('pointerdown',function(){if(alOn&&actx&&actx.state==='suspended')actx.resume()},{passive:true});
+alPaint();
+function alertCheck(e){
+  if(!e||!alOn)return;
+  var nb=!!e.buy.go,ns=!!e.sell.go,now=Date.now(),fresh=(nb&&!alPrev.buy)||(ns&&!alPrev.sell);
+  if(fresh||((nb||ns)&&now-alLast>60000)){alLast=now;playSnd(+alSel.value);var b=$('alBtn');b.className='on fire';setTimeout(alPaint,5000)}
+  alPrev={buy:nb,sell:ns};
 }
 
 /* ---------- 이 기기에서 실시간으로 잡은 모의 체결 (페이지가 열려 있을 때만) ---------- */
@@ -583,7 +624,7 @@ reloadAll();
 gpanels.forEach(function(g){g.load()});
 loadPrev();setInterval(loadPrev,600000);
 loadH1();setInterval(function(){if(!document.hidden)loadH1()},60000);
-loadBooks();setInterval(function(){if(!document.hidden)loadBooks()},15000);
+loadBooks();setInterval(function(){if(!document.hidden||alOn)loadBooks()},15000);
 loadServer();setInterval(function(){if(!document.hidden)loadServer()},60000);
 setInterval(function(){if(!document.hidden){renderStats();renderTrades()}},5000);
 setInterval(function(){if(!document.hidden)gpanels.forEach(function(g){g.load()})},300000);
