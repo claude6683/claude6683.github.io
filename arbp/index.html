@@ -495,8 +495,8 @@ document.querySelectorAll('.rs').forEach(function(b){b.onclick=function(){var g=
 
 /* ---------- 호가·조건 판정 (서버 arbp.py 와 같은 규칙) ---------- */
 function normBook(d){
-  var a=(d.asks||[]).map(function(x){return [+x[0],+x[1]]}).sort(function(x,y){return x[0]-y[0]});
-  var b=(d.bids||[]).map(function(x){return [+x[0],+x[1]]}).sort(function(x,y){return y[0]-x[0]});
+  var a=(d.asks||[]).map(function(x){return [+x[0],+x[1]]}).filter(function(x){return isFinite(x[0])&&isFinite(x[1])}).sort(function(x,y){return x[0]-y[0]});
+  var b=(d.bids||[]).map(function(x){return [+x[0],+x[1]]}).filter(function(x){return isFinite(x[0])&&isFinite(x[1])}).sort(function(x,y){return y[0]-x[0]});
   var dec=0;(d.asks||[]).concat(d.bids||[]).forEach(function(x){var t=String(x[0]),i=t.indexOf('.');if(i>=0)dec=Math.max(dec,Math.min(8,t.length-i-1))});
   return {a:a,b:b,dec:dec};
 }
@@ -532,7 +532,7 @@ function renderCond(){
 /* ---------- 호가창 (BP_USDC, 현재가 ±1%) ---------- */
 function renderOB(){
   var bk=books.BP_USDC,A=$('oba'),B=$('obb'),M=$('obm');if(!bk||!A||!B||!M)return;
-  if(!bk.a.length||!bk.b.length){M.textContent='호가 없음';return}
+  if(!bk.a.length||!bk.b.length){A.innerHTML='';B.innerHTML='';M.textContent='호가 없음';return}
   var mid=(bk.a[0][0]+bk.b[0][0])/2,dec=bk.dec||4;
   var as=bk.a.filter(function(l){return l[0]<=mid*1.01}),bs=bk.b.filter(function(l){return l[0]>=mid*0.99});
   function rows(lv,cls){var tot=0,out=lv.map(function(l){tot+=l[1];return {p:l[0],s:l[1],t:tot}});return out}
