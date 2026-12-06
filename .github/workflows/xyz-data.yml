@@ -29,12 +29,6 @@ jobs:
       - name: IXIC
         continue-on-error: true
         run: python scripts/xyz_update_ixic.py
-      - name: KOSPI
-        continue-on-error: true
-        run: python scripts/xyz_update_kospi.py
-      - name: KOSPI 60m
-        continue-on-error: true
-        run: python scripts/xyz_update_kospi60.py
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"

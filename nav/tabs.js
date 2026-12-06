@@ -13,7 +13,6 @@
     ['/find/', 'Find','Find'],
     ['/upt/', 'UPT','UPT'],
     ['/nasdaq-alert/', 'N.Alert','N.Alert'],
-    ['/kospi-alert/', 'K.Alert','K.Alert'],
     ['/live/', 'T.View','T.View'],
     ['/x/', 'X','X']
   ];
