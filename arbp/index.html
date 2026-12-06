@@ -417,7 +417,7 @@ function GapPanel(i,cfg){
     bottomLineColor:DN,bottomFillColor1:'rgba(76,141,255,.04)',bottomFillColor2:'rgba(76,141,255,.28)',lineWidth:2,
     priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pp(v)}},
     autoscaleInfoProvider:function(orig){var r=orig();var lo=-6.5,hi=6.5;if(!r)return {priceRange:{minValue:lo,maxValue:hi}};r.priceRange.minValue=Math.min(r.priceRange.minValue,lo);r.priceRange.maxValue=Math.max(r.priceRange.maxValue,hi);return r}});
-  [[TH,'+'+TH+'%p · BP SELL·BTC BUY'],[-TH,'-'+TH+'%p · BP BUY·BTC SELL'],[0,'0']].forEach(function(l){
+  [[TH,''],[-TH,''],[0,'']].forEach(function(l){
     self.series.createPriceLine({price:l[0],color:l[0]?'#f2b84b':'#556178',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:l[1]})});
   new ResizeObserver(function(){self.chart.applyOptions({width:host.clientWidth,height:host.clientHeight})}).observe(host);
   this.chart.subscribeCrosshairMove(function(p){self.cross(p)});
