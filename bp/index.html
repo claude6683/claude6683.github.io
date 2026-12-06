@@ -40,6 +40,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .leg b{font-size:13px}
 .pw{position:absolute;right:70px;top:4px;z-index:4;pointer-events:none;font-size:clamp(20px,5.5vw,28px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-align:right;line-height:1.15;text-shadow:0 0 6px #10141b,0 0 6px #10141b;background:none}
 .lw{position:absolute;right:70px;bottom:32px;z-index:4;pointer-events:none;font-size:clamp(10px,2.75vw,14px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-align:right;line-height:1.15;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
+.lh{position:absolute;left:54px;bottom:32px;z-index:4;pointer-events:none;font-size:clamp(10px,2.75vw,14px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-align:left;line-height:1.15;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
 .lw small{display:block;font-size:11px;font-weight:600;color:var(--mu);line-height:1.2}
 .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mu);z-index:2;pointer-events:none;text-align:center;padding:12px}
 table{width:100%;border-collapse:collapse;font-size:13px}
@@ -84,10 +85,10 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
       <button id="reset">초기화</button>
     </div>
     <div class="charts">
-      <div class="cp" id="cp0"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="lw"></div><div class="cmsg">불러오는 중…</div></div>
-      <div class="cp" id="cp1"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="lw"></div><div class="cmsg">불러오는 중…</div></div>
-      <div class="cp" id="cp2"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="lw"></div><div class="cmsg">불러오는 중…</div></div>
-      <div class="cp" id="cp3"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="lw"></div><div class="cmsg">불러오는 중…</div></div>
+      <div class="cp" id="cp0"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="lw"></div><div class="lh"></div><div class="cmsg">불러오는 중…</div></div>
+      <div class="cp" id="cp1"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="lw"></div><div class="lh"></div><div class="cmsg">불러오는 중…</div></div>
+      <div class="cp" id="cp2"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="lw"></div><div class="lh"></div><div class="cmsg">불러오는 중…</div></div>
+      <div class="cp" id="cp3"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="lw"></div><div class="lh"></div><div class="cmsg">불러오는 중…</div></div>
     </div>
     <p class="note">기본은 가격 모드, [%]는 불러온 시점 가격 대비 변화율. 휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 시간은 KST. 시세 출처: Backpack Exchange (BP_USDC · BTC_USDC · ETH_USDC, USDC≈USD), Hyperliquid (xyz:XYZ100 = 나스닥100 퍼프).</p>
   </div>
@@ -212,7 +213,7 @@ var panels=[],prevC={};   // 전일 종가(당일 등락률 기준)
 function Panel(i,sym){
   var self=this, root=$('cp'+i), host=root.querySelector('.host');
   this.i=i;this.sym=sym;this.bars=[];this.base=null;this.draws=ld('bp-draw-v1-'+sym.k)||[];this.meas=null;this.root=root;
-  this.ov=root.querySelector('canvas');this.leg=root.querySelector('.leg');this.pw=root.querySelector('.pw');this.lw=root.querySelector('.lw');this.msg=root.querySelector('.cmsg');
+  this.ov=root.querySelector('canvas');this.leg=root.querySelector('.leg');this.pw=root.querySelector('.pw');this.lw=root.querySelector('.lw');this.lh=root.querySelector('.lh');this.msg=root.querySelector('.cmsg');
   var LW=window.LightweightCharts;
   this.chart=LW.createChart(host,{width:host.clientWidth||300,height:host.clientHeight||300,
     layout:{background:{color:'#171d27'},textColor:'#8793a6',fontSize:11},
@@ -244,7 +245,7 @@ Panel.prototype.render=function(){
 Panel.prototype.price=function(){
   var l=this.bars[this.bars.length-1];if(!l)return;var qq=q[this.sym.k],r=prevC[this.sym.k],pct=r>0?(l.close/r-1)*100:null,
     up=pct!=null?pct>=0:((qq&&qq.o>0)?l.close>=qq.o:l.close>=l.open);
-  this.pw.innerHTML=esc(fmt(l.close,this.sym.dec))+(pct==null?'':'<div style="font-size:50%;font-weight:700">'+esc(pc(pct))+'</div>');this.pw.style.color=up?UP:DN;this.lowW(l.close)};
+  this.pw.innerHTML=esc(fmt(l.close,this.sym.dec))+(pct==null?'':'<div style="font-size:50%;font-weight:700">'+esc(pc(pct))+'</div>');this.pw.style.color=up?UP:DN;this.lowW(l.close);this.highW(l.close)};
 Panel.prototype.lowX=function(p,k){var lo=low1m[k];if(!(lo>0)||!(p>0))return null;if(p<lo)lo=p;return (p/lo-1)*100};
 Panel.prototype.lowW=function(p){ // 1개월(30일봉) 저점 대비 상승률 (BTC·ETH는 BP 대비 차이 병기)
   var k=this.sym.k,x=this.lowX(p,k);if(x==null){this.lw.innerHTML='';return}
@@ -254,6 +255,15 @@ Panel.prototype.lowW=function(p){ // 1개월(30일봉) 저점 대비 상승률 (
     if(bx!=null){var d=x-bx;h+=' <span style="color:'+(d>=0?UP:DN)+'">( '+esc(sg(d))+' )</span>'}}
   this.lw.innerHTML=h;this.lw.style.color=x>=0?UP:DN;
   if(k==='BP_USDC'&&!this.inLw){this.inLw=1;panels.forEach(function(q2){if(q2!==this&&(q2.sym.k==='BTC_USDC'||q2.sym.k==='ETH_USDC')&&q2.bars.length)q2.lowW(q2.bars[q2.bars.length-1].close)},this);this.inLw=0}};
+Panel.prototype.highX=function(p,k){var hi=high2w[k];if(!(hi>0)||!(p>0))return null;if(p>hi)hi=p;return (p/hi-1)*100};
+Panel.prototype.highW=function(p){ // 2주(14일봉) 고점 대비 하락률 (BTC·ETH는 BP 대비 차이 병기)
+  var k=this.sym.k,x=this.highX(p,k);if(x==null){this.lh.innerHTML='';return}
+  function sg(v){return (v>0?'+':'')+v.toFixed(1)+'%'}
+  var h=esc(sg(x));
+  if(k==='BTC_USDC'||k==='ETH_USDC'){var bp=panels[0],bl=bp&&bp.bars&&bp.bars.length?bp.bars[bp.bars.length-1].close:null,bx=bl?this.highX(bl,'BP_USDC'):null;
+    if(bx!=null){var d=x-bx;h+=' <span style="color:'+(d>=0?UP:DN)+'">( '+esc(sg(d))+' )</span>'}}
+  this.lh.innerHTML=h;this.lh.style.color=x>=0?UP:DN;
+  if(k==='BP_USDC'&&!this.inLh){this.inLh=1;panels.forEach(function(q2){if(q2!==this&&(q2.sym.k==='BTC_USDC'||q2.sym.k==='ETH_USDC')&&q2.bars.length)q2.highW(q2.bars[q2.bars.length-1].close)},this);this.inLh=0}};
 Panel.prototype.legend=function(b){
   if(!b)return;var c=this.inv(this.disp(b.close)),r=(b.close/this.base-1)*100,cls=r>=0?'up':'dn';
   this.leg.innerHTML='<b>'+esc(this.sym.name)+'</b> <span class="mu">'+esc(state.tf)+' · '+esc(kst(b.time))+'</span>'+
@@ -446,13 +456,13 @@ function loadPrev(){
       :getJ('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-5*86400)).then(function(j){return j.length>=2?+j[j.length-2].close:null});
     return p.then(function(v){if(v>0)prevC[s.k]=v}).catch(function(){})})).then(function(){panels.forEach(function(p){p.price()})});
 }
-var low1m={};   // 종목별 최근 1개월(30일봉) 저점
+var low1m={},high2w={};   // 종목별 최근 1개월(30일봉) 저점 / 최근 2주(14일봉) 고점
 function loadLow1m(){
   return Promise.all(SYMS.map(function(s){
     var p=s.src==='hl'
-      ?fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:s.k,interval:'1d',startTime:Date.now()-40*864e5,endTime:Date.now()}})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){return j.map(function(x){return +x.l})})
-      :getJ('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-40*86400)).then(function(j){return j.map(function(x){return +x.low})});
-    return p.then(function(a){a=a.slice(-30).filter(function(v){return isFinite(v)&&v>0});if(a.length)low1m[s.k]=Math.min.apply(null,a)}).catch(function(){})})).then(function(){panels.forEach(function(p){p.price()})});
+      ?fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:s.k,interval:'1d',startTime:Date.now()-40*864e5,endTime:Date.now()}})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){return j.map(function(x){return {l:+x.l,h:+x.h}})})
+      :getJ('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-40*86400)).then(function(j){return j.map(function(x){return {l:+x.low,h:+x.high}})});
+    return p.then(function(a){var l=a.slice(-30).map(function(x){return x.l}).filter(function(v){return isFinite(v)&&v>0}),h=a.slice(-14).map(function(x){return x.h}).filter(function(v){return isFinite(v)&&v>0});if(l.length)low1m[s.k]=Math.min.apply(null,l);if(h.length)high2w[s.k]=Math.max.apply(null,h)}).catch(function(){})})).then(function(){panels.forEach(function(p){p.price()})});
 }
 var btcAth=null,btcAtl=null;
 function loadBtcAth(){ // BTC 전체 기간 고점(하이퍼리퀴드 일봉, 약 4년)
