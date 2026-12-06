@@ -32,3 +32,8 @@ jobs:
           git add dash.json
           git commit -qm "dash"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" dash
+      - name: ARBP 모의 아비트라지 기록 (실패해도 대시보드에 영향 없음)
+        continue-on-error: true
+        run: bash scripts/arbp_run.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

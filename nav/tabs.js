@@ -9,6 +9,7 @@
     ['/ai/', 'AI','AI'],
     ['/bp/', 'BP','BP'],
     ['/BPUSD/', 'BPUSD','BPD'],
+    ['/arbp/', 'ARBP','ARBP'],
     ['/bth/', 'BTH','BTH'],
     ['/find/', 'Find','Find'],
     ['/upt/', 'UPT','UPT'],
