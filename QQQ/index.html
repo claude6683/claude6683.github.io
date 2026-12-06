@@ -149,7 +149,7 @@ details.pro>summary{font-size:15px;font-weight:700}
     </div>
   </div>
 
-  <details class="pro" id="pro"><summary>🔬 어른용 자세히 보기 (가격대 지도·숫자·차트·표) ▾</summary>
+  <details class="pro" id="pro"><summary>🔬 어른용 자세히 보기 (가격대 지도는 QQQM, 아래 숫자·차트·표는 QQQ 달러) ▾</summary>
   <div class="sec">
     <div class="tb" style="margin-top:0"><h2 style="margin:0">🗺️ 가격대 지도 — 어느 가격에 몰렸나</h2><span class="sp"></span><span id="mapBtns"></span><button id="mapHide">숨기기</button></div>
     <div class="note" id="mapNote">왼쪽 파랑 = 풋(이 가격 아래로 떨어질까 봐 산 보험) · 오른쪽 빨강 = 콜(이 가격 위로 오를 거라 산 베팅) · 노란 점선 = 지금 QQQM 가격 · 가운데 숫자 = QQQM 가격</div>
@@ -263,7 +263,7 @@ details.pro>summary{font-size:15px;font-weight:700}
     try {
       var d = IBITParse.parse(t);
       d.ts = new Date().toISOString(); d.src = 'manual';
-      var prev = D; D = null; if (prev && prev.strikes) { d.strikes = prev.strikes; d.strikesOld = true; } adopt(d, true);
+      var prev = D; D = null; if (prev && prev.strikes) { d.strikes = prev.strikes; d.strikesOld = true; } if (prev && prev.subClose) { d.sub = prev.sub; d.subClose = prev.subClose * d.price / prev.price; } adopt(d, true);
       pm.textContent = '반영됨'; pm.className = 'msg ok';
       $('pta').value = ''; $('pbox').classList.remove('on');
       setMsg('붙여넣은 데이터로 분석함', 'ok');
@@ -676,8 +676,8 @@ details.pro>summary{font-size:15px;font-weight:700}
       var r = x.r, sp = split(r.oi, r.opc), pp = r.oi ? sp[0] / r.oi * 100 : 50, big = r === biggest;
       var bd = x.k === 'put' ? '<span class="bd put">☂️ 조심</span>' : '<span class="bd call">🎈 기대</span>';
       var why = x.k === 'put'
-        ? (x.w === 'flow' ? '어제 우산이 풍선보다 <b>' + r.vpc.toFixed(1) + '배</b> 많이 팔렸어요' : '우산이 이미 풍선보다 <b>' + r.opc.toFixed(1) + '배</b> 쌓여 있어요')
-        : (x.w === 'flow' ? '어제 풍선이 우산보다 <b>' + (1 / r.vpc).toFixed(1) + '배</b> 많이 팔렸어요' : '풍선이 이미 우산보다 <b>' + (1 / r.opc).toFixed(1) + '배</b> 쌓여 있어요');
+        ? (x.w === 'flow' ? '마지막 거래일에 우산이 풍선보다 <b>' + r.vpc.toFixed(1) + '배</b> 많이 팔렸어요' : '우산이 이미 풍선보다 <b>' + r.opc.toFixed(1) + '배</b> 쌓여 있어요')
+        : (x.w === 'flow' ? '마지막 거래일에 풍선이 우산보다 <b>' + (1 / r.vpc).toFixed(1) + '배</b> 많이 팔렸어요' : '풍선이 이미 우산보다 <b>' + (1 / r.opc).toFixed(1) + '배</b> 쌓여 있어요');
       return '<div class="day ' + x.k + (big ? ' big' : '') + '"><span class="dt">' + sday(r.exp) + '</span><span class="dd">' + dn(x.n) + '</span><br>' + bd + (big ? ' <span class="bd mix">🎁 제일 큰 날</span>' : '') +
         '<p style="font-size:15px">' + why + '</p>' + (x.z === 2 ? '<p>약속이 아주 많이 끝나는 <b>큰 날</b>이에요</p>' : '') +
         '<div class="pcbar"><div class="p" style="width:' + pp.toFixed(1) + '%"></div><div class="c" style="flex:1"></div></div><p class="mu" style="font-size:12px">☂️ ' + pp.toFixed(0) + '% : 🎈 ' + (100 - pp).toFixed(0) + '%</p></div>';
