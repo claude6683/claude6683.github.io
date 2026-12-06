@@ -39,7 +39,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .leg{position:absolute;left:8px;top:6px;z-index:4;pointer-events:none;font-size:12px;line-height:1.45;max-width:calc(100% - 80px);text-shadow:0 0 4px #10141b,0 0 4px #10141b}
 .leg b{font-size:13px}
 .pw{position:absolute;right:70px;top:4px;z-index:4;pointer-events:none;font-size:clamp(20px,5.5vw,28px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-align:right;line-height:1.15;text-shadow:0 0 6px #10141b,0 0 6px #10141b;background:none}
-.lw{position:absolute;right:70px;bottom:32px;z-index:4;pointer-events:none;font-size:clamp(20px,5.5vw,28px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-align:right;line-height:1.15;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
+.lw{position:absolute;right:70px;bottom:32px;z-index:4;pointer-events:none;font-size:clamp(10px,2.75vw,14px);font-weight:700;font-variant-numeric:tabular-nums;opacity:.78;text-align:right;line-height:1.15;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
 .lw small{display:block;font-size:11px;font-weight:600;color:var(--mu);line-height:1.2}
 .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mu);z-index:2;pointer-events:none;text-align:center;padding:12px}
 table{width:100%;border-collapse:collapse;font-size:13px}
@@ -248,7 +248,7 @@ Panel.prototype.price=function(){
 Panel.prototype.lowW=function(p){ // 1개월(30일봉) 저점 대비 상승률
   var lo=low1m[this.sym.k];if(!(lo>0)||!(p>0)){this.lw.innerHTML='';return}
   if(p<lo)lo=p;var x=(p/lo-1)*100;
-  this.lw.innerHTML='<small>1M 저점 대비</small>'+esc(pc(x));this.lw.style.color=x>=0?UP:DN};
+  this.lw.innerHTML=esc((x>0?'+':'')+x.toFixed(1)+'%');this.lw.style.color=x>=0?UP:DN};
 Panel.prototype.legend=function(b){
   if(!b)return;var c=this.inv(this.disp(b.close)),r=(b.close/this.base-1)*100,cls=r>=0?'up':'dn';
   this.leg.innerHTML='<b>'+esc(this.sym.name)+'</b> <span class="mu">'+esc(state.tf)+' · '+esc(kst(b.time))+'</span>'+
