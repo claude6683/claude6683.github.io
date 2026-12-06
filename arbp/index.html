@@ -500,7 +500,7 @@ function loadBooks(){
 }
 
 /* ---------- Alert: 거래 조건이 성립하면 알림음 (소리 5종 중 선택, 이 브라우저에 저장) ---------- */
-var AL=ld('arbp-alert')||{on:false,snd:0},alOn=!!AL.on,actx=null,alPrev={buy:false,sell:false},alLast=0;
+var AL=ld('arbp-alert')||{on:false,snd:2},alOn=!!AL.on,actx=null,alPrev={buy:false,sell:false},alLast=0;
 var SNDS=[
   ['1 차임 (딩동)',function(t,o){tone(t,o,880,.0,.35,'sine');tone(t,o,660,.3,.5,'sine')}],
   ['2 비프 3연타',function(t,o){[0,.22,.44].forEach(function(d){tone(t,o,1000,d,.14,'square',.12)})}],
@@ -529,7 +529,7 @@ alPaint();
 function alertCheck(e){
   if(!e||!alOn)return;
   var nb=!!e.buy.go,ns=!!e.sell.go,now=Date.now(),fresh=(nb&&!alPrev.buy)||(ns&&!alPrev.sell);
-  if(fresh||((nb||ns)&&now-alLast>60000)){alLast=now;playSnd(+alSel.value);var b=$('alBtn');b.className='on fire';setTimeout(alPaint,5000)}
+  if(fresh){alLast=now;playSnd(+alSel.value);var b=$('alBtn');b.className='on fire';setTimeout(alPaint,5000)}
   alPrev={buy:nb,sell:ns};
 }
 
