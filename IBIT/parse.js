@@ -153,7 +153,31 @@
     return d;
   }
 
-  var api = { parse: parse, htmlToText: htmlToText, enrichYahoo: enrichYahoo };
+  // optioncharts.io/options/IBIT/open-interest?expiration_dates=all 의 HTML → { '2026-12-18': [[행사가, 콜OI, 풋OI], ...] }
+  function parseStrikes(html) {
+    var m = /var chart_data = (\{[\s\S]*?\});\s*\n/.exec(String(html));
+    if (!m) return null;
+    var o; try { o = JSON.parse(m[1]); } catch (e) { return null; }
+    var map = {}, out = {}, n = 0;
+    Object.keys(o).forEach(function (k) {
+      var km = /^(\d{4}-\d{2}-\d{2}):\w+:(calls|puts)$/.exec(k);
+      if (!km || !Array.isArray(o[k])) return;
+      var ex = map[km[1]] || (map[km[1]] = {}), col = km[2] === 'calls' ? 0 : 1;
+      o[k].forEach(function (e) {
+        var st = Number(e && e.strike), oi = Number(e && e.open_interest);
+        if (!(st > 0 && st < 100000) || !(oi >= 0 && oi < 1e9)) return;
+        var c = ex[st] || (ex[st] = [0, 0]); c[col] += oi;
+      });
+    });
+    Object.keys(map).sort().forEach(function (ex) {
+      var rows = Object.keys(map[ex]).map(Number).sort(function (a, b) { return a - b; })
+        .map(function (st) { return [st, map[ex][st][0], map[ex][st][1]]; }).filter(function (r) { return r[1] + r[2] > 0; });
+      if (rows.length) { out[ex] = rows; n++; }
+    });
+    return n ? out : null;
+  }
+
+  var api = { parse: parse, htmlToText: htmlToText, enrichYahoo: enrichYahoo, parseStrikes: parseStrikes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.IBITParse = api;
 })(typeof window !== 'undefined' ? window : globalThis);
