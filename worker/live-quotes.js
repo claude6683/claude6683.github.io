@@ -9,7 +9,7 @@ const ALLOW = {
   "api.binance.com": ["/api/v3/klines"],
   "api.hyperliquid.xyz": ["/info"],
   "api.backpack.exchange": ["/api/v1/klines", "/api/v1/ticker", "/api/v1/depth"],
-  "optioncharts.io": ["/options/IBIT"],   // IBIT 탭 업데이트 버튼 (옵션 요약 HTML)
+  "optioncharts.io": ["/options/IBIT", "/options/QQQ"],   // IBIT·QQQ 탭 업데이트 버튼 (옵션 요약 HTML)
 };
 const UA = { "user-agent": "Mozilla/5.0 (compatible; LiveShow/1.0)" };
 
