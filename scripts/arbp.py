@@ -89,7 +89,7 @@ def decide(gap, st, bp_asks, bp_bids, btc_asks, btc_bids, now):
                 tpx, tq, tc = fill(tb, n)
                 trade = {"dir": "BUY_BP", "bp_px": bpx, "bp_qty": bq, "btc_px": tpx, "btc_qty": tq, "usd": n}
                 armed["buy"] = False
-    elif gap >= TH_UP and armed["sell"]:          # BP 비싸다 → BP SELL · BTC BUY
+    elif gap >= TH_UP and armed["sell"]:      # BP 비싸다 → BP SELL · BTC BUY
         if qty_sum(bb) >= MIN_BP:
             n = min(MAX_USD, usd_sum(bb), usd_sum(ta))
             if n > 0:
