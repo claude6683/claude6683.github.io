@@ -116,7 +116,7 @@ details.pro>summary{font-size:15px;font-weight:700}
   </div>
 
   <div class="sec">
-    <h2>📅 만기일 달력 — 이 날짜들을 보세요</h2>
+    <h2>📅 만기일 달력 — 100일 안 큰 만기</h2>
     <div class="legend"><span><i style="background:var(--dn)"></i>풋 = 떨어질 때 대비(보험) → <b style="color:#8fb6ff">조심</b></span><span><i style="background:var(--up)"></i>콜 = 오를 거라 베팅 → <b style="color:#ff8f92">주목</b></span><span>막대 = 그날 끝나는 계약의 풋:콜 비율</span></div>
     <div class="days" id="days"></div>
     <details class="more" id="moreDays"><summary>작은 만기 더 보기 ▾</summary><div class="days" id="days2" style="margin-top:8px"></div></details>
@@ -545,11 +545,11 @@ details.pro>summary{font-size:15px;font-weight:700}
   function usd(v) { return '$' + (v % 1 ? v.toFixed(1) : v.toFixed(0)); }
   function ratio(a, b) { if (!b) return '-'; var r = a / b; return r >= 1 ? r.toFixed(1) + '배' : '1/' + (1 / r).toFixed(1); }
   // 만기별 성격: 풋 몰림 / 콜 몰림 / 비슷
-  function kindOf(r, d) {
-    var vs = r.vol / d.v.total, os = r.oi / d.oi.total, s = 0;
-    if (r.vpc != null && vs >= 0.01) s += r.vpc >= 1.5 ? 2 : r.vpc >= 1.2 ? 1 : r.vpc <= 0.67 ? -2 : r.vpc <= 0.85 ? -1 : 0;
-    if (r.opc != null && os >= 0.01) s += r.opc >= 1.5 ? 2 : r.opc >= 1.2 ? 1 : r.opc <= 0.67 ? -2 : r.opc <= 0.85 ? -1 : 0;
-    return s >= 2 ? 'put' : s <= -2 ? 'call' : 'mix';
+  function kindOf(r, d) { // 'put'|'call'|'mix' + why: 'flow'(오늘 새로) | 'stock'(쌓여 있음)
+    var vs = r.vol / d.v.total, os = r.oi / d.oi.total;
+    if (r.vpc != null && vs >= 0.01) { if (r.vpc >= 1.5) return { k: 'put', w: 'flow' }; if (r.vpc <= 0.67) return { k: 'call', w: 'flow' }; }
+    if (r.opc != null && os >= 0.01) { if (r.opc >= 2) return { k: 'put', w: 'stock' }; if (r.opc <= 0.5) return { k: 'call', w: 'stock' }; }
+    return { k: 'mix', w: '' };
   }
   function sizeOf(r, d) { var os = r.oi / d.oi.total, vs = r.vol / d.v.total; return os >= 0.05 || vs >= 0.08 ? 2 : os >= 0.015 || vs >= 0.03 ? 1 : 0; }
   function topStrikes(rows, col, n, filt) { return rows.filter(filt || function () { return true; }).slice().sort(function (a, b) { return b[col] - a[col]; }).slice(0, n).filter(function (r) { return r[col] > 0; }); }
@@ -581,21 +581,23 @@ details.pro>summary{font-size:15px;font-weight:700}
     var K = [];
     K.push(pcV == null ? '오늘 풋/콜 비율 정보가 없어요.' : pcV >= 1.3 ? '🛡️ 오늘 <b>풋(하락 대비)이 콜보다 ' + ratio(d.v.put, d.v.call) + '</b> 많이 거래됐어요 → <b class="dn">조심 모드</b>' :
       pcV <= 0.8 ? '🚀 오늘 <b>콜(상승 베팅)이 풋보다 ' + ratio(d.v.call, d.v.put) + '</b> 많이 거래됐어요 → <b class="up">주목 모드</b>' : '⚖️ 오늘 풋과 콜 거래가 비슷해요 → 방향 신호 약함');
-    var ks = rows.map(function (r) { return { r: r, k: kindOf(r, d), z: sizeOf(r, d) }; });
-    var putStart = ks.filter(function (x) { return x.k === 'put' && x.z >= 1; });
-    var bigPut = putStart.filter(function (x) { return x.z === 2; });
-    if (putStart.length) {
-      var first = (bigPut[0] || putStart[0]).r;
-      K.push('📅 <b class="dn">' + kday(first.exp) + ' 만기부터</b> 풋이 집중적으로 몰려 있어요 (' + dtxt(dleft(first.exp)) + ') → 이 날짜 전후로 <b>조심</b>' +
-        (putStart.length > 1 ? '<br><span class="mu">풋 몰린 만기: ' + putStart.slice(0, 6).map(function (x) { return md(x.r.exp); }).join(' · ') + '</span>' : ''));
+    var ks = rows.map(function (r) { var o = kindOf(r, d); return { r: r, k: o.k, w: o.w, z: sizeOf(r, d), n: dleft(r.exp) }; });
+    var putFlow = ks.filter(function (x) { return x.k === 'put' && x.w === 'flow' && x.z >= 1 && x.n <= 200; });
+    if (putFlow.length) {
+      var top = putFlow.slice().sort(function (a, b) { return b.r.vol * b.r.vpc / (1 + b.r.vpc) - a.r.vol * a.r.vpc / (1 + a.r.vpc); })[0];
+      K.push('📅 <b class="dn">풋이 몰려오는 날짜</b>: ' + putFlow.slice(0, 6).map(function (x) { return '<b>' + md(x.r.exp) + '</b>(' + dtxt(x.n) + ', 풋 ' + x.r.vpc.toFixed(1) + '배)'; }).join(' → ') +
+        '<br>👉 가장 크게 몰린 날: <b class="dn">' + kday(top.r.exp) + '</b> — 이 날짜 전후로 <b>조심</b>');
     }
-    var callDays = ks.filter(function (x) { return x.k === 'call' && x.z >= 1; });
-    if (callDays.length) K.push('👀 <b class="up">콜이 몰린 만기: ' + callDays.slice(0, 5).map(function (x) { return md(x.r.exp); }).join(' · ') + '</b> → 오를 거라 보는 돈이 모인 날, <b>자세히 보기</b>');
+    var putStock = ks.filter(function (x) { return x.k === 'put' && x.w === 'stock' && x.z >= 1 && x.n <= 200; });
+    if (putStock.length) K.push('🧊 <b class="dn">풋이 이미 잔뜩 쌓여 있는 날짜</b>: ' + putStock.map(function (x) { return '<b>' + md(x.r.exp) + '</b>(풋이 콜의 ' + x.r.opc.toFixed(1) + '배)'; }).join(' · ') + ' → 이날 만기 근처 하락 압력 주의');
+    var callDays = ks.filter(function (x) { return x.k === 'call' && x.z >= 1 && x.n <= 200; });
+    K.push(callDays.length ? '👀 <b class="up">콜이 몰린 날짜</b>: ' + callDays.slice(0, 5).map(function (x) { return '<b>' + md(x.r.exp) + '</b>(' + dtxt(x.n) + ')'; }).join(' · ') + ' → 오를 거라 보는 돈이 모인 날, <b>자세히 보기</b>'
+      : '👀 반년 안에 <b>콜이 뚜렷하게 몰린 날짜는 없어요</b> → 지금은 상승 베팅이 약함');
     var biggest = rows.slice().sort(function (a, b) { return b.oi - a.oi; })[0];
     if (biggest) K.push('📌 계약이 가장 많이 끝나는 날: <b>' + kday(biggest.exp) + '</b> (' + dtxt(dleft(biggest.exp)) + ', 전체의 ' + (biggest.oi / d.oi.total * 100).toFixed(0) + '%) → 이날 앞뒤로 출렁임 주의');
     var ag = aggStrikes(d, 45);
     if (ag.length) {
-      var pw = topStrikes(ag, 2, 1, function (x) { return x[0] <= px * 1.03; })[0], cw = topStrikes(ag, 1, 1, function (x) { return x[0] >= px * 0.97; })[0];
+      var pw = topStrikes(ag, 2, 1, function (x) { return x[0] <= px * 1.03 && x[0] >= px * 0.6; })[0], cw = topStrikes(ag, 1, 1, function (x) { return x[0] >= px * 0.97 && x[0] <= px * 1.5; })[0];
       if (pw) K.push('🧱 아래쪽: <b class="dn">' + usd(pw[0]) + '</b>에 풋이 가장 많아요 (한 달 안 만기 합계 ' + cmp(pw[2]) + '계약) → 여기 깨지면 하락이 빨라질 수 있는 자리');
       if (cw) K.push('🎯 위쪽: <b class="up">' + usd(cw[0]) + '</b>에 콜이 가장 많아요 (' + cmp(cw[1]) + '계약) → 오르면 여기서 막히거나 뚫리면 탄력 받기 쉬운 자리');
     }
@@ -607,22 +609,22 @@ details.pro>summary{font-size:15px;font-weight:700}
     // ③ 만기일 달력
     function card(x) {
       var r = x.r, n = dleft(r.exp), sp = split(r.oi, r.opc), pp = r.oi ? sp[0] / r.oi * 100 : 50;
-      var bd = x.k === 'put' ? '<span class="bd put">🛡️ 풋 몰림 → 조심</span>' : x.k === 'call' ? '<span class="bd call">🚀 콜 몰림 → 주목</span>' : '<span class="bd mix">⚖️ 비슷</span>';
+      var bd = x.k === 'put' ? '<span class="bd put">🛡️ ' + (x.w === 'flow' ? '오늘 풋 몰림' : '풋 쌓여 있음') + ' → 조심</span>' : x.k === 'call' ? '<span class="bd call">🚀 ' + (x.w === 'flow' ? '오늘 콜 몰림' : '콜 쌓여 있음') + ' → 주목</span>' : '<span class="bd mix">⚖️ 비슷 (방향 약함)</span>';
       var h = '<div class="day ' + x.k + (x.z === 2 ? ' big' : '') + '"><span class="dt">' + kday(r.exp) + '</span><span class="dd">' + dtxt(n) + (r.type === 'monthly' ? ' · 월물(큰 만기)' : '') + '</span><br>' + bd +
         '<p>전체 계약의 <b>' + (r.oi / d.oi.total * 100).toFixed(1) + '%</b>가 이날 끝나요' + (x.z === 2 ? ' — <b>큰 만기</b>' : '') + '</p>' +
-        '<p>오늘 새로 거래: 풋이 콜의 <b>' + (r.vpc != null ? (r.vpc >= 1 ? r.vpc.toFixed(1) + '배' : '1/' + (1 / r.vpc).toFixed(1)) : '-') + '</b> (' + cmp(r.vol) + '계약)</p>';
+        '<p>오늘 새로 들어온 돈: 풋이 콜의 <b>' + (r.vpc != null ? (r.vpc >= 1 ? r.vpc.toFixed(1) + '배' : '1/' + (1 / r.vpc).toFixed(1)) : '-') + '</b> (' + cmp(r.vol) + '계약)</p>';
       var S = d.strikes && d.strikes[r.exp];
       if (S) {
         var tp = topStrikes(S, 2, 2), tc = topStrikes(S, 1, 2);
         if (tp.length) h += '<p>풋 많은 가격: <b class="dn">' + tp.map(function (y) { return usd(y[0]); }).join(' · ') + '</b> &nbsp; 콜 많은 가격: <b class="up">' + tc.map(function (y) { return usd(y[0]); }).join(' · ') + '</b></p>';
       }
-      return h + '<div class="pcbar"><div class="p" style="width:' + pp.toFixed(1) + '%"></div><div class="c" style="flex:1"></div></div><p class="mu" style="font-size:11px">풋 ' + pp.toFixed(0) + '% : 콜 ' + (100 - pp).toFixed(0) + '%</p></div>';
+      return h + '<div class="pcbar"><div class="p" style="width:' + pp.toFixed(1) + '%"></div><div class="c" style="flex:1"></div></div><p class="mu" style="font-size:11px">쌓여 있는 계약 — 풋 ' + pp.toFixed(0) + '% : 콜 ' + (100 - pp).toFixed(0) + '%</p></div>';
     }
-    var main = ks.filter(function (x) { return x.z >= 1; }), rest = ks.filter(function (x) { return x.z < 1; });
+    var main = ks.filter(function (x) { return x.z >= 1 && x.n <= 100; }), rest = ks.filter(function (x) { return !(x.z >= 1 && x.n <= 100); });
     $('days').innerHTML = main.map(card).join('') || '<div class="note">큰 만기가 없어요.</div>';
     $('days2').innerHTML = rest.map(card).join('');
     $('moreDays').style.display = rest.length ? '' : 'none';
-    $('moreDays').querySelector('summary').textContent = '작은 만기 ' + rest.length + '개 더 보기 ▾';
+    $('moreDays').querySelector('summary').textContent = '나머지 만기 ' + rest.length + '개 더 보기 (작거나 100일 넘게 남은 것) ▾';
     MAP.draw();
   }
 
@@ -656,12 +658,12 @@ details.pro>summary{font-size:15px;font-weight:700}
       pwEl.className = 'pw ' + cls(D.ah ? D.ah.pct : D.chgPct);
       if (!data.length) { ctx.fillStyle = '#8793a6'; ctx.textAlign = 'center'; ctx.fillText('가격대 데이터가 아직 없어요 — [↻ 업데이트]를 눌러 주세요', W / 2, Hh / 2); geo = null; return; }
       clampV();
-      var T = 46, B = 22, mid = W / 2, lab = 46, half = mid - lab / 2 - 8, rh = (Hh - T - B) / vn;
+      var T = 50, B = 22, mid = W / 2, lab = 46, half = mid - lab / 2 - 8, rh = (Hh - T - B) / vn;
       var i0 = Math.floor(vs), i1 = Math.min(data.length - 1, Math.ceil(vs + vn) - 1), mx = 1, i;
       for (i = i0; i <= i1; i++) mx = Math.max(mx, data[i][1], data[i][2]);
       function Y(i) { return T + (i - vs + 0.5) * rh; }
-      ctx.fillStyle = '#8fb6ff'; ctx.textAlign = 'left'; ctx.fillText('◀ 풋 (하락 대비)', 8, 14);
-      ctx.fillStyle = '#ff8f92'; ctx.textAlign = 'right'; ctx.fillText('콜 (상승 베팅) ▶', W - 8, 14);
+      ctx.fillStyle = '#8fb6ff'; ctx.textAlign = 'right'; ctx.fillText('◀ 풋 (하락 대비)', mid - lab / 2 - 6, 32);
+      ctx.fillStyle = '#ff8f92'; ctx.textAlign = 'left'; ctx.fillText('콜 (상승 베팅) ▶', mid + lab / 2 + 6, 32);
       // 상위 3개 표시용
       var vis = data.slice(i0, i1 + 1), tp = topStrikes(vis, 2, 3).map(function (x) { return x[0]; }), tc = topStrikes(vis, 1, 3).map(function (x) { return x[0]; });
       var bh = Math.max(2, Math.min(18, rh * 0.72));
@@ -672,8 +674,8 @@ details.pro>summary{font-size:15px;font-weight:700}
         ctx.fillStyle = tp.indexOf(r[0]) >= 0 ? '#4c8dff' : '#4c8dff99'; ctx.fillRect(mid - lab / 2 - wp, y - bh / 2, wp, bh);
         ctx.fillStyle = tc.indexOf(r[0]) >= 0 ? '#e5484d' : '#e5484d99'; ctx.fillRect(mid + lab / 2, y - bh / 2, wc, bh);
         if (rh >= 11 || tp.indexOf(r[0]) >= 0 || tc.indexOf(r[0]) >= 0) { ctx.fillStyle = '#cfd6e4'; ctx.textAlign = 'center'; ctx.fillText(usd(r[0]), mid, y); }
-        if (tp.indexOf(r[0]) >= 0 && wp > 30) { ctx.fillStyle = '#cfe0ff'; ctx.textAlign = 'right'; ctx.fillText(cmp(r[2]), mid - lab / 2 - wp - 4, y); }
-        if (tc.indexOf(r[0]) >= 0 && wc > 30) { ctx.fillStyle = '#ffd6d7'; ctx.textAlign = 'left'; ctx.fillText(cmp(r[1]), mid + lab / 2 + wc + 4, y); }
+        if (tp.indexOf(r[0]) >= 0 && wp > 30) { var lx = mid - lab / 2 - wp - 4; if (lx < 44) { ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(cmp(r[2]), mid - lab / 2 - wp + 4, y); } else { ctx.fillStyle = '#cfe0ff'; ctx.textAlign = 'right'; ctx.fillText(cmp(r[2]), lx, y); } }
+        if (tc.indexOf(r[0]) >= 0 && wc > 30) { var rx = mid + lab / 2 + wc + 4; if (rx > W - 44) { ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.fillText(cmp(r[1]), mid + lab / 2 + wc - 4, y); } else { ctx.fillStyle = '#ffd6d7'; ctx.textAlign = 'left'; ctx.fillText(cmp(r[1]), rx, y); } }
       }
       // 현재가 선
       var k = -1; for (i = 0; i < data.length - 1; i++) if (data[i][0] >= px && data[i + 1][0] < px) { k = i + (data[i][0] - px) / (data[i][0] - data[i + 1][0]); break; }
