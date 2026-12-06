@@ -8,6 +8,7 @@
     ['/fractal-chart/', 'F.chart','F.chart'],
     ['/bp/', 'BP','BP'],
     ['/BPUSD/', 'BPUSD','BPD'],
+    ['/IBIT/', 'IBIT','IBIT'],
     ['/arbp/', 'ARBP','ARBP'],
     ['/bth/', 'BTH','BTH'],
     ['/find/', 'Find','Find'],

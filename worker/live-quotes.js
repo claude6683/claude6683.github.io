@@ -9,6 +9,7 @@ const ALLOW = {
   "api.binance.com": ["/api/v3/klines"],
   "api.hyperliquid.xyz": ["/info"],
   "api.backpack.exchange": ["/api/v1/klines", "/api/v1/ticker", "/api/v1/depth"],
+  "optioncharts.io": ["/options/IBIT"],   // IBIT 탭 업데이트 버튼 (옵션 요약 HTML)
 };
 const UA = { "user-agent": "Mozilla/5.0 (compatible; LiveShow/1.0)" };
 
@@ -77,7 +78,7 @@ export default {
         if (t.protocol !== "https:" || !pre || !pre.some(x => t.pathname.startsWith(x))) {
           return new Response("forbidden", { status: 403, headers: cors });
         }
-        const r = await fetch(t.toString(), { headers: UA, redirect: "manual", cf: { cacheTtl: 5, cacheEverything: true } });
+        const r = await fetch(t.toString(), { headers: t.hostname === "optioncharts.io" ? { "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36", accept: "text/html" } : UA, redirect: "manual", cf: { cacheTtl: 5, cacheEverything: true } });
         if (r.status >= 300 && r.status < 400) return new Response("redirect blocked", { status: 502, headers: cors });
         return new Response(r.body, {
           status: r.status,

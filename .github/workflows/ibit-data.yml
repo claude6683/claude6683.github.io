@@ -1,0 +1,34 @@
+name: ibit-data
+
+on:
+  schedule:
+    - cron: "7,37 13-22 * * 1-5"   # 미국 장중 30분마다 (옵션 15분 지연 데이터, GitHub 크론은 가끔 지연됨)
+    - cron: "20 23 * * 1-5"        # 장 마감 후 1회
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ibit-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node scripts/ibit_data.js
+      - name: publish ibit-data branch
+        run: |
+          cd out
+          git init -q -b ibit-data
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add ibit.json
+          git commit -qm "ibit data"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ibit-data
