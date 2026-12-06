@@ -125,7 +125,7 @@ details.pro>summary{font-size:15px;font-weight:700}
   <div class="sec">
     <div class="tb" style="margin-top:0"><h2 style="margin:0">🗺️ 가격대 지도 — 어느 가격에 몰렸나</h2><span class="sp"></span><span id="mapBtns"></span><button id="mapHide">숨기기</button></div>
     <div class="note" id="mapNote">왼쪽 파랑 = 풋(이 가격 아래로 떨어질까 봐 산 보험) · 오른쪽 빨강 = 콜(이 가격 위로 오를 거라 산 베팅) · 노란 점선 = 지금 가격</div>
-    <div class="cp" id="mapBox" style="margin-top:6px"><div class="cv" id="mapCv"><canvas></canvas><div class="pw" id="mapPw"></div><div class="tip" id="mapTip"></div></div><div class="hb" id="mapHb" title="드래그: 높이 / 더블클릭: 원래대로">⋯</div></div>
+    <div class="cp" id="mapBox" style="margin-top:6px"><div class="cv" id="mapCv"><canvas style="touch-action:none"></canvas><div class="pw" id="mapPw"></div><div class="tip" id="mapTip"></div></div><div class="hb" id="mapHb" title="드래그: 높이 / 더블클릭: 원래대로">⋯</div></div>
   </div>
 
   <div class="sec">
@@ -183,7 +183,7 @@ details.pro>summary{font-size:15px;font-weight:700}
   function split(total, pc) { if (pc == null) return [0, total]; var put = total * pc / (1 + pc); return [put, total - put]; }
 
   /* ───────── 데이터 선택 / 저장 ───────── */
-  function valid(d) { return d && typeof d === 'object' && d.price > 0 && d.iv > 0 && d.rows && d.rows.length >= 5 && d.oi && d.v; }
+  function valid(d) { return d && typeof d === 'object' && d.price > 0 && d.iv > 0 && d.rows && d.rows.length >= 5 && d.oi && d.oi.total > 0 && d.v && d.v.total > 0; }
   function newer(a, b) { return !b || (a && String(a.ts || '') > String(b.ts || '')); }
   function adopt(d, save) {
     if (!valid(d)) return false;
@@ -540,7 +540,7 @@ details.pro>summary{font-size:15px;font-weight:700}
   /* ───────── 쉬운 요약 (트레이더용 직관 뷰) ───────── */
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
   function kday(iso) { var t = new Date(iso + 'T12:00:00Z'); return (t.getUTCMonth() + 1) + '월 ' + t.getUTCDate() + '일 (' + WD[t.getUTCDay()] + ')'; }
-  function dleft(iso) { return Math.ceil((Date.parse(iso + 'T21:00:00Z') - Date.now()) / 864e5); }
+  function dleft(iso) { var ny = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); return Math.round((Date.parse(iso + 'T00:00:00Z') - Date.parse(ny + 'T00:00:00Z')) / 864e5); }
   function dtxt(n) { return n <= 0 ? '오늘 만기' : 'D-' + n; }
   function usd(v) { return '$' + (v % 1 ? v.toFixed(1) : v.toFixed(0)); }
   function ratio(a, b) { if (!b) return '-'; var r = a / b; return r >= 1 ? r.toFixed(1) + '배' : '1/' + (1 / r).toFixed(1); }
@@ -556,7 +556,7 @@ details.pro>summary{font-size:15px;font-weight:700}
   function aggStrikes(d, maxDte) { // 여러 만기 합산
     var m = {}; if (!d.strikes) return [];
     d.rows.forEach(function (r) {
-      if (maxDte != null && dleft(r.exp) > maxDte) return;
+      var n = dleft(r.exp); if (n < 0 || (maxDte != null && n > maxDte)) return;
       (d.strikes[r.exp] || []).forEach(function (x) { var c = m[x[0]] || (m[x[0]] = [x[0], 0, 0]); c[1] += x[1]; c[2] += x[2]; });
     });
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a[0] - b[0]; });
@@ -571,7 +571,7 @@ details.pro>summary{font-size:15px;font-weight:700}
     if (pcV != null && pcV >= 1.3) { mood = '😨 지금은 "떨어질까 봐" 대비하는 분위기'; mcls = 'dn'; }
     else if (pcV != null && pcV <= 0.8) { mood = '😀 지금은 "오를 거야" 베팅하는 분위기'; mcls = 'up'; }
     else { mood = '😐 오른다·내린다 베팅이 비슷한 분위기'; mcls = ''; }
-    var fear = d.ivRank >= 80 ? '시장이 크게 겁먹은 상태 (옵션 값이 1년 중 최고 수준)' : d.ivRank <= 25 ? '시장이 조용한 상태 (옵션 값이 쌈)' : '보통 수준의 긴장감';
+    var fear = d.ivRank == null ? '긴장감 정보 없음' : d.ivRank >= 80 ? '시장이 크게 겁먹은 상태 (옵션 값이 1년 중 최고 수준)' : d.ivRank <= 25 ? '시장이 조용한 상태 (옵션 값이 쌈)' : '보통 수준의 긴장감';
     $('hero').innerHTML = '<div class="px">IBIT $' + f2(d.price) + (d.chgPct != null ? '<small class="' + cls(d.chgPct) + '">' + sg(d.chgPct) + '%</small>' : '') +
       (d.ah ? '<small class="mu">시간외 $' + f2(d.ah.p) + (d.ah.pct != null ? ' (' + sg(d.ah.pct) + '%)' : '') + '</small>' : '') + '</div>' +
       '<div class="mood ' + mcls + '">' + esc(mood) + '</div>' +
@@ -580,7 +580,7 @@ details.pro>summary{font-size:15px;font-weight:700}
     // ② 한눈에 요약
     var K = [];
     K.push(pcV == null ? '오늘 풋/콜 비율 정보가 없어요.' : pcV >= 1.3 ? '🛡️ 오늘 <b>풋(하락 대비)이 콜보다 ' + ratio(d.v.put, d.v.call) + '</b> 많이 거래됐어요 → <b class="dn">조심 모드</b>' :
-      pcV <= 0.8 ? '🚀 오늘 <b>콜(상승 베팅)이 풋보다 ' + ratio(d.v.call, d.v.put) + '</b> 많이 거래됐어요 → <b class="up">주목 모드</b>' : '⚖️ 오늘 풋과 콜 거래가 비슷해요 → 방향 신호 약함');
+      pcV <= 0.8 && d.v.put > 0 ? '🚀 오늘 <b>콜(상승 베팅)이 풋보다 ' + ratio(d.v.call, d.v.put) + '</b> 많이 거래됐어요 → <b class="up">주목 모드</b>' : '⚖️ 오늘 풋과 콜 거래가 비슷해요 → 방향 신호 약함');
     var ks = rows.map(function (r) { var o = kindOf(r, d); return { r: r, k: o.k, w: o.w, z: sizeOf(r, d), n: dleft(r.exp) }; });
     var putFlow = ks.filter(function (x) { return x.k === 'put' && x.w === 'flow' && x.z >= 1 && x.n <= 200; });
     if (putFlow.length) {
@@ -616,7 +616,7 @@ details.pro>summary{font-size:15px;font-weight:700}
       var S = d.strikes && d.strikes[r.exp];
       if (S) {
         var tp = topStrikes(S, 2, 2), tc = topStrikes(S, 1, 2);
-        if (tp.length) h += '<p>풋 많은 가격: <b class="dn">' + tp.map(function (y) { return usd(y[0]); }).join(' · ') + '</b> &nbsp; 콜 많은 가격: <b class="up">' + tc.map(function (y) { return usd(y[0]); }).join(' · ') + '</b></p>';
+        if (tp.length) h += '<p>풋 많은 가격: <b class="dn">' + tp.map(function (y) { return usd(y[0]); }).join(' · ') + '</b> &nbsp; 콜 많은 가격: <b class="up">' + (tc.map(function (y) { return usd(y[0]); }).join(' · ') || '-') + '</b></p>';
       }
       return h + '<div class="pcbar"><div class="p" style="width:' + pp.toFixed(1) + '%"></div><div class="c" style="flex:1"></div></div><p class="mu" style="font-size:11px">쌓여 있는 계약 — 풋 ' + pp.toFixed(0) + '% : 콜 ' + (100 - pp).toFixed(0) + '%</p></div>';
     }
@@ -704,13 +704,17 @@ details.pro>summary{font-size:15px;font-weight:700}
       var r = cn.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientY - r.top - geo.T) / (geo.rh * vn))), a = vs + f * vn;
       vn = vn * (e.deltaY > 0 ? 1.18 : 1 / 1.18); clampV(); vs = a - f * vn; clampV(); draw(); showTip(e);
     }, { passive: false });
-    var ly = null, mv = false;
-    cn.addEventListener('pointerdown', function (e) { ly = e.clientY; mv = false; if (e.pointerType !== 'touch') { try { cn.setPointerCapture(e.pointerId); } catch (x) {} } });
+    var ly = null, mv = false, P = {}, pin = 0;
+    cn.addEventListener('pointerdown', function (e) { P[e.pointerId] = e.clientY; ly = e.clientY; mv = false; try { cn.setPointerCapture(e.pointerId); } catch (x) {} var k = Object.keys(P); if (k.length === 2) pin = Math.abs(P[k[0]] - P[k[1]]); });
     cn.addEventListener('pointermove', function (e) {
-      if (ly != null && e.pointerType !== 'touch' && e.buttons) { var dy = e.clientY - ly; if (Math.abs(dy) > 3) mv = true; if (mv && geo) { vs -= dy / geo.rh; ly = e.clientY; clampV(); draw(); } }
+      if (P[e.pointerId] != null) P[e.pointerId] = e.clientY;
+      var k = Object.keys(P);
+      if (k.length === 2 && geo) { var dd = Math.abs(P[k[0]] - P[k[1]]); if (pin && dd) { var c = vs + vn / 2; vn = vn * pin / dd; clampV(); vs = c - vn / 2; clampV(); draw(); } pin = dd; return; }
+      if (k.length === 1 && geo) { var dy = e.clientY - ly; if (Math.abs(dy) > 3) mv = true; if (mv) { vs -= dy / geo.rh; ly = e.clientY; clampV(); draw(); } }
       showTip(e);
     });
-    cn.addEventListener('pointerup', function () { ly = null; });
+    function pu(e) { delete P[e.pointerId]; pin = 0; ly = e.clientY; }
+    cn.addEventListener('pointerup', pu); cn.addEventListener('pointercancel', pu);
     cn.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { hov = -1; tip.style.display = 'none'; draw(); } });
     cn.addEventListener('dblclick', function () { load(); draw(); });
     $('mapBtns').addEventListener('click', function (e) {
