@@ -37,23 +37,7 @@
   /* 차트 */
   #chartArea{display:none;flex:1;min-width:0;min-height:0}
   #chartView{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1}
-  #pane2{display:none;border:0;flex:1;min-width:0;min-height:0;width:100%;height:100%;background:var(--bg)}
-  #chartArea.l2v{flex-direction:row} #chartArea.l2h{flex-direction:column}
-  #chartArea.l2v #pane2,#chartArea.l2h #pane2{display:block}
-  #chartArea.l2v #chartView{border-right:2px solid #2f3747}
-  #chartArea.l2h #chartView{border-bottom:2px solid #2f3747}
   .cbar select{font-size:.8rem;font-family:inherit;color:inherit;background:#1d2330;border:1px solid var(--line);border-radius:6px;padding:3px 6px;max-width:10rem}
-  #psym{display:none}
-  body.pane #psym{display:inline-block} body.pane #ctitle,body.pane #back,body.pane .fsx,body.pane .fsm,body.pane .fsp,body.pane #layBtn,body.pane #layPop,body.pane #cnote{display:none!important}
-  body.pane #listView{display:none!important} body.pane #chartArea{display:flex!important}
-  #layBtn{padding:2px 8px;line-height:0;margin-left:6px}
-  #layPop{display:none;position:fixed;z-index:50;background:#1b1f27;border:1px solid #3a4254;border-radius:8px;padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
-  #layPop.open{display:block}
-  #layPop .lr{display:flex;align-items:center;gap:10px;margin:3px 0}
-  #layPop .ln{width:1rem;color:var(--sub);font-size:.75rem;text-align:center}
-  #layPop button{padding:5px 9px;line-height:0;background:transparent;border-color:transparent;color:#cfd5e3}
-  #layPop button.on{background:#1f3a3a;border-color:#3d7c7c}
-  #layBtn svg,#layPop svg{pointer-events:none}
   .cbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;flex:none}
   .cbar .tt{font-weight:700;font-size:1rem}
   .cbar .cp{font-variant-numeric:tabular-nums;font-size:1rem}
@@ -131,7 +115,6 @@
   <section id="chartView">
     <div class="cbar">
       <button id="back">‹ 목록</button>
-      <select id="psym" title="종목 선택"></select>
       <span class="tt" id="ctitle">—</span>
       <span class="cp" id="cprice"></span>
       <span class="sp"></span>
@@ -139,7 +122,7 @@
       <div class="grp">
         <button data-m="pct">%</button><button data-m="price" class="on">가격</button>
         <button id="reset">초기화</button>
-        <button id="toolsBtn" title="SMC·그리기 도구 줄 표시/숨김">도구</button><button id="layBtn" title="차트 분할 (1개 / 2개)"></button>
+        <button id="toolsBtn" title="SMC·그리기 도구 줄 표시/숨김">도구</button>
       </div>
       <div class="tools"></div>
     </div>
@@ -148,10 +131,8 @@
     <div id="cwrap"><div id="chart"></div><canvas id="draw"></canvas><div id="tip"></div><div id="lastp"></div><div id="cmsg"></div></div>
     <div id="cnote">SMC 지표: "Smart Money Concepts [LuxAlgo]" © LuxAlgo (CC BY-NC-SA 4.0)를 JavaScript로 옮긴 비상업적 학습용 버전. 원본과 같지 않을 수 있으며 투자 권유 아님.</div>
   </section>
-  <iframe id="pane2" title="두 번째 차트" loading="lazy"></iframe>
   </div>
 </div>
-<div id="layPop"></div>
 
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="./smc-engine.js"></script>
@@ -175,16 +156,16 @@ const SYMS = [
   {id:'USDKRW',   src:'yf', k:'KRW=X',    dec:2},
   {id:'USDTKRW',  src:'up', k:'KRW-USDT', dec:1},
   {id:'XYZ100USD',src:'hl', k:'xyz:XYZ100',dec:2},
-  {id:'NAS100',   src:'yf', k:'NQ=F',     dec:2},
-  {id:'KOSPI',    src:'yf', k:'^KS11',    dec:2},
+  {id:'NAS100',   src:'hl', k:'xyz:XYZ100',dec:2},
+  {id:'KOSPI',    src:'hl', k:'xyz:KR200', dec:2, label:'KR200'},
   {id:'GOOGL', src:'hl', k:'xyz:GOOGL', dec:2},
   {id:'BPUSDT',  src:'bp', k:'BP_USDC', dec:4},
-  {id:'GOLD',     src:'yf', k:'GC=F',     dec:2},
+  {id:'GOLD',     src:'hl', k:'xyz:GOLD',  dec:2},
   {id:'QQQM',     src:'yf', k:'QQQM',     dec:2},
   {id:'SCHG',     src:'yf', k:'SCHG',     dec:2},
   {id:'SCHD',     src:'yf', k:'SCHD',     dec:2},
   {id:'SPCX', src:'hl', k:'xyz:SPCX', dec:2},
-  {id:'VOO',      src:'yf', k:'VOO',      dec:2},
+  {id:'VOO',      src:'hl', k:'xyz:SP500', dec:2, label:'SP500'},
   {id:'000660', src:'hl', k:'xyz:SKHX', dec:0, krw:1, label:'SKHYNIX'},
   {id:'005930', src:'hl', k:'xyz:SMSN', dec:0, krw:1, label:'SAMSUNG'},
   {id:'EWY', src:'hl', k:'xyz:EWY', dec:2},
@@ -199,8 +180,6 @@ const BY = Object.create(null); SYMS.forEach(s=>BY[s.id]=s);
 const st = Object.create(null);          // id -> {p, pc, t(ms)}
 const feedAt = {bn:0, up:0, hl:0, yf:0, bp:0};
 const $ = id => document.getElementById(id);
-const PANE = /[?&]pane=/.test(location.search);   // 두 번째 차트(iframe)로 열렸을 때: 목록·탭바 없이 차트만, 설정은 별도 저장
-if(PANE) document.body.classList.add('pane');
 
 // ---- 공통 ----
 const fmt = (s,v)=> v==null||!isFinite(v) ? '—' : v.toLocaleString('en-US',{minimumFractionDigits:s.dec,maximumFractionDigits:s.dec});
@@ -325,7 +304,6 @@ function applyFS(){
   try{ localStorage.setItem(FK, String(fs)); }catch(e){}
 }
 function changeFS(d){ fs = Math.min(28, Math.max(11, fs+d)); applyFS(); }
-window.addEventListener('storage', e=>{ if(PANE && e.key===FK){ const v=+e.newValue; if(v>=11 && v<=28 && v!==fs){ fs=v; applyFS(); } } });   // 글자 크기: 메인 변경을 두 번째 차트에 반영
 const fsEl = ()=>document.fullscreenElement||document.webkitFullscreenElement;
 function toggleFull(){
   const d=document, e=d.documentElement;
@@ -423,20 +401,21 @@ function wsUpbit(){
 function hlRate(s){ return s.krw ? ((st.USDKRW&&st.USDKRW.p)||0) : 1; }   // 환율 없으면 0 → 원화 종목은 환율 올 때까지 표시 보류   // 원화 종목: 달러 시세 × 원/달러(야후 USDKRW)
 function wsHyper(){
   const list = SYMS.filter(x=>x.src==='hl'); if(!list.length) return;
-  const byCoin = {}; list.forEach(s=>byCoin[s.k]=s);
-  const prev = async ()=>{ for(const s of list){ try{
+  const byCoin = {}; list.forEach(s=>(byCoin[s.k]=byCoin[s.k]||[]).push(s));
+  const coins = Object.keys(byCoin);
+  const prev = async ()=>{ if(document.hidden) return; for(const s of list.filter((x,i)=>list.findIndex(y=>y.k===x.k)===i)){ try{
     const j = await getJSON('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},
       body:JSON.stringify({type:'candleSnapshot',req:{coin:s.k,interval:'1d',startTime:Date.now()-4*864e5,endTime:Date.now()}})});
-    if(j.length>=2 && hlRate(s)){ const o=st[s.id]||(st[s.id]={}); o.pc=+j[j.length-2].c*hlRate(s); if(o.p==null){ o.p=+j[j.length-1].c*hlRate(s); o.t=Date.now(); } dirtyIds.add(s.id); if(!raf) raf=requestAnimationFrame(flush); }
+    if(j.length>=2) list.filter(x=>x.k===s.k).forEach(s=>{ if(!hlRate(s)) return; const o=st[s.id]||(st[s.id]={}); o.pc=+j[j.length-2].c*hlRate(s); if(o.p==null){ o.p=+j[j.length-1].c*hlRate(s); o.t=Date.now(); } dirtyIds.add(s.id); if(!raf) raf=requestAnimationFrame(flush); });
   }catch(e){} } };
   prev(); setTimeout(prev, 20000); setInterval(prev, 300000);
   connect(()=>{
     const w = new WebSocket('wss://api.hyperliquid.xyz/ws');
     const pg = setInterval(()=>{ if(w.readyState===1) w.send('{"method":"ping"}'); }, 30000); w.addEventListener('close', ()=>clearInterval(pg));
-    w.onopen = ()=>list.forEach(s=>w.send(JSON.stringify({method:'subscribe',subscription:{type:'candle',coin:s.k,interval:'1m'}})));
+    w.onopen = ()=>coins.forEach(c=>w.send(JSON.stringify({method:'subscribe',subscription:{type:'candle',coin:c,interval:'1m'}})));
     w.onmessage = e=>{ let j; try{ j=JSON.parse(e.data); }catch(x){ return; } if(j.channel!=='candle'||!j.data) return;
-      const s = byCoin[j.data.s]; if(!s || !hlRate(s)) return;
-      feedAt.hl=Date.now(); setQuote(s.id, +j.data.c*hlRate(s), null, Date.now()); };
+      const ss = byCoin[j.data.s]; if(!ss) return;
+      ss.forEach(s=>{ if(!hlRate(s)) return; feedAt.hl=Date.now(); setQuote(s.id, +j.data.c*hlRate(s), null, Date.now()); }); };
     return w;
   });
 }
@@ -544,7 +523,7 @@ function drawLastP(){
   const eh = el.offsetHeight || fsz+6;
   el.style.top = Math.max(0, Math.min(h-eh, y-eh/2))+'px';
 }
-setInterval(drawLastP, 120);
+setInterval(()=>{ if(!document.hidden) drawLastP(); }, 200);
 function resetView(){
   const n = bars.length; if(!n) return;
   chart.priceScale('right').applyOptions({autoScale:true});
@@ -631,7 +610,7 @@ function updateHead(){
 }
 
 // ---- SMC 지표 + 그리기 도구 (claude6683.github.io/smc 와 같은 엔진·도구, 색은 Live 규칙: 상승 빨강 / 하락 파랑) ----
-const SK = PANE?'live-smc-v1-p2':'live-smc-v1', DK = PANE?'live-draw-v1-p2':'live-draw-v1';
+const SK = 'live-smc-v1', DK = 'live-draw-v1';
 const SOPTS = [
   ['internal','내부구조',1],['swing','스윙구조',1],['iob','내부OB',1],['sob','스윙OB',0],
   ['eq','EQH/EQL',1],['hl','강/약 고저',1],['fvg','FVG',0],
@@ -915,13 +894,12 @@ function route(){
   if(id && BY[id] && rowEl[id] && !hidden.has(id)){
     if(curId!==id){ bars=[]; byTime=new Map(); if(series) series.setData([]); $('cprice').textContent=''; smcReset(); }
     curId = id; if(rowEl[id]) rowEl[id].classList.add('sel'); document.body.classList.add('chart');
-    if(PANE){ $('psym').value = id; try{ localStorage.setItem(P2K, id); }catch(e){} }
     $('ctitle').textContent = (BY[id]&&BY[id].label)||id; updateHead();
     if(!chart) initChart();
     loadChart(false);
   }else{
     document.body.classList.remove('chart'); curId = null;
-    if(PANE || matchMedia('(min-width:640px)').matches){ const f = SYMS.length && Array.from($('rows').children).find(r=>!r.classList.contains('gone')); if(f){ history.replaceState(null,'','#'+f.dataset.id); route(); } }
+    if(matchMedia('(min-width:640px)').matches){ const f = SYMS.length && Array.from($('rows').children).find(r=>!r.classList.contains('gone')); if(f){ history.replaceState(null,'','#'+f.dataset.id); route(); } }
   }
 }
 // ---- [도구] 토글: SMC·그리기 줄 표시/숨김 (기본 숨김, 분할 차트와 같이 적용) ----
@@ -934,48 +912,8 @@ function applyTools(){
 }
 window.addEventListener('storage', e=>{ if(e.key===TOK){ const v = e.newValue==='1'; if(v!==toolsOn){ toolsOn = v; applyTools(); } } });
 applyTools(); $('toolsBtn').onclick = ()=>{ toolsOn = !toolsOn; try{ localStorage.setItem(TOK, toolsOn?'1':'0'); }catch(e){} applyTools(); };
-// ---- 차트 분할 (1개 / 좌우 2개 / 상하 2개): 두 번째 차트는 같은 페이지를 ?pane=2 로 불러와 종목·시간대·SMC·그리기가 따로 동작 ----
-const LAYK = 'live-lay-v1', P2K = 'live-pane2-sym';
-let lay = '1';
-try{ const v = localStorage.getItem(LAYK); if(v==='2v'||v==='2h') lay = v; }catch(e){}
-const ICO = (extra)=>'<svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="20" height="14" rx="2"/>'+(extra||'')+'</svg>';
-const LAYICON = {'1':ICO(), '2v':ICO('<path d="M11 1v14"/>'), '2h':ICO('<path d="M1 8h20"/>')};
-const visIds = ()=>Array.from($('rows').children).filter(r=>!r.classList.contains('gone')).map(r=>r.dataset.id);
-function pickPane2Sym(){
-  let v = ''; try{ v = localStorage.getItem(P2K)||''; }catch(e){}
-  const ids = visIds();
-  if(v && BY[v] && ids.indexOf(v)>=0) return v;
-  return ids.find(i=>i!==curId) || curId || ids[0] || '';
-}
-function applyLay(){
-  const ca = $('chartArea'), f = $('pane2'), eff = lay;   // 창 폭과 상관없이 고른 분할 유지
-  ca.classList.toggle('l2v', eff==='2v'); ca.classList.toggle('l2h', eff==='2h');
-  if(eff==='1'){ if(f.dataset.on==='1'){ f.dataset.on='0'; f.src='about:blank'; } }
-  else if(f.dataset.on!=='1'){ f.dataset.on='1'; f.src = './?pane=2#'+encodeURIComponent(pickPane2Sym()); }
-  $('layBtn').innerHTML = LAYICON[lay];
-  document.querySelectorAll('#layPop button').forEach(b=>b.classList.toggle('on', b.dataset.l===lay));
-}
-function buildLay(){
-  const pop = $('layPop');
-  pop.innerHTML = '<div class="lr"><span class="ln">1</span><button data-l="1" title="차트 1개">'+LAYICON['1']+'</button></div>'
-    + '<div class="lr"><span class="ln">2</span><button data-l="2v" title="좌우 2개">'+LAYICON['2v']+'</button><button data-l="2h" title="상하 2개">'+LAYICON['2h']+'</button></div>';
-  $('layBtn').onclick = e=>{
-    e.stopPropagation();
-    if(pop.classList.toggle('open')){ const r = $('layBtn').getBoundingClientRect(); pop.style.top = (r.bottom+6)+'px'; pop.style.left = Math.max(4, Math.min(r.left, innerWidth-pop.offsetWidth-8))+'px'; }
-  };
-  pop.addEventListener('click', e=>{ const b = e.target.closest('button[data-l]'); if(!b) return; lay = b.dataset.l; try{ localStorage.setItem(LAYK, lay); }catch(_){} pop.classList.remove('open'); applyLay(); });
-  document.addEventListener('click', e=>{ if(!e.target.closest('#layPop,#layBtn')) pop.classList.remove('open'); });
-  document.addEventListener('keydown', e=>{ if(e.key==='Escape') pop.classList.remove('open'); });
-  applyLay();
-}
-function buildPaneSel(){
-  const sel = $('psym'); sel.innerHTML = '';
-  visIds().forEach(id=>{ const o = document.createElement('option'); o.value = id; o.textContent = BY[id].label||id; sel.appendChild(o); });
-  sel.onchange = ()=>{ location.replace('#'+sel.value); };
-}
 function buildUI(){
   buildRows(); buildTools(); buildAdd(); buildSMC();
-  if(PANE) buildPaneSel(); else buildLay();
   const g = $('tfs');
   TFS.forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l; b.dataset.tf=k; if(k===tf) b.className='on';
     b.onclick=()=>{ tf=k; g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.tf===k)); bars=[]; byTime=new Map(); smc=null; view=null; if(series) series.setData([]); redraw(); loadChart(false); }; g.appendChild(b); });
@@ -989,14 +927,15 @@ function buildUI(){
 
 buildUI();
 wsBinance(); wsUpbit(); wsHyper(); wsBackpack();
-pollYahoo(); setInterval(pollYahoo, YAHOO_POLL_MS);
-setInterval(updateConn, 1000); updateConn();
+pollYahoo(); setInterval(()=>{ if(!document.hidden) pollYahoo(); }, YAHOO_POLL_MS);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ pollYahoo(); if(curId) loadChart(true); } });   // 숨긴 탭은 쉬고, 돌아오면 바로 갱신
+setInterval(()=>{ if(!document.hidden) updateConn(); }, 1000); updateConn();
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ pollYahoo(); if(curId) loadChart(true); } });
-setInterval(()=>{ if(curId) loadChart(true); }, 300000);   // 5분마다 봉 전체 새로고침(기준 종가 재설정)
+setInterval(()=>{ if(curId && !document.hidden) loadChart(true); }, 300000);   // 5분마다 봉 전체 새로고침(기준 종가 재설정)
 route();
 })();
 </script>
 <script src="./sound.js?v=1"></script>
-<script>if(!/[?&]pane=/.test(location.search)){var ts=document.createElement('script');ts.src='/nav/tabs.js?v=20';document.body.appendChild(ts);}</script>
+<script>var ts=document.createElement('script');ts.src='/nav/tabs.js?v=21';document.body.appendChild(ts);</script>
 </body>
 </html>

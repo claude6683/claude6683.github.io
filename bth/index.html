@@ -83,15 +83,6 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
     <p class="note">불러온 구간의 첫 봉을 0%로 맞춘 업비트 원화 기준 변동률이에요. 위에 있는 선이 더 많이 오른(덜 내린) 쪽이고, 흰 점선은 ETH − BTC 차이(%p)로 0 위면 ETH가 앞서고 0 아래면 BTC가 앞서요. 5m·15m·1h·4h·1d로 비교 기간을 바꿔요.</p>
   </div>
 
-  <div class="sec">
-    <h2>BTC · ETH 원화 차트 (업비트)</h2>
-    <div class="charts">
-      <div class="cp" id="cp1" style="height:430px"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
-      <div class="cp" id="cp2" style="height:430px"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
-    </div>
-    <div class="rh" data-k="hc" title="위로 끌면 줄어들고 아래로 끌면 늘어나요 (더블클릭: 기본 높이)"><i></i></div>
-    <p class="note">휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 기본은 [%] 모드이고 0% 점선은 불러온 시점의 마지막 종가예요. 아래 막대를 위로 끌면 차트가 낮아지고 아래로 끌면 높아져요. 시간은 KST.</p>
-  </div>
 
 
 </div>
@@ -120,15 +111,6 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--mu);font-size:13px}
     <p class="note">불러온 구간의 첫 봉을 0%로 맞춘 업비트 원화 기준 변동률이에요. 위에 있는 선이 더 많이 오른(덜 내린) 쪽이고, 흰 점선은 SOL − BTC 차이(%p)로 0 위면 SOL가 앞서고 0 아래면 BTC가 앞서요. 5m·15m·1h·4h·1d로 비교 기간을 바꿔요.</p>
   </div>
 
-  <div class="sec">
-    <h2>BTC · SOL 원화 차트 (업비트)</h2>
-    <div class="charts">
-      <div class="cp" id="cp12" style="height:430px"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
-      <div class="cp" id="cp22" style="height:430px"><div class="host"></div><canvas class="ov"></canvas><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
-    </div>
-    <div class="rh" data-k="hc" title="위로 끌면 줄어들고 아래로 끌면 늘어나요 (더블클릭: 기본 높이)"><i></i></div>
-    <p class="note">휠·핀치 확대/축소, 드래그 이동, [초기화]로 복귀. 기본은 [%] 모드이고 0% 점선은 불러온 시점의 마지막 종가예요. 아래 막대를 위로 끌면 차트가 낮아지고 아래로 끌면 높아져요. 시간은 KST.</p>
-  </div>
 
 
 </div>
@@ -198,7 +180,7 @@ function setMode(m){state.mode=m;mark(modeBtns,m);panels.forEach(function(p){p.r
 /* ---------- 차트 높이 조절 (아래 막대: 위로 끌면 줄고 아래로 끌면 늚) ---------- */
 var HDEF={hp:320,hc:430},HK='bth-h-v1',HS=ld(HK)||{},HT={hp:HDEF.hp,hc:HDEF.hc};
 ['hp','hc'].forEach(function(k){if(typeof HS[k]==='number'&&isFinite(HS[k]))HT[k]=Math.max(160,Math.min(1000,HS[k]))});
-function applyH(){$('cp0').style.height=HT.hp+'px';$('cp1').style.height=HT.hc+'px';$('cp2').style.height=HT.hc+'px'}
+function applyH(){$('cp0').style.height=HT.hp+'px'}
 applyH();
 [].slice.call($('blk').querySelectorAll('.rh')).forEach(function(h){
   var k=h.getAttribute('data-k'),sy=0,sh=0,on=false;
@@ -384,7 +366,7 @@ Panel.prototype.draw=function(){
       var tw=c.measureText(txt).width+12,tx=Math.max(2,Math.min(W-tw-2,(ax+bx)/2-tw/2)),ty=Math.max(2,Math.min(ay,by)-24);
       c.fillRect(tx,ty,tw,18);c.fillStyle='#fff';c.fillText(txt,tx+6,ty+13)}}
 };
-panels=[new Panel(0,{}),new Panel(1,{coin:COINS[0]}),new Panel(2,{coin:COINS[1]})];
+panels=[new Panel(0,{})];
 
 /* ---------- 불러오기 ---------- */
 var loadSeq=0,CD={};
@@ -406,7 +388,7 @@ function reloadAll(){
   upBars(COINS[0],tf).then(function(a){return sleep(250).then(function(){return upBars(COINS[1],tf)}).then(function(b){return [a,b]})}).then(function(res){
     if(seq!==loadSeq)return;
     COINS.forEach(function(c,i){CD[c.id]=res[i]});
-    panels[1].setBars(res[0]);panels[2].setBars(res[1]);
+    
     try{buildRel()}catch(e){panels[0].fail('비교 차트를 만들지 못했어요 ('+e.message+')')}
     renderStats();
   }).catch(function(e){if(seq!==loadSeq)return;panels.forEach(function(p){p.fail('업비트 차트를 불러오지 못했어요 ('+e.message+')')})});
@@ -424,7 +406,7 @@ function wsUp(){
   w.binaryType='arraybuffer';
   w.onopen=function(){w.send(JSON.stringify([{ticket:'bth'},{type:'ticker',codes:COINS.map(function(c){return c.up}),isOnlyRealtime:true}]))};
   w.onmessage=function(e){var m;try{m=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.data))}catch(_){return}
-    COINS.forEach(function(c,i){if(m.code===c.up&&m.trade_price>0){q.up[c.id]=m.trade_price;q.prev[c.id]=m.prev_closing_price;panels[i+1].live(m.trade_price);onTick(c.id)}})};
+    COINS.forEach(function(c,i){if(m.code===c.up&&m.trade_price>0){q.up[c.id]=m.trade_price;q.prev[c.id]=m.prev_closing_price;onTick(c.id)}})};
   w.onclose=function(){setTimeout(wsUp,3000)};w.onerror=function(){try{w.close()}catch(_){}};
 }
 setInterval(function(){var el=$('live'),age=Date.now()-lastFeed;
@@ -513,7 +495,7 @@ function setMode(m){state.mode=m;mark(modeBtns,m);panels.forEach(function(p){p.r
 /* ---------- 차트 높이 조절 (아래 막대: 위로 끌면 줄고 아래로 끌면 늚) ---------- */
 var HDEF={hp:320,hc:430},HK='bol-h-v1',HS=ld(HK)||{},HT={hp:HDEF.hp,hc:HDEF.hc};
 ['hp','hc'].forEach(function(k){if(typeof HS[k]==='number'&&isFinite(HS[k]))HT[k]=Math.max(160,Math.min(1000,HS[k]))});
-function applyH(){$('cp0').style.height=HT.hp+'px';$('cp1').style.height=HT.hc+'px';$('cp2').style.height=HT.hc+'px'}
+function applyH(){$('cp0').style.height=HT.hp+'px'}
 applyH();
 [].slice.call($('blk').querySelectorAll('.rh')).forEach(function(h){
   var k=h.getAttribute('data-k'),sy=0,sh=0,on=false;
@@ -699,7 +681,7 @@ Panel.prototype.draw=function(){
       var tw=c.measureText(txt).width+12,tx=Math.max(2,Math.min(W-tw-2,(ax+bx)/2-tw/2)),ty=Math.max(2,Math.min(ay,by)-24);
       c.fillRect(tx,ty,tw,18);c.fillStyle='#fff';c.fillText(txt,tx+6,ty+13)}}
 };
-panels=[new Panel(0,{}),new Panel(1,{coin:COINS[0]}),new Panel(2,{coin:COINS[1]})];
+panels=[new Panel(0,{})];
 
 /* ---------- 불러오기 ---------- */
 var loadSeq=0,CD={};
@@ -721,7 +703,7 @@ function reloadAll(){
   upBars(COINS[0],tf).then(function(a){return sleep(250).then(function(){return upBars(COINS[1],tf)}).then(function(b){return [a,b]})}).then(function(res){
     if(seq!==loadSeq)return;
     COINS.forEach(function(c,i){CD[c.id]=res[i]});
-    panels[1].setBars(res[0]);panels[2].setBars(res[1]);
+    
     try{buildRel()}catch(e){panels[0].fail('비교 차트를 만들지 못했어요 ('+e.message+')')}
     renderStats();
   }).catch(function(e){if(seq!==loadSeq)return;panels.forEach(function(p){p.fail('업비트 차트를 불러오지 못했어요 ('+e.message+')')})});
@@ -739,7 +721,7 @@ function wsUp(){
   w.binaryType='arraybuffer';
   w.onopen=function(){w.send(JSON.stringify([{ticket:'bth'},{type:'ticker',codes:COINS.map(function(c){return c.up}),isOnlyRealtime:true}]))};
   w.onmessage=function(e){var m;try{m=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.data))}catch(_){return}
-    COINS.forEach(function(c,i){if(m.code===c.up&&m.trade_price>0){q.up[c.id]=m.trade_price;q.prev[c.id]=m.prev_closing_price;panels[i+1].live(m.trade_price);onTick(c.id)}})};
+    COINS.forEach(function(c,i){if(m.code===c.up&&m.trade_price>0){q.up[c.id]=m.trade_price;q.prev[c.id]=m.prev_closing_price;onTick(c.id)}})};
   w.onclose=function(){setTimeout(wsUp,3000)};w.onerror=function(){try{w.close()}catch(_){}};
 }
 setInterval(function(){var el=$('live'),age=Date.now()-lastFeed;
@@ -765,28 +747,6 @@ function renderStats(){
 
 
 wsUp();renderStats();setTimeout(reloadAll,2500);
-})();
-</script>
-<script>
-/* 숨기기 기능: 두 원화 차트 블록(BTC·ETH / BTC·SOL)을 접고 펼침. 상태는 이 브라우저에만 저장 */
-(function(){
-  var K='bth-hidden-v1',st={};
-  try{st=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){}
-  [['eth','BTC · ETH 원화 차트'],['sol','BTC · SOL 원화 차트']].forEach(function(t){
-    var h=[].slice.call(document.querySelectorAll('.sec > h2')).filter(function(x){return x.textContent.indexOf(t[1])===0})[0];
-    if(!h)return;
-    var sec=h.parentNode,body=[].slice.call(sec.children).filter(function(c){return c!==h});
-    var b=document.createElement('button');b.type='button';b.style.cssText='font-size:12px;padding:3px 9px;margin-left:10px;font-weight:400';
-    h.appendChild(b);
-    function apply(hide){
-      body.forEach(function(c){c.style.display=hide?'none':''});
-      b.textContent=hide?'보이기':'숨기기';
-      sec.style.paddingBottom=hide?'4px':'';h.style.marginBottom=hide?'4px':'';
-      if(!hide)setTimeout(function(){window.dispatchEvent(new Event('resize'))},50);
-    }
-    b.addEventListener('click',function(){var hide=body[0].style.display!=='none';apply(hide);st[t[0]]=hide;try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}});
-    apply(!!st[t[0]]);
-  });
 })();
 </script>
 <script>
@@ -830,6 +790,6 @@ function loadH1(){
 connect();poll();setInterval(poll,10000);loadH1();setInterval(function(){if(!document.hidden)loadH1()},60000);
 })();
 </script>
-<script src="/nav/tabs.js?v=20"></script>
+<script src="/nav/tabs.js?v=21"></script>
 </body>
 </html>

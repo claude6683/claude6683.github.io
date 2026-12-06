@@ -216,11 +216,11 @@ function setMs(d){ MS = Math.max(.6, Math.min(3.5, +(MS + d).toFixed(2))); try{ 
 $('c-mon').style.setProperty('--ms', MS);
 $('msm').onclick = e=>{ e.stopPropagation(); setMs(-.15); }; $('mbg').onclick = e=>{ e.stopPropagation(); setMs(.15); };
 /* ---------- B-1 시세 전광판 12칸 ---------- */
-const ORDER = ['BTC','XYZ100','S&P','SCHG','SPCX','SCHD','US10Y','KOSPI','USDKRW','GOLD','WTI','KIMP'];
+const ORDER = ['BTC','NAS100','S&P','SCHG','SPCX','SCHD','US10Y','KOSPI','USDKRW','GOLD','WTI','KIMP'];
 const MON = {};                                   // 이름 -> {p, c(비율)}
 function monPrice(t,p){
   if(typeof p!=='number') return '—';
-  const d = {'BTC':0,'NASDAQ':0,'S&P':0,'KOSPI':0,'KOSPI 야간':0,'USDKRW':0,'KIMP':0,'XYZ100':0,'SPCX':2,'US10Y':3,'GOLD':1}[t];
+  const d = {'BTC':0,'NASDAQ':0,'S&P':0,'KOSPI':0,'KOSPI 야간':0,'USDKRW':0,'KIMP':0,'NAS100':0,'SPCX':2,'US10Y':3,'GOLD':1}[t];
   const n = d==null?2:d;
   const s = (n===0?Math.floor(p):p).toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
   return t==='US10Y' ? s+'%' : s;
@@ -228,7 +228,7 @@ function monPrice(t,p){
 /* 종목별 1분봉 워터마크 (최근 60개). 코인은 거래소 직결, 주식·지수·환율은 live-quotes Worker(야후) 중계 */
 const WORKER = 'https://live-quotes.nikemix99.workers.dev';
 const WM = {};                                    // 이름 -> 종가 배열
-const WSRC = {'BTC':{bn:'BTCUSDT',hl:'BTC'},'XYZ100':{hl:'xyz:XYZ100'},'SPCX':{hl:'xyz:SPCX'},
+const WSRC = {'BTC':{bn:'BTCUSDT',hl:'BTC'},'NAS100':{yf:'NQ=F'},'SPCX':{hl:'xyz:SPCX'},
   'S&P':{yf:'ES=F'},'SCHG':{yf:'SCHG'},'SCHD':{yf:'SCHD'},'US10Y':{yf:'^TNX'},'KOSPI':{yf:'^KS11'},
   'USDKRW':{yf:'KRW=X'},'GOLD':{yf:'GC=F'},'WTI':{yf:'CL=F'},'KIMP':{kimp:1}};
 function wmSvg(k){
@@ -271,7 +271,7 @@ async function loadWm(k){
   }catch(e){ s = null; }
   if(sOK(s)){ WM[k] = s.map(x=>x.c); drawMon(); }
 }
-const WM_FAST = ['BTC','XYZ100','SPCX'], WM_SLOW = Object.keys(WSRC).filter(k=>WM_FAST.indexOf(k)<0);
+const WM_FAST = ['BTC','NAS100','SPCX'], WM_SLOW = Object.keys(WSRC).filter(k=>WM_FAST.indexOf(k)<0);
 function loadWmAll(list,force){ if(document.hidden && !force) return; list.forEach(k=>loadWm(k)); }
 function drawMon(){
   $('monG').innerHTML = ORDER.map(k=>{
@@ -291,12 +291,11 @@ function loadMon(){
     drawMon(); if(d&&d.at) $('monAt').textContent = '갱신 '+d.at+' · 전일 종가 대비';
   }).withFailureHandler(()=>{}).web_monitorData();
 }
-async function loadXyz(){
+async function loadNas(){   // 나스닥100 선물(NQ=F) — 야후 시세를 Worker 로 한 번에(가벼움)
+  if(document.hidden) return;
   try{
-    const r = await fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'metaAndAssetCtxs',dex:'xyz'})});
-    const d = await r.json(), i = d[0].universe.findIndex(u=>u.name==='xyz:XYZ100'); if(i<0) return;
-    const c = d[1][i], p = +c.markPx, pv = +c.prevDayPx;
-    if(p>0 && pv>0){ MON['XYZ100'] = {p:p, c:p/pv-1}; drawMon(); }
+    const j = await jget(WORKER+'/?q='+encodeURIComponent('NQ=F')), v = j && j['NQ=F'];
+    if(v && v.p>0 && v.pc>0){ MON['NAS100'] = {p:v.p, c:v.p/v.pc-1}; drawMon(); }
   }catch(e){}
 }
 let SPX = null;                                   // SPCX 표 행 데이터
@@ -321,9 +320,9 @@ async function loadSpcx(){
     drawMon(); drawTable();
   }catch(e){}
 }
-drawMon(); loadMon(); loadXyz(); loadSpcx();
+drawMon(); loadMon(); loadNas(); loadSpcx();
 loadWmAll(WM_FAST,1); loadWmAll(WM_SLOW,1); document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ loadWmAll(WM_FAST); loadWmAll(WM_SLOW); } }); setInterval(()=>loadWmAll(WM_FAST), 30000); setInterval(()=>loadWmAll(WM_SLOW), 120000);
-setInterval(loadMon, 20000); setInterval(loadXyz, 5000); setInterval(loadSpcx, 15000);
+setInterval(()=>{ if(!document.hidden) loadMon(); }, 20000); setInterval(loadNas, 20000); setInterval(()=>{ if(!document.hidden) loadSpcx(); }, 60000);
 
 /* ---------- B-3 뉴스 (Flow 속보 4 · 미증시 3 · 한국증시 3 · 코인 3) ---------- */
 const CATC = {'Flow 속보':['#e6f4ff','#0b6fb8'],'Save':['#ffe9ef','#d6336c'],'미증시':['#e8f0ff','#2661d9'],'한국증시':['#e6f7eb','#1a8c4d'],'코인':['#fff0d9','#cc7300']};
@@ -498,6 +497,6 @@ function loadFlash(){
 loadFlash(); setInterval(loadFlash, 5*60000);
 })();
 </script>
-<script src="/nav/tabs.js?v=20"></script>
+<script src="/nav/tabs.js?v=21"></script>
 </body>
 </html>
