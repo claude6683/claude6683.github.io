@@ -9,6 +9,7 @@
     ['/bp/', 'BP','BP'],
     ['/BPUSD/', 'BPUSD','BPD'],
     ['/IBIT/', 'IBIT','IBIT'],
+    ['/QQQ/', 'QQQ','QQQ'],
     ['/arbp/', 'ARBP','ARBP'],
     ['/bth/', 'BTH','BTH'],
     ['/find/', 'Find','Find'],
