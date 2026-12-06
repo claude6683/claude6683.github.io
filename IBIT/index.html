@@ -57,6 +57,22 @@ tr.m td:first-child{font-weight:700;color:#fff}
 .msg.err{color:#ffb4b6}.msg.ok{color:var(--ok)}
 a{color:#8fb6ff;text-decoration:none}a:hover{text-decoration:underline}
 /* 쉬운 요약 */
+.ruler{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px 6px;margin:8px 0 12px;position:relative}
+.ruler.hide .rbody{display:none}
+.rhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rhead h2{margin:0;font-size:15px}.rhead .sp{flex:1}.rhead button{padding:2px 8px;font-size:12px}
+.rwm{position:static;font-size:clamp(22px,5vw,32px);font-weight:800;font-variant-numeric:tabular-nums;opacity:.85;text-align:right;line-height:1.1;pointer-events:none}
+.rwm small{display:block;font-size:11px;font-weight:600;color:var(--mu)}
+.ruler.hide .rwm{display:none}
+.rtrack{position:relative;height:150px;margin:6px 4px 0}
+.rline{position:absolute;left:0;right:0;top:74px;height:8px;border-radius:4px;background:linear-gradient(90deg,#4c8dff55,#2a3342 45%,#2a3342 55%,#e5484d55)}
+.rband{position:absolute;top:66px;height:24px;border:1px dashed #cfd6e488;border-radius:6px;background:#cfd6e414}
+.rband span{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--mu);white-space:nowrap}
+.rm{position:absolute;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:12px;line-height:1.3}
+.rm i{display:block;margin:0 auto;width:3px;border-radius:2px}
+.rm b{font-size:14px}
+.rm.small{opacity:.75;font-size:11px}
+.rnote{font-size:12px;color:var(--mu);margin:2px 0 4px}
 .hero{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:8px 0 12px}
 .hero .px{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
 .hero .px small{font-size:15px;font-weight:600;margin-left:8px}
@@ -108,6 +124,7 @@ details.pro>summary{font-size:15px;font-weight:700}
     <div class="tb"><button id="bApply" class="on">분석 반영</button><button id="bClear">닫기</button><span class="msg" id="pmsg"></span></div>
   </div>
 
+  <div class="ruler" id="ruler"><div class="rhead"><h2>📏 비트코인 가격 눈금자 — 지금 어디쯤?</h2><span class="sp"></span><div class="rwm" id="rWm"></div><button id="rHide">숨기기</button></div><div class="rbody"><div class="rtrack" id="rTrack"></div><div class="rnote" id="rNote"></div></div></div>
   <div class="hero" id="hero">불러오는 중…</div>
 
   <div class="sec">
@@ -124,7 +141,7 @@ details.pro>summary{font-size:15px;font-weight:700}
 
   <div class="sec">
     <div class="tb" style="margin-top:0"><h2 style="margin:0">🗺️ 가격대 지도 — 어느 가격에 몰렸나</h2><span class="sp"></span><span id="mapBtns"></span><button id="mapHide">숨기기</button></div>
-    <div class="note" id="mapNote">왼쪽 파랑 = 풋(이 가격 아래로 떨어질까 봐 산 보험) · 오른쪽 빨강 = 콜(이 가격 위로 오를 거라 산 베팅) · 노란 점선 = 지금 가격</div>
+    <div class="note" id="mapNote">왼쪽 파랑 = 풋(이 가격 아래로 떨어질까 봐 산 보험) · 오른쪽 빨강 = 콜(이 가격 위로 오를 거라 산 베팅) · 노란 점선 = 지금 비트코인 가격 · 가운데 숫자 = 비트코인 가격(K=천 달러)</div>
     <div class="cp" id="mapBox" style="margin-top:6px"><div class="cv" id="mapCv"><canvas style="touch-action:none"></canvas><div class="pw" id="mapPw"></div><div class="tip" id="mapTip"></div></div><div class="hb" id="mapHb" title="드래그: 높이 / 더블클릭: 원래대로">⋯</div></div>
   </div>
 
@@ -543,6 +560,24 @@ details.pro>summary{font-size:15px;font-weight:700}
   function dleft(iso) { var ny = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); return Math.round((Date.parse(iso + 'T00:00:00Z') - Date.parse(ny + 'T00:00:00Z')) / 864e5); }
   function dtxt(n) { return n <= 0 ? '오늘 만기' : 'D-' + n; }
   function usd(v) { return '$' + (v % 1 ? v.toFixed(1) : v.toFixed(0)); }
+  // IBIT → 비트코인 가격 환산. 출처: iShares 바스켓 4만 주 = 22.63 BTC (2026-12-02), 운용보수 연 0.25%
+  function BPS() { return (22.63 / 40000) * Math.pow(1 - 0.0025, (Date.now() - Date.UTC(2026, 11, 2)) / 31557600000); }
+  function toB(ibit) { return ibit / BPS(); }
+  function bU(ibit) { return '$' + (Math.round(toB(ibit) / 100) * 100).toLocaleString('en-US'); }
+  function bK(ibit) { var v = toB(ibit); return '$' + (v >= 1e5 ? Math.round(v / 1e3) : (v / 1e3).toFixed(1)) + 'K'; }
+  var BTC = null; // 실시간 비트코인 {p, t}
+  function pxNow(d) { return BTC ? BTC.p * BPS() : nowPx(d); } // 지금 위치(IBIT 단위)
+  function loadBTC() {
+    var srcs = [['https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT', function (j) { return +j.price; }],
+                ['https://api.exchange.coinbase.com/products/BTC-USD/ticker', function (j) { return +j.price; }]];
+    (function next(i) {
+      if (i >= srcs.length) return;
+      fetch(srcs[i][0], { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+        var p = srcs[i][1](j); if (!(p > 1000 && p < 1e7)) throw 0;
+        BTC = { p: p, t: Date.now() }; if (D) { priceParts(D); MAP.redraw(); }
+      }).catch(function () { next(i + 1); });
+    })(0);
+  }
   function ratio(a, b) { if (!b) return '-'; var r = a / b; return r >= 1 ? r.toFixed(1) + '배' : '1/' + (1 / r).toFixed(1); }
   // 만기별 성격: 풋 몰림 / 콜 몰림 / 비슷
   function kindOf(r, d) { // 'put'|'call'|'mix' + why: 'flow'(오늘 새로) | 'stock'(쌓여 있음)
@@ -562,21 +597,66 @@ details.pro>summary{font-size:15px;font-weight:700}
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a[0] - b[0]; });
   }
   function nowPx(d) { return d.ah && d.ah.p ? d.ah.p : d.price; }
+  function money(v) { return '$' + Math.round(v).toLocaleString('en-US'); }
 
-  function easy(d) {
-    var pcV = d.v.call ? d.v.put / d.v.call : null, pcO = d.oi.call ? d.oi.put / d.oi.call : null, px = nowPx(d);
-    var rows = d.rows.filter(function (r) { return dleft(r.exp) >= 0; });
-    // ① 히어로
+  function priceParts(d) {
+    var pcV = d.v.call ? d.v.put / d.v.call : null;
     var mood, mcls;
     if (pcV != null && pcV >= 1.3) { mood = '😨 지금은 "떨어질까 봐" 대비하는 분위기'; mcls = 'dn'; }
     else if (pcV != null && pcV <= 0.8) { mood = '😀 지금은 "오를 거야" 베팅하는 분위기'; mcls = 'up'; }
     else { mood = '😐 오른다·내린다 베팅이 비슷한 분위기'; mcls = ''; }
     var fear = d.ivRank == null ? '긴장감 정보 없음' : d.ivRank >= 80 ? '시장이 크게 겁먹은 상태 (옵션 값이 1년 중 최고 수준)' : d.ivRank <= 25 ? '시장이 조용한 상태 (옵션 값이 쌈)' : '보통 수준의 긴장감';
-    $('hero').innerHTML = '<div class="px">IBIT $' + f2(d.price) + (d.chgPct != null ? '<small class="' + cls(d.chgPct) + '">' + sg(d.chgPct) + '%</small>' : '') +
-      (d.ah ? '<small class="mu">시간외 $' + f2(d.ah.p) + (d.ah.pct != null ? ' (' + sg(d.ah.pct) + '%)' : '') + '</small>' : '') + '</div>' +
+    var closeB = toB(d.price), nowB = BTC ? BTC.p : toB(nowPx(d)), ch = (nowB / closeB - 1) * 100;
+    $('hero').innerHTML = '<div class="px">비트코인 ' + money(nowB) + '<small class="' + cls(ch) + '">' + (BTC ? '실시간 · ' : '추정 · ') + '옵션 기준일 종가 대비 ' + sg(ch) + '%</small></div>' +
       '<div class="mood ' + mcls + '">' + esc(mood) + '</div>' +
-      '<div class="sub">오늘 거래된 옵션: 풋이 콜의 <b>' + (pcV != null ? ratio(d.v.put, d.v.call) : '-') + '</b> · ' + esc(fear) + '</div>';
+      '<div class="sub">오늘 거래된 옵션: 풋이 콜의 <b>' + (pcV != null ? ratio(d.v.put, d.v.call) : '-') + '</b> · ' + esc(fear) + '</div>' +
+      '<div class="note" style="margin-top:4px">이 페이지 가격은 전부 비트코인 가격으로 바꿔서 보여줘요 (IBIT $' + f2(d.price) + ' ≈ BTC ' + bU(d.price) + ', IBIT 1주 ≈ BTC ' + BPS().toFixed(6) + '개)</div>';
+    ruler(d);
+  }
 
+  /* ── 가격 눈금자: 풋 벽 · 예상 범위 · 지금 · 콜 벽을 한 줄에 */
+  var RHID = !!LS.get('ibit-ruler-hide', false);
+  function ruler(d) {
+    var box = $('ruler'); box.classList.toggle('hide', RHID); $('rHide').textContent = RHID ? '보이기' : '숨기기';
+    var nowB = BTC ? BTC.p : toB(nowPx(d)), closeB = toB(d.price), ch = (nowB / closeB - 1) * 100;
+    $('rWm').className = 'rwm ' + cls(ch); $('rWm').innerHTML = esc(money(nowB)) + '<small>BTC ' + (BTC ? '실시간' : '추정') + '</small>';
+    if (RHID) return;
+    var px = pxNow(d), ag = aggStrikes(d, 45), M = [];
+    var puts = topStrikes(ag, 2, 3, function (x) { return x[0] <= px && x[0] >= px * 0.6; });
+    var calls = topStrikes(ag, 1, 3, function (x) { return x[0] >= px && x[0] <= px * 1.5; });
+    var em = emRow(d), lo = em ? toB(d.price - em.em) : null, hi = em ? toB(d.price + em.em) : null;
+    var vals = [nowB, closeB]; puts.concat(calls).forEach(function (x) { vals.push(toB(x[0])); }); if (em) vals.push(lo, hi);
+    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), pad = (mx - mn) * 0.07 || mn * 0.05; mn -= pad; mx += pad;
+    function X(v) { return ((v - mn) / (mx - mn) * 100).toFixed(2) + '%'; }
+    var h = '<div class="rline"></div>';
+    if (em) h += '<div class="rband" style="left:' + X(lo) + ';width:calc(' + X(hi) + ' - ' + X(lo) + ')"></div>';
+    var narrow = ($('rTrack').clientWidth || 800) < 600;
+    function mark(v, col, top, hgt, label, small, title) {
+      if (small && narrow) label = '';
+      var pos = (v - mn) / (mx - mn);
+      var tr = pos < 0.18 ? 'translateX(-6px);text-align:left' : pos > 0.82 ? 'translateX(calc(-100% + 6px));text-align:right' : 'translateX(-50%)';
+      var ia = pos < 0.18 ? 'margin:0 0 0 4px' : pos > 0.82 ? 'margin:0 4px 0 auto' : '';
+      var bar = '<i style="height:' + hgt + 'px;background:' + col + ';' + ia + '"></i>';
+      h += '<div class="rm' + (small ? ' small' : '') + '" style="left:' + X(v) + ';top:' + top + 'px;transform:' + tr + '" title="' + esc(title || '') + '">' + (top < 70 ? label + bar : bar + label) + '</div>';
+    }
+    puts.slice(1).forEach(function (x) { mark(toB(x[0]), '#4c8dff', 82, 12, bK(x[0]), true, '풋 ' + f0(x[2]) + '계약'); });
+    calls.slice(1).forEach(function (x) { mark(toB(x[0]), '#e5484d', 82, 12, bK(x[0]), true, '콜 ' + f0(x[1]) + '계약'); });
+    if (puts[0]) mark(toB(puts[0][0]), '#4c8dff', 74, 26, '<b class="dn">🧱 ' + bU(puts[0][0]) + '</b><br><span class="mu">' + (narrow ? '풋 벽' : '풋 벽 · 깨지면 하락 가속') + '</span>', false, '풋 ' + f0(puts[0][2]) + '계약');
+    if (calls[0]) mark(toB(calls[0][0]), '#e5484d', 74, 26, '<b class="up">🎯 ' + bU(calls[0][0]) + '</b><br><span class="mu">' + (narrow ? '콜 벽' : '콜 벽 · 막히거나 뚫리면 탄력') + '</span>', false, '콜 ' + f0(calls[0][1]) + '계약');
+    mark(closeB, '#8793a6', 30, 44, '<span class="mu">종가 ' + bK(d.price) + '</span>', true, '옵션 기준일 IBIT 종가 환산');
+    mark(nowB, '#f2b84b', 4, 76, '<b style="color:#f2b84b">▼ 지금 ' + money(nowB) + '</b>', false, BTC ? '실시간 비트코인' : 'IBIT 가격 환산');
+    $('rTrack').innerHTML = h;
+    var note = [];
+    if (puts[0]) note.push('풋 벽까지 <b class="dn">' + sg((toB(puts[0][0]) / nowB - 1) * 100) + '%</b>');
+    if (calls[0]) note.push('콜 벽까지 <b class="up">' + sg((toB(calls[0][0]) / nowB - 1) * 100) + '%</b>');
+    if (em) note.push(nowB < lo ? '<b class="dn">지금 가격이 예상 범위 아래로 벗어남</b>' : nowB > hi ? '<b class="up">지금 가격이 예상 범위 위로 벗어남</b>' : '지금은 예상 범위 안');
+    $('rNote').innerHTML = (note.join(' · ') || '') + (ag.length ? '' : ' (가격대 데이터 없음 — [↻ 업데이트])') + ' <span class="mu">· 점선 상자 = ' + (em ? kday(em.exp).replace(/ \(.\)/, '') + '까지 ' : '') + '예상 범위 · 한 달 안 만기 기준 · 흐린 눈금 = 2·3번째로 많은 가격</span>';
+  }
+
+  function easy(d) {
+    var pcV = d.v.call ? d.v.put / d.v.call : null, pcO = d.oi.call ? d.oi.put / d.oi.call : null, px = pxNow(d);
+    var rows = d.rows.filter(function (r) { return dleft(r.exp) >= 0; });
+    priceParts(d);
     // ② 한눈에 요약
     var K = [];
     K.push(pcV == null ? '오늘 풋/콜 비율 정보가 없어요.' : pcV >= 1.3 ? '🛡️ 오늘 <b>풋(하락 대비)이 콜보다 ' + ratio(d.v.put, d.v.call) + '</b> 많이 거래됐어요 → <b class="dn">조심 모드</b>' :
@@ -597,13 +677,13 @@ details.pro>summary{font-size:15px;font-weight:700}
     if (biggest) K.push('📌 계약이 가장 많이 끝나는 날: <b>' + kday(biggest.exp) + '</b> (' + dtxt(dleft(biggest.exp)) + ', 전체의 ' + (biggest.oi / d.oi.total * 100).toFixed(0) + '%) → 이날 앞뒤로 출렁임 주의');
     var ag = aggStrikes(d, 45);
     if (ag.length) {
-      var pw = topStrikes(ag, 2, 1, function (x) { return x[0] <= px * 1.03 && x[0] >= px * 0.6; })[0], cw = topStrikes(ag, 1, 1, function (x) { return x[0] >= px * 0.97 && x[0] <= px * 1.5; })[0];
-      if (pw) K.push('🧱 아래쪽: <b class="dn">' + usd(pw[0]) + '</b>에 풋이 가장 많아요 (한 달 안 만기 합계 ' + cmp(pw[2]) + '계약) → 여기 깨지면 하락이 빨라질 수 있는 자리');
-      if (cw) K.push('🎯 위쪽: <b class="up">' + usd(cw[0]) + '</b>에 콜이 가장 많아요 (' + cmp(cw[1]) + '계약) → 오르면 여기서 막히거나 뚫리면 탄력 받기 쉬운 자리');
+      var pw = topStrikes(ag, 2, 1, function (x) { return x[0] <= px && x[0] >= px * 0.6; })[0], cw = topStrikes(ag, 1, 1, function (x) { return x[0] >= px && x[0] <= px * 1.5; })[0];
+      if (pw) K.push('🧱 아래쪽: 비트코인 <b class="dn">' + bU(pw[0]) + '</b>에 풋이 가장 많아요 (한 달 안 만기 합계 ' + cmp(pw[2]) + '계약) → 여기 깨지면 하락이 빨라질 수 있는 자리');
+      if (cw) K.push('🎯 위쪽: 비트코인 <b class="up">' + bU(cw[0]) + '</b>에 콜이 가장 많아요 (' + cmp(cw[1]) + '계약) → 오르면 여기서 막히거나 뚫리면 탄력 받기 쉬운 자리');
     }
     var em = emRow(d);
-    if (em) K.push('📏 옵션시장 예상: <b>' + kday(em.exp) + '까지 $' + f2(d.price - em.em) + ' ~ $' + f2(d.price + em.em) + '</b> 사이에서 움직일 확률이 높다고 봐요 (±' + f2(em.emPct) + '%)' +
-      (d.ah && d.ah.p < d.price - em.em ? ' — <b class="dn">시간외 가격이 이미 이 범위 아래</b>' : ''));
+    if (em) K.push('📏 옵션시장 예상: <b>' + kday(em.exp) + '까지 비트코인 ' + bU(d.price - em.em) + ' ~ ' + bU(d.price + em.em) + '</b> 사이에서 움직일 확률이 높다고 봐요 (±' + f2(em.emPct) + '%)' +
+      (pxNow(d) < d.price - em.em ? ' — <b class="dn">지금 가격이 이미 이 범위 아래</b>' : pxNow(d) > d.price + em.em ? ' — <b class="up">지금 가격이 이미 이 범위 위</b>' : ''));
     $('key').innerHTML = K.map(function (t) { return '<li>' + t + '</li>'; }).join('');
 
     // ③ 만기일 달력
@@ -616,7 +696,7 @@ details.pro>summary{font-size:15px;font-weight:700}
       var S = d.strikes && d.strikes[r.exp];
       if (S) {
         var tp = topStrikes(S, 2, 2), tc = topStrikes(S, 1, 2);
-        if (tp.length) h += '<p>풋 많은 가격: <b class="dn">' + tp.map(function (y) { return usd(y[0]); }).join(' · ') + '</b> &nbsp; 콜 많은 가격: <b class="up">' + (tc.map(function (y) { return usd(y[0]); }).join(' · ') || '-') + '</b></p>';
+        if (tp.length) h += '<p>BTC 기준 풋 많은 가격: <b class="dn">' + tp.map(function (y) { return bU(y[0]); }).join(' · ') + '</b> &nbsp; 콜 많은 가격: <b class="up">' + (tc.map(function (y) { return bU(y[0]); }).join(' · ') || '-') + '</b></p>';
       }
       return h + '<div class="pcbar"><div class="p" style="width:' + pp.toFixed(1) + '%"></div><div class="c" style="flex:1"></div></div><p class="mu" style="font-size:11px">쌓여 있는 계약 — 풋 ' + pp.toFixed(0) + '% : 콜 ' + (100 - pp).toFixed(0) + '%</p></div>';
     }
@@ -642,7 +722,7 @@ details.pro>summary{font-size:15px;font-weight:700}
     }
     function load() {
       if (!D || !D.strikes) { data = []; return; }
-      var px = nowPx(D), all = aggStrikes(D, range === 'all' ? null : +range);
+      var px = pxNow(D), all = aggStrikes(D, range === 'all' ? null : +range);
       data = all.filter(function (x) { return x[0] >= px * 0.5 && x[0] <= px * 2; }).reverse(); // 위가 높은 가격
       vs = 0; vn = data.length;
     }
@@ -653,12 +733,12 @@ details.pro>summary{font-size:15px;font-weight:700}
       var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, Hh = cv.clientHeight; if (!W || !Hh) return;
       cn.width = Math.round(W * dpr); cn.height = Math.round(Hh * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, Hh);
       ctx.font = '12px -apple-system,"Malgun Gothic",sans-serif'; ctx.textBaseline = 'middle';
-      var px = nowPx(D);
-      pwEl.innerHTML = '$' + esc(f2(px)) + '<small>' + (D.ah ? '시간외 가격' : '종가') + (D.strikesOld ? ' · 가격대는 이전 데이터' : '') + '</small>';
-      pwEl.className = 'pw ' + cls(D.ah ? D.ah.pct : D.chgPct);
+      var px = pxNow(D), chB = (px / D.price - 1) * 100;
+      pwEl.innerHTML = esc(money(toB(px))) + '<small>BTC ' + (BTC ? '실시간' : '추정') + (D.strikesOld ? ' · 가격대는 이전 데이터' : '') + '</small>';
+      pwEl.className = 'pw ' + cls(chB);
       if (!data.length) { ctx.fillStyle = '#8793a6'; ctx.textAlign = 'center'; ctx.fillText('가격대 데이터가 아직 없어요 — [↻ 업데이트]를 눌러 주세요', W / 2, Hh / 2); geo = null; return; }
       clampV();
-      var T = 50, B = 22, mid = W / 2, lab = 46, half = mid - lab / 2 - 8, rh = (Hh - T - B) / vn;
+      var T = 50, B = 22, mid = W / 2, lab = 54, half = mid - lab / 2 - 8, rh = (Hh - T - B) / vn;
       var i0 = Math.floor(vs), i1 = Math.min(data.length - 1, Math.ceil(vs + vn) - 1), mx = 1, i;
       for (i = i0; i <= i1; i++) mx = Math.max(mx, data[i][1], data[i][2]);
       function Y(i) { return T + (i - vs + 0.5) * rh; }
@@ -673,14 +753,14 @@ details.pro>summary{font-size:15px;font-weight:700}
         if (i === hov) { ctx.fillStyle = '#1f2838'; ctx.fillRect(0, y - rh / 2, W, rh); }
         ctx.fillStyle = tp.indexOf(r[0]) >= 0 ? '#4c8dff' : '#4c8dff99'; ctx.fillRect(mid - lab / 2 - wp, y - bh / 2, wp, bh);
         ctx.fillStyle = tc.indexOf(r[0]) >= 0 ? '#e5484d' : '#e5484d99'; ctx.fillRect(mid + lab / 2, y - bh / 2, wc, bh);
-        if (rh >= 11 || tp.indexOf(r[0]) >= 0 || tc.indexOf(r[0]) >= 0) { ctx.fillStyle = '#cfd6e4'; ctx.textAlign = 'center'; ctx.fillText(usd(r[0]), mid, y); }
+        if (rh >= 11 || tp.indexOf(r[0]) >= 0 || tc.indexOf(r[0]) >= 0) { ctx.fillStyle = '#cfd6e4'; ctx.textAlign = 'center'; ctx.fillText(bK(r[0]), mid, y); }
         if (tp.indexOf(r[0]) >= 0 && wp > 30) { var lx = mid - lab / 2 - wp - 4; if (lx < 44) { ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(cmp(r[2]), mid - lab / 2 - wp + 4, y); } else { ctx.fillStyle = '#cfe0ff'; ctx.textAlign = 'right'; ctx.fillText(cmp(r[2]), lx, y); } }
         if (tc.indexOf(r[0]) >= 0 && wc > 30) { var rx = mid + lab / 2 + wc + 4; if (rx > W - 44) { ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.fillText(cmp(r[1]), mid + lab / 2 + wc - 4, y); } else { ctx.fillStyle = '#ffd6d7'; ctx.textAlign = 'left'; ctx.fillText(cmp(r[1]), rx, y); } }
       }
       // 현재가 선
       var k = -1; for (i = 0; i < data.length - 1; i++) if (data[i][0] >= px && data[i + 1][0] < px) { k = i + (data[i][0] - px) / (data[i][0] - data[i + 1][0]); break; }
       if (k >= 0) { var yy = Y(k); ctx.setLineDash([6, 4]); ctx.strokeStyle = '#f2b84b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = '#f2b84b'; ctx.textAlign = 'left'; ctx.fillText('지금 $' + f2(px), 6, yy - 9); }
+        ctx.fillStyle = '#f2b84b'; ctx.textAlign = 'left'; ctx.fillText('지금 ' + bK(px), 6, yy - 9); }
       ctx.restore();
       ctx.fillStyle = '#8793a6'; ctx.textAlign = 'center'; ctx.fillText('막대 길이 = 그 가격에 걸린 계약 수 (미결제약정)', mid, Hh - 9);
       geo = { T: T, rh: rh };
@@ -689,8 +769,8 @@ details.pro>summary{font-size:15px;font-weight:700}
     function showTip(e) {
       var i = idx(e); if (i !== hov) { hov = i; draw(); }
       if (i < 0) { tip.style.display = 'none'; return; }
-      var r = data[i], px = nowPx(D), pc = (r[0] / px - 1) * 100;
-      tip.innerHTML = '<b>' + usd(r[0]) + '</b> <span class="' + cls(pc) + '">(지금보다 ' + sg(pc) + '%)</span><br><span class="dn">풋 ' + f0(r[2]) + '</span> · <span class="up">콜 ' + f0(r[1]) + '</span><br><span class="note">' +
+      var r = data[i], px = pxNow(D), pc = (r[0] / px - 1) * 100;
+      tip.innerHTML = '<b>BTC ' + bU(r[0]) + '</b> <span class="mu">(IBIT ' + usd(r[0]) + ')</span><br><span class="' + cls(pc) + '">(지금보다 ' + sg(pc) + '%)</span><br><span class="dn">풋 ' + f0(r[2]) + '</span> · <span class="up">콜 ' + f0(r[1]) + '</span><br><span class="note">' +
         (r[2] > r[1] * 1.5 ? '하락 대비가 많은 가격' : r[1] > r[2] * 1.5 ? '상승 베팅이 많은 가격' : '풋·콜 비슷') + '</span>';
       tip.style.display = 'block';
       var b = cv.getBoundingClientRect(), x = e.clientX - b.left + 12, y = e.clientY - b.top + 10;
@@ -740,9 +820,11 @@ details.pro>summary{font-size:15px;font-weight:700}
   $('bClear').addEventListener('click', function () { $('pbox').classList.remove('on'); });
   $('bApply').addEventListener('click', applyPaste);
   $('bMon').addEventListener('click', function () { monthly = !monthly; LS.set('ibit-mon', monthly); table(); });
-  var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { charts.forEach(function (c) { c.draw(); }); MAP.redraw(); }, 120); });
+  var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { charts.forEach(function (c) { c.draw(); }); MAP.redraw(); if (D) ruler(D); }, 120); });
 
   initCharts();
+  $('rHide').addEventListener('click', function () { RHID = !RHID; LS.set('ibit-ruler-hide', RHID); if (D) ruler(D); });
+  loadBTC(); setInterval(function () { if (!document.hidden) loadBTC(); }, 30000);
   $('pro').addEventListener('toggle', function () { if ($('pro').open) charts.forEach(function (c) { c.reset(); c.draw(); }); });
   var saved = LS.get('ibit-last', null);
   getJSON('./snapshot.json').then(function (d) { adopt(d, false); }).catch(function () {})
