@@ -65,6 +65,8 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
 .al{display:inline-flex;gap:4px;align-items:center;margin-left:6px}
 .al button,.al select{font-size:12px;padding:3px 8px}
 .al select{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:6px}
+.head{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;font-size:20px;gap:0 .6em;align-items:baseline}.head h1{flex:none;font-size:1em;margin:6px 0}.head .live{font-size:.6em}.head #upd{font-size:.55em}.head .al{margin-left:0}.head .al button{font-size:.6em;padding:.15em .5em}
+.ethsol{font-size:1em;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}.ethsol i{font-style:normal}.ethsol .id{color:var(--tx);margin-right:2px}.ethsol .sg{margin-left:10px}.ethsol .sg:first-child{margin-left:0}
 #alBtn.on{background:var(--ok);border-color:var(--ok);color:#06210f}
 #alBtn.fire{background:var(--up);border-color:var(--up);color:#fff;animation:blink .6s infinite}
 @keyframes blink{50%{opacity:.45}}
@@ -99,7 +101,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <h1>BP↔BTC 갭 아비트라지</h1>
     <span class="live" id="live">연결 중…</span>
     <span class="mu" id="upd"></span>
-    <span class="al"><button id="alBtn" title="거래 조건이 성립하면 알림음">🔔 Alert OFF</button><select id="alSnd" title="알림음 선택"></select><button id="alTest" title="미리 듣기">▶</button></span>
+    <span class="al"><button id="alBtn" title="거래 조건이 성립하면 알림음">🔔 Alert OFF</button><select id="alSnd" title="알림음 선택" hidden></select><button id="alTest" title="미리 듣기" hidden>▶</button></span>
+    <span id="ethsol" class="ethsol"></span>
   </div>
 
   <div class="stats" id="stats"></div>
@@ -629,6 +632,56 @@ loadServer();setInterval(function(){if(!document.hidden)loadServer()},60000);
 setInterval(function(){if(!document.hidden){renderStats();renderTrades()}},5000);
 setInterval(function(){if(!document.hidden)gpanels.forEach(function(g){g.load()})},300000);
 renderTrades();
+
+/* ---------- 헤더 ETH·SOL 상승률 비교 (bp 탭 4·5번째 칸과 같은 계산: 업비트 원화 1시간봉, 공통 시작점 대비 알트−BTC %p) ---------- */
+var UPC={BTC:'KRW-BTC',ETH:'KRW-ETH',SOL:'KRW-SOL'},upD={},upLive={};
+function upLoad(id){
+  function page(to){return getJ('https://api.upbit.com/v1/candles/minutes/60?market='+UPC[id]+'&count=200'+(to?'&to='+encodeURIComponent(to):''))}
+  return page().then(function(a){
+    if(a.length<200)return a;
+    return new Promise(function(r){setTimeout(r,150)}).then(function(){return page(a[a.length-1].candle_date_time_utc+'Z')}).then(function(b){return a.concat(b)},function(){return a});
+  }).then(function(a){
+    var m={};a.forEach(function(x){var u=Math.floor(Date.parse(x.candle_date_time_utc+'Z')/1000);if(isFinite(u)&&+x.trade_price>0)m[u]=+x.trade_price});
+    upD[id]=m;
+  }).catch(function(){});
+}
+function upGap(id){
+  var b=upD.BTC,c=upD[id];if(!b||!c)return null;
+  var nowU=Math.floor(Date.now()/1000),cur=nowU-nowU%3600,m1={},m2={};
+  Object.keys(b).forEach(function(u){m1[u]=b[u]});Object.keys(c).forEach(function(u){m2[u]=c[u]});
+  if(upLive.BTC>0)m1[cur]=upLive.BTC;if(upLive[id]>0)m2[cur]=upLive[id];
+  var us=Object.keys(m1).filter(function(u){return m2[u]>0}).map(Number).sort(function(x,y){return x-y});
+  if(us.length<2)return null;
+  var f=us[0],g=function(u){return (m2[u]/m2[f]-(m1[u]/m1[f]))*100},l=us[us.length-1],T=nowU-3600,k=-1;
+  for(var i=us.length-2;i>=0;i--){if(us[i]+3600<=T){k=i;break}}
+  return {v:g(l),d:k<0?null:g(l)-g(us[k])};
+}
+function sg1(x){return (x>0?'+':'')+x.toFixed(1)+'%'}
+function renderEthSol(){
+  var el=$('ethsol');if(!el)return;
+  el.innerHTML=['ETH','SOL'].map(function(id){
+    var r=upGap(id),v=r?r.v:null,d=r?r.d:null;
+    return '<i class="sg"><i class="id">'+id+'</i><i class="'+(v==null?'mu':v>=0?'up':'dn')+'">'+(v==null?'-':sg1(v))+'</i> <i class="'+(d==null?'mu':d>=0?'up':'dn')+'">'+(d==null?'':'('+sg1(d)+')')+'</i></i>';
+  }).join('');
+  fitHead();
+}
+/* 제목줄이 한 줄을 넘으면 제목·ETH·SOL 글자를 같이 줄여서 한 줄 유지 */
+function fitHead(){
+  var h=document.querySelector('.head');if(!h)return;
+  var sz=20;h.style.fontSize=sz+'px';   // 제목·ETH·SOL 20px 기준, 나머지는 em 비율로 같이 줄어듦
+  while(sz>7&&h.scrollWidth>h.clientWidth+1){sz-=0.5;h.style.fontSize=sz+'px'}
+}
+window.addEventListener('resize',fitHead);
+function upLoadAll(){return upLoad('BTC').then(function(){return upLoad('ETH')}).then(function(){return upLoad('SOL')}).then(renderEthSol)}
+function wsUp(){
+  var w;try{w=new WebSocket('wss://api.upbit.com/websocket/v1')}catch(e){setTimeout(wsUp,5000);return}
+  w.binaryType='arraybuffer';
+  w.onopen=function(){w.send(JSON.stringify([{ticket:'arbp'},{type:'ticker',codes:['KRW-BTC','KRW-ETH','KRW-SOL'],isOnlyRealtime:true}]))};
+  w.onmessage=function(e){var m;try{m=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.data))}catch(_){return}
+    if(m&&m.trade_price>0&&m.code){upLive[String(m.code).slice(4)]=m.trade_price}};
+  w.onclose=function(){setTimeout(wsUp,3000)};w.onerror=function(){try{w.close()}catch(_){}};
+}
+wsUp();upLoadAll();setInterval(function(){if(!document.hidden)upLoadAll()},600000);setInterval(function(){if(!document.hidden)renderEthSol()},3000);
 })();
 </script>
 <script src="/nav/tabs.js?v=20"></script>
