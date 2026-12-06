@@ -245,10 +245,15 @@ Panel.prototype.price=function(){
   var l=this.bars[this.bars.length-1];if(!l)return;var qq=q[this.sym.k],r=prevC[this.sym.k],pct=r>0?(l.close/r-1)*100:null,
     up=pct!=null?pct>=0:((qq&&qq.o>0)?l.close>=qq.o:l.close>=l.open);
   this.pw.innerHTML=esc(fmt(l.close,this.sym.dec))+(pct==null?'':'<div style="font-size:50%;font-weight:700">'+esc(pc(pct))+'</div>');this.pw.style.color=up?UP:DN;this.lowW(l.close)};
-Panel.prototype.lowW=function(p){ // 1개월(30일봉) 저점 대비 상승률
-  var lo=low1m[this.sym.k];if(!(lo>0)||!(p>0)){this.lw.innerHTML='';return}
-  if(p<lo)lo=p;var x=(p/lo-1)*100;
-  this.lw.innerHTML=esc((x>0?'+':'')+x.toFixed(1)+'%');this.lw.style.color=x>=0?UP:DN};
+Panel.prototype.lowX=function(p,k){var lo=low1m[k];if(!(lo>0)||!(p>0))return null;if(p<lo)lo=p;return (p/lo-1)*100};
+Panel.prototype.lowW=function(p){ // 1개월(30일봉) 저점 대비 상승률 (BTC·ETH는 BP 대비 차이 병기)
+  var k=this.sym.k,x=this.lowX(p,k);if(x==null){this.lw.innerHTML='';return}
+  function sg(v){return (v>0?'+':'')+v.toFixed(1)+'%'}
+  var h=esc(sg(x));
+  if(k==='BTC_USDC'||k==='ETH_USDC'){var bp=panels[0],bl=bp&&bp.bars&&bp.bars.length?bp.bars[bp.bars.length-1].close:null,bx=bl?this.lowX(bl,'BP_USDC'):null;
+    if(bx!=null){var d=x-bx;h+=' <span style="color:'+(d>=0?UP:DN)+'">( '+esc(sg(d))+' )</span>'}}
+  this.lw.innerHTML=h;this.lw.style.color=x>=0?UP:DN;
+  if(k==='BP_USDC'&&!this.inLw){this.inLw=1;panels.forEach(function(q2){if(q2!==this&&(q2.sym.k==='BTC_USDC'||q2.sym.k==='ETH_USDC')&&q2.bars.length)q2.lowW(q2.bars[q2.bars.length-1].close)},this);this.inLw=0}};
 Panel.prototype.legend=function(b){
   if(!b)return;var c=this.inv(this.disp(b.close)),r=(b.close/this.base-1)*100,cls=r>=0?'up':'dn';
   this.leg.innerHTML='<b>'+esc(this.sym.name)+'</b> <span class="mu">'+esc(state.tf)+' · '+esc(kst(b.time))+'</span>'+
