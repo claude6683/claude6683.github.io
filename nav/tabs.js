@@ -10,6 +10,7 @@
     ['/BPUSD/', 'BPUSD','BPD'],
     ['/IBIT/', 'IBIT','IBIT'],
     ['/QQQ/', 'QQQ','QQQ'],
+    ['/SPCX/', 'SPCX','SPCX'],
     ['/arbp/', 'ARBP','ARBP'],
     ['/bth/', 'BTH','BTH'],
     ['/find/', 'Find','Find'],
