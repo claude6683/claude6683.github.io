@@ -134,7 +134,7 @@ details.pro>summary{font-size:15px;font-weight:700}
 
   <div class="sec">
     <h2>📅 꼭 기억할 날 (두 달 안)</h2>
-    <div class="legend"><span>☂️ <b style="color:#8fb6ff">조심</b> = 떨어질까 봐 우산 산 사람이 많은 날</span><span>🎈 <b style="color:#ff8f92">기대</b> = 오를 거라 풍선 산 사람이 많은 날</span></div>
+    <div class="legend"><span>🛡️ <b style="color:#8fb6ff">조심</b> = 떨어질까 봐 풋 산 사람이 많은 날</span><span>🚀 <b style="color:#ff8f92">기대</b> = 오를 거라 콜 산 사람이 많은 날</span></div>
     <div class="days" id="days"></div>
     <p class="note" id="bigDay" style="font-size:14px;margin-top:8px"></p>
     <details class="more" id="moreDays" style="display:none"><summary></summary><div class="days" id="days2"></div></details>
@@ -143,8 +143,8 @@ details.pro>summary{font-size:15px;font-weight:700}
   <div class="sec">
     <h2>📖 이것만 알면 돼</h2>
     <div class="words">
-      <div><b style="color:#8fb6ff">☂️ 우산 (풋)</b><br>"떨어지면 나를 지켜줘!" 하고 사는 약속. 우산이 많으면 다들 비(하락)를 걱정하는 거예요.</div>
-      <div><b style="color:#ff8f92">🎈 풍선 (콜)</b><br>"올라가면 나도 같이 올라가!" 하고 사는 약속. 풍선이 많으면 다들 오를 거라 믿는 거예요.</div>
+      <div><b style="color:#8fb6ff">🛡️ 풋 (Put)</b><br>"떨어지면 나를 지켜줘!" 하고 사는 약속. 풋이 많으면 다들 비(하락)를 걱정하는 거예요.</div>
+      <div><b style="color:#ff8f92">🚀 콜 (Call)</b><br>"올라가면 나도 같이 올라가!" 하고 사는 약속. 콜이 많으면 다들 오를 거라 믿는 거예요.</div>
       <div><b>📅 만기일</b><br>약속이 끝나는 날. 약속이 많이 끝나는 날엔 가격이 출렁출렁할 수 있어요.</div>
     </div>
   </div>
@@ -603,12 +603,12 @@ details.pro>summary{font-size:15px;font-weight:700}
   function nowPx(d) { return d.ah && d.ah.p ? d.ah.p : d.price; }
   function money(v) { return '$' + v.toFixed(2); }
 
-  /* ───────── 7살 버전: 날씨·우산·풍선으로 설명 ───────── */
+  /* ───────── 7살 버전: 날씨·풋·콜으로 설명 ───────── */
   function weather(d) {
     var pcV = d.v.call ? d.v.put / d.v.call : null, storm = d.ivRank != null && d.ivRank >= 80;
-    if (pcV != null && pcV >= 1.6) return { e: storm ? '⛈️' : '🌧️', t: storm ? '폭풍 주의' : '비 올 수도', s: '떨어질까 봐 ☂️우산을 산 사람이 더 많아요', c: 'dn' };
-    if (pcV != null && pcV <= 0.9) return { e: '☀️', t: '맑음', s: '오를 거라 믿고 🎈풍선을 산 사람이 더 많아요', c: 'up' };
-    return { e: storm ? '🌪️' : '⛅', t: storm ? '바람 많이 붊' : '구름 조금', s: '☂️우산과 🎈풍선이 비슷하게 팔렸어요', c: '' };
+    if (pcV != null && pcV >= 1.6) return { e: storm ? '⛈️' : '🌧️', t: storm ? '폭풍 주의' : '비 올 수도', s: '떨어질까 봐 🛡️풋을 산 사람이 더 많아요', c: 'dn' };
+    if (pcV != null && pcV <= 0.9) return { e: '☀️', t: '맑음', s: '오를 거라 믿고 🚀콜을 산 사람이 더 많아요', c: 'up' };
+    return { e: storm ? '🌪️' : '⛅', t: storm ? '바람 많이 붊' : '구름 조금', s: '🛡️풋과 🚀콜이 비슷하게 팔렸어요', c: '' };
   }
   function priceParts(d) {
     var w = weather(d), closeB = toB(d.price), nowB = BTC ? BTC.p : toB(nowPx(d)), ch = (nowB / closeB - 1) * 100;
@@ -640,8 +640,8 @@ details.pro>summary{font-size:15px;font-weight:700}
       var bar = '<i style="height:' + hgt + 'px;background:' + col + ';' + ia + '"></i>';
       h += '<div class="rm" style="left:' + X(v) + ';top:' + top + 'px;transform:' + tr + '">' + (top < 70 ? label + bar : bar + label) + '</div>';
     }
-    if (puts[0]) mark(toB(puts[0][0]), '#4c8dff', 74, 26, '<b class="dn">🧱 바닥 ' + bU(puts[0][0]) + '</b><br><span class="mu">☂️ 우산이 잔뜩</span>');
-    if (calls[0]) mark(toB(calls[0][0]), '#e5484d', 74, 26, '<b class="up">🎈 천장 ' + bU(calls[0][0]) + '</b><br><span class="mu">🎈 풍선이 잔뜩</span>');
+    if (puts[0]) mark(toB(puts[0][0]), '#4c8dff', 74, 26, '<b class="dn">🧱 바닥 ' + bU(puts[0][0]) + '</b><br><span class="mu">🛡️ 풋이 잔뜩</span>');
+    if (calls[0]) mark(toB(calls[0][0]), '#e5484d', 74, 26, '<b class="up">🎯 천장 ' + bU(calls[0][0]) + '</b><br><span class="mu">🚀 콜이 잔뜩</span>');
     mark(nowB, '#f2b84b', 4, 76, '<b style="color:#f2b84b">🙂 지금 ' + money(nowB) + '</b>');
     $('rTrack').innerHTML = h;
     var note = [];
@@ -661,12 +661,12 @@ details.pro>summary{font-size:15px;font-weight:700}
     if (d.ivRank != null) K.push(d.ivRank >= 80 ? '😨 요즘 다들 <b>많이 무서워하고</b> 있어요 — 크게 출렁일 수 있어요' : d.ivRank <= 25 ? '😌 요즘 다들 <b>차분해요</b> — 조용한 편이에요' : '🙂 요즘 무서워하는 정도는 <b>보통</b>이에요');
     var warn = ks.filter(function (x) { return x.k === 'put' && x.z >= 1 && x.n <= 60; });
     var hope = ks.filter(function (x) { return x.k === 'call' && x.z >= 1 && x.n <= 60; });
-    K.push(warn.length ? '☂️ <b class="dn">조심할 날: ' + warn.slice(0, 3).map(function (x) { return sday(x.r.exp); }).join(', ') + '</b> — 이날 끝나는 약속에 우산이 많아요' : '☂️ 두 달 안에 <b>특별히 조심할 날은 없어요</b>');
-    K.push(hope.length ? '🎈 <b class="up">기대되는 날: ' + hope.slice(0, 3).map(function (x) { return sday(x.r.exp); }).join(', ') + '</b> — 이날 끝나는 약속에 풍선이 많아요' : '🎈 두 달 안에 <b>풍선이 많이 몰린 날은 아직 없어요</b>');
+    K.push(warn.length ? '🛡️ <b class="dn">조심할 날: ' + warn.slice(0, 3).map(function (x) { return sday(x.r.exp); }).join(', ') + '</b> — 이날 끝나는 약속에 풋이 많아요' : '🛡️ 두 달 안에 <b>특별히 조심할 날은 없어요</b>');
+    K.push(hope.length ? '🚀 <b class="up">기대되는 날: ' + hope.slice(0, 3).map(function (x) { return sday(x.r.exp); }).join(', ') + '</b> — 이날 끝나는 약속에 콜이 많아요' : '🚀 두 달 안에 <b>콜이 많이 몰린 날은 아직 없어요</b>');
     var ag = aggStrikes(d, 45);
     var pw = topStrikes(ag, 2, 1, function (x) { return x[0] <= px && x[0] >= px * 0.85; })[0], cw = topStrikes(ag, 1, 1, function (x) { return x[0] >= px && x[0] <= px * 1.15; })[0];
-    if (pw) K.push('🧱 <b>바닥</b>은 QQQM <b class="dn">' + bU(pw[0]) + '</b> 근처예요 — 우산이 잔뜩 깔려 있어서, 여기 아래로 내려가면 더 빨리 떨어질 수 있어요');
-    if (cw) K.push('🎈 <b>천장</b>은 QQQM <b class="up">' + bU(cw[0]) + '</b> 근처예요 — 풍선이 많아서, 여기까지 오르면 잠깐 쉬어갈 수 있어요');
+    if (pw) K.push('🧱 <b>바닥</b>은 QQQM <b class="dn">' + bU(pw[0]) + '</b> 근처예요 — 풋이 잔뜩 깔려 있어서, 여기 아래로 내려가면 더 빨리 떨어질 수 있어요');
+    if (cw) K.push('🎯 <b>천장</b>은 QQQM <b class="up">' + bU(cw[0]) + '</b> 근처예요 — 콜이 많아서, 여기까지 오르면 잠깐 쉬어갈 수 있어요');
     var em = emRow(d);
     if (em) K.push('🛝 <b>' + sday(em.exp) + '까지 놀이터</b>: QQQM ' + bU(d.price - em.em) + ' ~ ' + bU(d.price + em.em) + ' 사이에서 놀 것 같아요');
     $('key').innerHTML = K.map(function (t) { return '<li>' + t + '</li>'; }).join('');
@@ -674,13 +674,13 @@ details.pro>summary{font-size:15px;font-weight:700}
     var biggest = rows.slice().sort(function (a, b) { return b.oi - a.oi; })[0];
     function card(x) {
       var r = x.r, sp = split(r.oi, r.opc), pp = r.oi ? sp[0] / r.oi * 100 : 50, big = r === biggest;
-      var bd = x.k === 'put' ? '<span class="bd put">☂️ 조심</span>' : '<span class="bd call">🎈 기대</span>';
+      var bd = x.k === 'put' ? '<span class="bd put">🛡️ 조심</span>' : '<span class="bd call">🚀 기대</span>';
       var why = x.k === 'put'
-        ? (x.w === 'flow' ? '마지막 거래일에 우산이 풍선보다 <b>' + r.vpc.toFixed(1) + '배</b> 많이 팔렸어요' : '우산이 이미 풍선보다 <b>' + r.opc.toFixed(1) + '배</b> 쌓여 있어요')
-        : (x.w === 'flow' ? '마지막 거래일에 풍선이 우산보다 <b>' + (1 / r.vpc).toFixed(1) + '배</b> 많이 팔렸어요' : '풍선이 이미 우산보다 <b>' + (1 / r.opc).toFixed(1) + '배</b> 쌓여 있어요');
+        ? (x.w === 'flow' ? '마지막 거래일에 풋이 콜보다 <b>' + r.vpc.toFixed(1) + '배</b> 많이 팔렸어요' : '풋이 이미 콜보다 <b>' + r.opc.toFixed(1) + '배</b> 쌓여 있어요')
+        : (x.w === 'flow' ? '마지막 거래일에 콜이 풋보다 <b>' + (1 / r.vpc).toFixed(1) + '배</b> 많이 팔렸어요' : '콜이 이미 풋보다 <b>' + (1 / r.opc).toFixed(1) + '배</b> 쌓여 있어요');
       return '<div class="day ' + x.k + (big ? ' big' : '') + '"><span class="dt">' + sday(r.exp) + '</span><span class="dd">' + dn(x.n) + '</span><br>' + bd + (big ? ' <span class="bd mix">🎁 제일 큰 날</span>' : '') +
         '<p style="font-size:15px">' + why + '</p>' + (x.z === 2 ? '<p>약속이 아주 많이 끝나는 <b>큰 날</b>이에요</p>' : '') +
-        '<div class="pcbar"><div class="p" style="width:' + pp.toFixed(1) + '%"></div><div class="c" style="flex:1"></div></div><p class="mu" style="font-size:12px">☂️ ' + pp.toFixed(0) + '% : 🎈 ' + (100 - pp).toFixed(0) + '%</p></div>';
+        '<div class="pcbar"><div class="p" style="width:' + pp.toFixed(1) + '%"></div><div class="c" style="flex:1"></div></div><p class="mu" style="font-size:12px">풋 ' + pp.toFixed(0) + '% : 콜 ' + (100 - pp).toFixed(0) + '%</p></div>';
     }
     var show = warn.concat(hope).sort(function (a, b) { return a.n - b.n; });
     $('days').innerHTML = show.map(card).join('') || '<div class="note">두 달 안에 특별한 날이 없어요 😊</div>';
