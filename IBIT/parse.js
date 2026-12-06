@@ -69,7 +69,7 @@
     }
 
     // 기준일: "... traded 1.64M contracts on Dec 4, 2026 ..."
-    var full = L.join('\n');
+    var full = L.join(' ');
     var m = /contracts on ([A-Z][a-z]{2}) (\d{1,2}), (\d{4})/.exec(full);
     if (m && MON[m[1]]) out.asOf = iso(m[1], m[2], m[3]);
 
