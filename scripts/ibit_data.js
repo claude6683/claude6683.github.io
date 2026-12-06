@@ -21,11 +21,19 @@ async function get() {
   throw last;
 }
 
+const WORKER = 'https://live-quotes.nikemix99.workers.dev'; // 야후가 GitHub IP를 막으면 Live Show 중계를 통해 받는다
 async function yahoo(q) { // 전일비·시간외 보강용 (실패해도 무시)
-  try {
-    const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/IBIT?' + q, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(20000) });
-    return r.ok ? await r.json() : null;
-  } catch (e) { console.error('yahoo', q, String(e)); return null; }
+  const y = 'https://query1.finance.yahoo.com/v8/finance/chart/IBIT?' + q;
+  for (const url of [y, WORKER + '?u=' + encodeURIComponent(y)]) {
+    try {
+      const r = await fetch(url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(20000) });
+      if (!r.ok) { console.error('yahoo', url.slice(0, 40), 'HTTP', r.status); continue; }
+      const j = await r.json();
+      if (j && j.chart && j.chart.result) return j;
+      console.error('yahoo', url.slice(0, 40), 'no result');
+    } catch (e) { console.error('yahoo', url.slice(0, 40), String(e)); }
+  }
+  return null;
 }
 
 (async () => {
