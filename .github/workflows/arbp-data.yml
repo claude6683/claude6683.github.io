@@ -1,17 +1,15 @@
 name: arbp-data
 
 # ARBP 모의 아비트라지 기록. 평소엔 dash-data.yml(Worker가 5분마다 깨움)이 같이 실행한다.
-# 이 파일은 수동 실행 + 1시간 백업용. concurrency 그룹을 dash-data와 같이 써서 동시에 돌지 않게 한다.
+# 이 파일은 수동 실행 전용(스케줄 없음 — dash-data를 밀어내지 않도록 별도 그룹).
 on:
-  schedule:
-    - cron: "41 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: dash-data
+  group: arbp-manual
   cancel-in-progress: false
 
 jobs:

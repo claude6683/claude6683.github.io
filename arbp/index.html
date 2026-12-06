@@ -102,7 +102,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>GAP 차트 · 1일봉</h2><span class="mu" style="font-size:12px">24시간 수익률 차이(%p)</span><span class="sp"></span><button class="rs" data-g="0">초기화</button><button class="hb" data-t="gp0">차트 숨기기</button></div>
+    <div class="gh"><h2>GAP 차트 · 1일봉</h2><span class="mu" style="font-size:12px">전일 종가 대비 수익률 차이(%p) · 마지막 점만 24h 롤링</span><span class="sp"></span><button class="rs" data-g="0">초기화</button><button class="hb" data-t="gp0">차트 숨기기</button></div>
     <div class="cp gp" id="gp0"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
     <div class="gh gsec"><h2>GAP 차트 · 1시간봉</h2><span class="mu" style="font-size:12px">24시간 수익률 차이(%p)</span><span class="sp"></span><button class="rs" data-g="1">초기화</button><button class="hb" data-t="gp1">차트 숨기기</button></div>
     <div class="cp gp" id="gp1"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
@@ -254,7 +254,7 @@ Panel.prototype.cross=function(p){
 };
 Panel.prototype.live=function(price){
   if(!this.bars.length||!(price>0))return;
-  var step=TFS[state.tf],nowS=Math.floor(Date.now()/1000)+SH,start=nowS-nowS%step,l=this.bars[this.bars.length-1];
+  var step=TFS[state.tf],nu=Math.floor(Date.now()/1000),start=nu-nu%step+SH,l=this.bars[this.bars.length-1];
   if(start>l.time){l={time:start,open:price,high:price,low:price,close:price};this.bars.push(l)}
   else{l.close=price;if(price>l.high)l.high=price;if(price<l.low)l.low=price}
   this.series.update({time:l.time,open:this.disp(l.open),high:this.disp(l.high),low:this.disp(l.low),close:this.disp(l.close)});
@@ -493,8 +493,8 @@ function loadBooks(){
 /* ---------- 이 기기에서 실시간으로 잡은 모의 체결 (페이지가 열려 있을 때만) ---------- */
 var LKEY='arbp-local-v1',localTr=(ld(LKEY)||[]).filter(function(t){return Date.now()/1000-t.ts<7*86400}),armed=null;
 function liveCheck(){
-  var e=evalCond();if(!e||Date.now()-booksAt>15000||document.hidden)return;
-  if(!armed)armed={buy:e.g>-TH,sell:e.g<TH};          // 처음 보는 순간 이미 기준 밖이면 '진입'이 아니므로 대기
+  var e=evalCond();if(!e||Date.now()-booksAt>40000||document.hidden)return;
+  if(!armed)armed=(srv&&srv.armed&&srv.armed.buy!=null)?{buy:!!srv.armed.buy,sell:!!srv.armed.sell}:{buy:e.g>-TH,sell:e.g<TH};          // 처음 보는 순간 이미 기준 밖이면 '진입'이 아니므로 대기
   if(e.g>-REARM)armed.buy=true;
   if(e.g<REARM)armed.sell=true;
   var tr=null;
@@ -563,7 +563,7 @@ reloadAll();
 gpanels.forEach(function(g){g.load()});
 loadPrev();setInterval(loadPrev,600000);
 loadH1();setInterval(function(){if(!document.hidden)loadH1()},60000);
-loadBooks();setInterval(function(){if(!document.hidden)loadBooks()},5000);
+loadBooks();setInterval(function(){if(!document.hidden)loadBooks()},15000);
 loadServer();setInterval(function(){if(!document.hidden)loadServer()},60000);
 setInterval(function(){if(!document.hidden){renderStats();renderTrades()}},5000);
 setInterval(function(){if(!document.hidden)gpanels.forEach(function(g){g.load()})},300000);
