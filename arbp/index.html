@@ -81,6 +81,8 @@ ul.b{margin:6px 0;padding-left:18px}ul.b li{margin:3px 0}
 .buy{color:var(--up)}.sell{color:var(--dn)}
 .sum{font-size:13px;margin:4px 0 8px}
 .stat.big b{font-size:clamp(18px,3.2vw,28px)}
+#stats .stat{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+#stats .stat.dr{opacity:.85;border-color:var(--gold);cursor:grabbing}
 .stat.big small{display:block}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 </style>
@@ -88,7 +90,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 <body>
 <div class="wrap">
   <div class="head">
-    <h1>ARBP · BP↔BTC 갭 아비트라지 (모의)</h1>
+    <h1>BP↔BTC 갭 아비트라지</h1>
     <span class="live" id="live">연결 중…</span>
     <span class="mu" id="upd"></span>
   </div>
@@ -519,6 +521,21 @@ function loadH1(){
       j.forEach(function(x){var t=Date.parse(String(x.start).replace(' ','T')+'Z');if(t<=T&&+x.close>0)v=+x.close});h1base[k]=v}).catch(function(){})})).then(renderStats);
 }
 function cl(x){return x==null?'mu':x>=0?'up':'dn'}
+var SO=ld('arbp-stat-order');if(!Array.isArray(SO))SO=[];var sdrag=null;
+(function(){   // 헤드라인 5칸 좌우 순서 변경 (마우스는 끌기, 터치는 0.35초 길게 눌러 끌기, 순서는 이 브라우저에 저장)
+  var box=$('stats'),st=null,tm=null;
+  function end(){clearTimeout(tm);if(sdrag){var el=box.querySelector('.dr');if(el)el.classList.remove('dr');sv('arbp-stat-order',SO)}sdrag=null;st=null}
+  box.addEventListener('pointerdown',function(e){var c=e.target.closest('.stat');if(!c)return;st={k:c.getAttribute('data-k'),x:e.clientX,y:e.clientY,id:e.pointerId};
+    tm=setTimeout(function(){if(!st)return;sdrag=st.k;c.classList.add('dr');try{box.setPointerCapture(st.id)}catch(_){}},e.pointerType==='mouse'?120:350)});
+  box.addEventListener('pointermove',function(e){
+    if(st&&!sdrag&&Math.hypot(e.clientX-st.x,e.clientY-st.y)>10&&e.pointerType!=='mouse'){clearTimeout(tm);st=null;return}
+    if(!sdrag)return;var t=document.elementFromPoint(e.clientX,e.clientY),el=t&&t.closest?t.closest('#stats .stat'):null;
+    if(!el||el.getAttribute('data-k')===sdrag)return;
+    var me=box.querySelector('.stat[data-k="'+sdrag+'"]'),r=el.getBoundingClientRect();
+    if(e.clientX>r.left+r.width/2)box.insertBefore(me,el.nextSibling);else box.insertBefore(me,el);
+    SO=[].map.call(box.querySelectorAll('.stat'),function(n){return n.getAttribute('data-k')})});
+  box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
+})();
 function renderStats(){
   var a=q.BP_USDC,b=q.BTC_USDC,box=$('stats');if(!a||!b)return;
   var g=gap1d(),h1=(a.p>0&&b.p>0&&h1base.BP_USDC>0&&h1base.BTC_USDC>0)?((a.p/h1base.BP_USDC-1)-(b.p/h1base.BTC_USDC-1))*100:null;
@@ -534,7 +551,10 @@ function renderStats(){
     ['GAP 1H','<b class="'+cl(h1)+'">'+(h1==null?'-':esc(pp(h1)))+'</b><small>참고용 (거래 기준 아님)</small>','big'],
     ['서버 기록','<b>'+esc(sTxt)+'</b><small>'+esc(sSub)+'</small>','']
   ];
-  box.innerHTML=items.map(function(i){return '<div class="stat'+(i[2]?' big':'')+'"><span>'+esc(i[0])+'</span>'+i[1]+'</div>'}).join('');
+  if(sdrag)return;
+  var keys=['bp','btc','gap','h1','srv'];items.forEach(function(it,ix){it.k=keys[ix]});
+  items.sort(function(x,y){var a=SO.indexOf(x.k),b=SO.indexOf(y.k);return (a<0?99:a)-(b<0?99:b)});
+  box.innerHTML=items.map(function(i){return '<div class="stat'+(i[2]?' big':'')+'" data-k="'+i.k+'"><span>'+esc(i[0])+'</span>'+i[1]+'</div>'}).join('');
   var u=$('upd');if(u)u.textContent=booksAt?'호가 '+Math.round((Date.now()-booksAt)/1000)+'초 전':'';
 }
 function renderTrades(){
