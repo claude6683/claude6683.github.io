@@ -5,7 +5,8 @@
 import json, os, sys, time, urllib.request, datetime
 
 API = "https://api.backpack.exchange/api/v1"
-TH = 5.0          # GAP 기준(%p)
+TH = 5.0          # 하락 기준(%p): GAP ≤ -TH → BP BUY·BTC SELL
+TH_UP = 7.0       # 상승 기준(%p): GAP ≥ +TH_UP → BP SELL·BTC BUY (2026-12-07 5→7)
 REARM = 4.0       # 한 번 체결한 방향은 |GAP|가 이 값 아래로 내려온 뒤에야 다시 허용
 SLIP = 0.01       # 슬리피지 1%
 MIN_BP = 5000.0   # 호가 최소 물량 (BP 개수)
@@ -70,7 +71,7 @@ def decide(gap, st, bp_asks, bp_bids, btc_asks, btc_bids, now):
     armed = st.setdefault("armed", {})
     if "buy" not in armed:   # 첫 실행: 이미 기준 밖이면 '진입'이 아니므로 대기
         armed["buy"] = gap > -TH
-        armed["sell"] = gap < TH
+        armed["sell"] = gap < TH_UP
     if gap > -REARM:
         armed["buy"] = True
     if gap < REARM:
@@ -88,7 +89,7 @@ def decide(gap, st, bp_asks, bp_bids, btc_asks, btc_bids, now):
                 tpx, tq, tc = fill(tb, n)
                 trade = {"dir": "BUY_BP", "bp_px": bpx, "bp_qty": bq, "btc_px": tpx, "btc_qty": tq, "usd": n}
                 armed["buy"] = False
-    elif gap >= TH and armed["sell"]:          # BP 비싸다 → BP SELL · BTC BUY
+    elif gap >= TH_UP and armed["sell"]:          # BP 비싸다 → BP SELL · BTC BUY
         if qty_sum(bb) >= MIN_BP:
             n = min(MAX_USD, usd_sum(bb), usd_sum(ta))
             if n > 0:

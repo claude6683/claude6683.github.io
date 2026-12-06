@@ -132,7 +132,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   <div class="sec">
     <h2>거래 조건 · 실시간 점검</h2>
     <div class="cond" id="cond"></div>
-    <p class="note">GAP = (BP 24시간 수익률) − (BTC 24시간 수익률), 단위 %p. |GAP| ≥ 5%p 이고 백팩 호가에 슬리피지 1% 안으로 BP 5,000개 이상이 받쳐줄 때 모의 체결(1회 최대 $5,000). 한 번 체결한 방향은 |GAP|가 4%p 아래로 내려온 뒤에야 다시 체결해요. 수수료 미반영, 실제 주문 없음.</p>
+    <p class="note">GAP = (BP 24시간 수익률) − (BTC 24시간 수익률), 단위 %p. GAP ≥ +7%p(BP SELL·BTC BUY) 또는 ≤ −5%p(BP BUY·BTC SELL) 이고 백팩 호가에 슬리피지 1% 안으로 BP 5,000개 이상이 받쳐줄 때 모의 체결(1회 최대 $5,000). 한 번 체결한 방향은 |GAP|가 4%p 아래로 내려온 뒤에야 다시 체결해요. 수수료 미반영, 실제 주문 없음.</p>
   </div>
 
   <div class="sec">
@@ -175,7 +175,7 @@ var WORKER='https://live-quotes.nikemix99.workers.dev';   // 백팩 API는 CORS 
 function getJ(url){return fetch(WORKER+'/?u='+encodeURIComponent(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).catch(function(){return fetch(url).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})})}
 var DATA_URL='https://raw.githubusercontent.com/claude6683/claude6683.github.io/arbp-data/arbp.json';
 var API='https://api.backpack.exchange/api/v1';
-var TH=5,REARM=4,SLIP=0.01,MINBP=5000,MAXUSD=5000;   // 기준 GAP %p · 재진입 · 슬리피지 · 최소 BP 물량 · 1회 최대 $
+var TH=5,THU=7,REARM=4,SLIP=0.01,MINBP=5000,MAXUSD=5000;   // 기준 GAP %p · 재진입 · 슬리피지 · 최소 BP 물량 · 1회 최대 $
 var state={tf:'5m',mode:'px',tool:null,last:0};
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -251,8 +251,8 @@ function GapPanel(i,cfg){
   this.series=this.chart.addBaselineSeries({baseValue:{type:'price',price:0},topLineColor:UP,topFillColor1:'rgba(229,72,77,.28)',topFillColor2:'rgba(229,72,77,.04)',
     bottomLineColor:DN,bottomFillColor1:'rgba(76,141,255,.04)',bottomFillColor2:'rgba(76,141,255,.28)',lineWidth:2,
     priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pp(v)}},
-    autoscaleInfoProvider:function(orig){var r=orig();var lo=-6.5,hi=6.5;if(!r)return {priceRange:{minValue:lo,maxValue:hi}};r.priceRange.minValue=Math.min(r.priceRange.minValue,lo);r.priceRange.maxValue=Math.max(r.priceRange.maxValue,hi);return r}});
-  [[TH,''],[-TH,''],[0,'']].forEach(function(l){
+    autoscaleInfoProvider:function(orig){var r=orig();var lo=-6.5,hi=8.5;if(!r)return {priceRange:{minValue:lo,maxValue:hi}};r.priceRange.minValue=Math.min(r.priceRange.minValue,lo);r.priceRange.maxValue=Math.max(r.priceRange.maxValue,hi);return r}});
+  [[THU,''],[-TH,''],[0,'']].forEach(function(l){
     self.series.createPriceLine({price:l[0],color:l[0]?'#f2b84b':'#556178',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:l[1]})});
   new ResizeObserver(function(){self.chart.applyOptions({width:host.clientWidth,height:host.clientHeight})}).observe(host);
   this.chart.subscribeCrosshairMove(function(p){self.cross(p)});
@@ -285,7 +285,7 @@ GapPanel.prototype.show=function(pt,isLast){
   if(!pt)return;var v=pt.value,cls=v>=0?'up':'dn';
   var last=this.pts[this.pts.length-1];
   this.leg.innerHTML='<b>GAP</b> <span class="mu">'+esc(this.cfg.name)+' · '+esc(kst(pt.time))+'</span> <span class="'+cls+'">'+esc(pp(v))+'</span> <span class="mu">(BP '+esc(pc(pt.ra))+' / BTC '+esc(pc(pt.rb))+')</span>';
-  if(last){var lv=last.value,lc=lv>=0?UP:DN,tip=lv>=TH?'BP SELL·BTC BUY 구간':lv<=-TH?'BP BUY·BTC SELL 구간':'';
+  if(last){var lv=last.value,lc=lv>=0?UP:DN,tip=lv>=THU?'BP SELL·BTC BUY 구간':lv<=-TH?'BP BUY·BTC SELL 구간':'';
     this.pw.innerHTML=esc(pp(lv))+(tip?'<div style="font-size:50%;font-weight:700">'+esc(tip)+'</div>':'');this.pw.style.color=lc}
 };
 GapPanel.prototype.cross=function(p){
@@ -313,7 +313,7 @@ function gap1d(){var a=q.BP_USDC,b=q.BTC_USDC;return(a&&b&&a.o>0&&b.o>0)?((a.p/a
 function evalCond(){
   var g=gap1d(),bp=books.BP_USDC,bt=books.BTC_USDC;if(g==null||!bp||!bt)return null;
   var ba=bandOf(bp.a,'ask'),bb=bandOf(bp.b,'bid'),ta=bandOf(bt.a,'ask'),tb=bandOf(bt.b,'bid');
-  var buy={gapOk:g<=-TH,bpQty:qsum(ba),bpUsd:usum(ba),btcUsd:usum(tb)},sell={gapOk:g>=TH,bpQty:qsum(bb),bpUsd:usum(bb),btcUsd:usum(ta)};
+  var buy={gapOk:g<=-TH,bpQty:qsum(ba),bpUsd:usum(ba),btcUsd:usum(tb)},sell={gapOk:g>=THU,bpQty:qsum(bb),bpUsd:usum(bb),btcUsd:usum(ta)};
   buy.depthOk=buy.bpQty>=MINBP;sell.depthOk=sell.bpQty>=MINBP;
   buy.n=Math.min(MAXUSD,buy.bpUsd,buy.btcUsd);sell.n=Math.min(MAXUSD,sell.bpUsd,sell.btcUsd);
   buy.go=buy.gapOk&&buy.depthOk&&buy.n>0;sell.go=sell.gapOk&&sell.depthOk&&sell.n>0;
@@ -331,7 +331,7 @@ function renderCond(){
   var e=evalCond(),box=$('cond');alertCheck(e);
   if(!e){box.innerHTML='<div class="mu">호가 불러오는 중…</div>';return}
   box.innerHTML=condBox('BP BUY · BTC SELL','buy',e.buy,0,'BP 매도호가 +1% 이내 누적','BTC 매수호가 −1% 이내 누적($)','GAP ≤ −'+TH+'%p (지금 '+pp(e.g)+')')+
-    condBox('BP SELL · BTC BUY','sell',e.sell,0,'BP 매수호가 −1% 이내 누적','BTC 매도호가 +1% 이내 누적($)','GAP ≥ +'+TH+'%p (지금 '+pp(e.g)+')');
+    condBox('BP SELL · BTC BUY','sell',e.sell,0,'BP 매수호가 −1% 이내 누적','BTC 매도호가 +1% 이내 누적($)','GAP ≥ +'+THU+'%p (지금 '+pp(e.g)+')');
 }
 /* ---------- 호가창 (BP_USDC, 현재가 ±1%) ---------- */
 function renderOB(){
@@ -391,7 +391,7 @@ function alertCheck(e){
 var LKEY='arbp-local-v1',localTr=(ld(LKEY)||[]).filter(function(t){return Date.now()/1000-t.ts<7*86400}),armed=null;
 function liveCheck(){
   var e=evalCond();if(!e||Date.now()-booksAt>40000||document.hidden)return;
-  if(!armed)armed=(srv&&srv.armed&&srv.armed.buy!=null)?{buy:!!srv.armed.buy,sell:!!srv.armed.sell}:{buy:e.g>-TH,sell:e.g<TH};          // 처음 보는 순간 이미 기준 밖이면 '진입'이 아니므로 대기
+  if(!armed)armed=(srv&&srv.armed&&srv.armed.buy!=null)?{buy:!!srv.armed.buy,sell:!!srv.armed.sell}:{buy:e.g>-TH,sell:e.g<THU};          // 처음 보는 순간 이미 기준 밖이면 '진입'이 아니므로 대기
   if(e.g>-REARM)armed.buy=true;
   if(e.g<REARM)armed.sell=true;
   var tr=null;
@@ -438,7 +438,7 @@ function renderStats(){
   var sTxt='기록 대기',sSub='';
   if(srv){var age=Math.round((Date.now()/1000-srv.ts)/60);sTxt=age<1?'방금':age+'분 전';sSub=age>20?'갱신 지연':'서버 기록 정상'}
   else if(srvErr){sTxt='첫 기록 대기';sSub='서버 파일 없음('+srvErr+')'}
-  var tag=g==null?'':g>=TH?'<span class="tag warn">BP SELL·BTC BUY 구간</span>':g<=-TH?'<span class="tag warn">BP BUY·BTC SELL 구간</span>':'';
+  var tag=g==null?'':g>=THU?'<span class="tag warn">BP SELL·BTC BUY 구간</span>':g<=-TH?'<span class="tag warn">BP BUY·BTC SELL 구간</span>':'';
   var items=[
     ['BPUSD','<b class="'+cl(d1a)+'">$'+esc(fmt(a.p,4))+'</b><small class="'+cl(d1a)+'">'+(d1a==null?'':esc(pc(d1a))+' (24h)')+'</small>','big'],
     ['BTCUSD','<b class="'+cl(d1b)+'">$'+esc(fmt(b.p,0))+'</b><small class="'+cl(d1b)+'">'+(d1b==null?'':esc(pc(d1b))+' (24h)')+'</small>','big'],
