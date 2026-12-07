@@ -55,8 +55,11 @@
   .c2{grid-template-columns:min(58%,960px) minmax(0,1fr)}
   #c-mon,#row1 #c-flash{aspect-ratio:1/1}
   #row1 #c-flash .cb{display:flex;flex-direction:column;overflow:hidden}
-  #row1 #c-flash .pane:first-child{flex:none;max-height:45%}
-  #row1 #c-flash .pane+.pane{flex:1;border-left:0;border-top:1px solid var(--line)}
+  #row1 #c-flash .pane{flex:1}
+  #c-news .cb{display:flex;flex-direction:column;overflow:hidden}
+  #c-news #nwHot{flex:none;max-height:45%;border-bottom:1px solid var(--line)}
+  #c-news #nw{flex:1;min-height:0}
+  #c-news .pane+.pane{border-left:0}
   .row.max #row1 #c-flash,#row1 #c-flash.max{aspect-ratio:auto}
   #c-news{contain:size}
   .row.max #c-mon,#c-mon.max{aspect-ratio:auto}
@@ -121,7 +124,8 @@
     #row1 #c-flash{height:720px}
     #row1 #c-flash.max{height:auto}
     #row1 #c-flash .cb{overflow:auto}
-    #row1 #c-flash .pane:first-child{max-height:none}
+    #c-news .cb{overflow:auto}
+    #c-news #nwHot{max-height:none}
     #c-mon .mon-g{height:auto}
     #c-mon .mon-k{min-height:128px}
     .c3>.cell,.c3>.stack{min-height:380px}
@@ -143,13 +147,15 @@
       <div class="cell" id="c-flash">
         <div class="ch"><span>코인니스 속보<small id="flAt"></small></span><button class="xb">⤢</button></div>
         <div class="cb">
-          <div class="pane"><h2>🔥 핫 이슈 5</h2><div id="hot"><div class="msg">불러오는 중…</div></div></div>
           <div class="pane"><h3>⚡ 속보 20 <small style="color:var(--sub);font-weight:400">(눌러서 요약 펼치기)</small></h3><div id="fl"><div class="msg">불러오는 중…</div></div></div>
         </div>
       </div>
       <div class="cell" id="c-news">
         <div class="ch"><span>News<small>Flow 속보 4 · 미증시 3 · 한국증시 3 · 코인 3</small></span><button class="xb">⤢</button></div>
-        <div class="cb"><div class="pane" id="nw" style="height:100%"></div></div>
+        <div class="cb">
+          <div class="pane" id="nwHot"><h2>🔥 핫 이슈 5</h2><div id="hot"><div class="msg">불러오는 중…</div></div></div>
+          <div class="pane" id="nw"></div>
+        </div>
       </div>
     </div>
   </section>
