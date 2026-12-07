@@ -134,7 +134,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>Arbitrage 2</h2><span class="mu sm">10D % · 1시간봉</span><span class="chips" id="chips"></span><span class="sp"></span><button class="rs" data-c="mx">초기화</button><button class="hb" data-t="mx">차트 숨기기</button></div>
+    <div class="gh"><h2>Arbitrage 2</h2><span class="mu sm">10D % · 1시간봉</span><span class="chips" id="chips"></span><span class="sp"></span><button id="sigB" title="back 탭 규칙(BP 쌍 ±5%·나머지 ±2%)으로 계산한 갈아타기 신호 표시">신호</button><button class="rs" data-c="mx">초기화</button><button class="hb" data-t="mx">차트 숨기기</button></div>
     <div class="cp" id="mx"><div class="host"></div><div class="leg"></div><div class="g3"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
   </div>
 
@@ -184,6 +184,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 </div>
 
 <script src="../lib/lw.js"></script>
+<script src="../lib/arbsim.js?v=1"></script>
 <script>
 (function(){
 'use strict';
@@ -436,12 +437,30 @@ function mxBuild(fit){
     if(b>0)for(var t=t0;t<=t1;t+=3600){var v=t===t1&&curP(s)>0?curP(s):valH(s,t);if(v>0)data.push({time:t+SH,value:(v/b-1)*100})}
     MX.ser[s.id].setData(data);if(data.length){any=true;MX.cur[s.id]=data[data.length-1].value}else delete MX.cur[s.id]});
   MX.msg.style.display=any?'none':'flex';if(!any)MX.msg.textContent='데이터를 불러오지 못했어요';
+  try{sigBuild(t0,t1)}catch(e){}
   if(fit)MX.chart.timeScale().fitContent();
 }
 function mxLive(){
   var n=nowS(),t1=n-n%3600;if(t1!==MX.wb){mxBuild(false);return}
   SY.forEach(function(s){var b=MX.base[s.id],p=curP(s);if(b>0&&p>0){var v=(p/b-1)*100;MX.cur[s.id]=v;MX.ser[s.id].update({time:t1+SH,value:v})}});
 }
+/* 갈아타기 신호 (back 탭과 같은 규칙, lib/arbsim.js) — 시작일은 back 탭에서 고른 기간 시작(없으면 12/3), 이 차트 데이터(약 11일)보다 이르면 데이터 시작부터 */
+var SIG=ld('one-sig');SIG=SIG==null?1:SIG;MX.sigTxt='';
+var SIG_IDS=['BP','BTC','ETH','SOL'];
+function sigBuild(t0w,t1){
+  if(!window.ArbSim||!SIG){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';return}
+  var r=ld('back-range'),f=r&&/^\d{4}-\d\d-\d\d$/.test(r.f||'')?r.f:'2026-12-03',want=Date.parse(f+'T00:00:00Z')/1000-SH;
+  var hs=Math.max.apply(null,SIG_IDS.map(function(id){return BY[id].ht[0]||1e15}))+3600,T0=Math.max(want,hs);T0-=T0%3600;
+  var base={},ok=true;SIG_IDS.forEach(function(id){base[id]=valH(BY[id],T0-3600);if(!(base[id]>0))ok=false});   // 시작 시각 직전 종가 = 0%
+  if(!ok||T0>=t1){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';return}
+  var grid=[];for(var t=T0;t<=t1;t+=3600)grid.push(t);
+  var R=ArbSim.run({ids:SIG_IDS,grid:grid,base:base,px:function(id,t,last){var s=BY[id];return last&&curP(s)>0?curP(s):valH(s,t)}});
+  if(!R)return;var mk=ArbSim.markers(R,SH,UP,DN);
+  SIG_IDS.forEach(function(id){MX.ser[id].setMarkers(mk[id].filter(function(m){return m.time>=t0w+SH}))});
+  var d=new Date((T0+SH)*1000).toISOString();MX.sigTxt='신호 기준 '+d.slice(5,10).replace('-','/')+' '+d.slice(11,16)+(T0>want?'(데이터 시작)':'');
+}
+function sigPaint(){var b=$('sigB');b.className=SIG?'on':'';b.textContent=SIG?'신호 ON':'신호 OFF'}
+$('sigB').onclick=function(){SIG=SIG?0:1;sv('one-sig',SIG);sigPaint();mxBuild(false);mxShow(false)};sigPaint();
 var blink={key:null,until:0,ids:[]};
 function blinkStop(){blink.until=0;document.querySelectorAll('.blink').forEach(function(e){e.classList.remove('blink')})}   // 누르면 멈춤(같은 쌍은 다시 벌어질 때까지 재알림 없음)
 function blinkOn(id){return Date.now()<blink.until&&blink.ids.indexOf(id)>=0}
@@ -465,7 +484,7 @@ function mxShow(hov){
     e.className='v '+cl(v);e.textContent=v==null?'-':pc(v);c.classList.toggle('blink',blinkOn(id))});
   if(MX.pick){alignPw();return}   // 마우스를 올린 점이 있으면 워터마크·범례는 그 점 기준(아래 crosshair 핸들러)
   if(r){MX.pw.textContent=pp(r.spread);MX.pw.style.color=r.spread>=BL?UP:'#cfd6e4'}
-  if(!hov)MX.leg.innerHTML='<b>최대 차이</b> <span class="mu">기준 = 10일 전 · ±'+BL+'%p 이상이면 두 종목 1분 깜빡임(누르면 멈춤)</span>'+
+  if(!hov)MX.leg.innerHTML='<b>최대 차이</b> <span class="mu">기준 = 10일 전 · ±'+BL+'%p 이상이면 두 종목 1분 깜빡임(누르면 멈춤)'+(MX.sigTxt?' · ▲▼ '+esc(MX.sigTxt):'')+'</span>'+
     (r?'<div class="gtip" style="color:'+(r.spread>=BL?UP:'#cfd6e4')+'">'+esc(BY[r.mx].name+' − '+BY[r.mn].name)+'</div>':'');   // 두 종목 이름은 왼쪽(범례 아래)
   mxRows(function(id){return MX.cur[id]});
   alignPw();
