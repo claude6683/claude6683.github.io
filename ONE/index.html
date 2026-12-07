@@ -110,7 +110,8 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 var UP='#e5484d',DN='#4c8dff',SH=9*3600,STEP=300,DAY=86400;
 var WORKER='https://live-quotes.nikemix99.workers.dev';
 var API='https://api.backpack.exchange/api/v1',HL='https://api.hyperliquid.xyz/info';
-var TH=5;   // ±5% 기준
+var TH=5;   // Arbitrage 3 GAP 기준선 ±5%p
+var BL=8;   // Arbitrage 2 깜빡임·알림 기준 8%p
 var SY=[
   {id:'BP',  name:'BPUSD',tk:'BP',    src:'bp',k:'BP_USDC',   dec:4,col:'#f2b84b'},
   {id:'BTC', name:'BTC',tk:'BTC',      src:'bp',k:'BTC_USDC',  dec:0,col:'#ff8a3d'},
@@ -364,7 +365,7 @@ function mxCheck(){
   var ids=Object.keys(MX.cur).filter(function(i){return !BY[i].ref});if(ids.length<2)return null;   // NASDAQ100·SPCX·CRCL은 참고용(ref) → 최대 차이·깜빡임 계산에서 제외
   var mx=ids[0],mn=ids[0];ids.forEach(function(i){if(MX.cur[i]>MX.cur[mx])mx=i;if(MX.cur[i]<MX.cur[mn])mn=i});
   var spread=MX.cur[mx]-MX.cur[mn];
-  if(spread>=TH){var key=mx+'|'+mn;if(key!==blink.key){blink={key:key,until:Date.now()+60000,ids:[mx,mn]};alertFire()}}
+  if(spread>=BL){var key=mx+'|'+mn;if(key!==blink.key){blink={key:key,until:Date.now()+60000,ids:[mx,mn]};alertFire()}}
   else blink.key=null;
   return {mx:mx,mn:mn,spread:spread};
 }
@@ -373,9 +374,9 @@ function mxShow(hov){
   document.querySelectorAll('.chip').forEach(function(c){var id=c.getAttribute('data-id'),v=MX.cur[id],e=c.querySelector('.v');
     e.className='v '+cl(v);e.textContent=v==null?'-':pc(v);c.classList.toggle('blink',blinkOn(id))});
   if(MX.pick){alignPw();return}   // 마우스를 올린 점이 있으면 워터마크·범례는 그 점 기준(아래 crosshair 핸들러)
-  if(r){MX.pw.textContent=pp(r.spread);MX.pw.style.color=r.spread>=TH?UP:'#cfd6e4'}
-  if(!hov)MX.leg.innerHTML='<b>최대 차이</b> <span class="mu">기준 = 10일 전 · ±'+TH+'%p 이상이면 두 종목 1분 깜빡임(누르면 멈춤)</span>'+
-    (r?'<div class="gtip" style="color:'+(r.spread>=TH?UP:'#cfd6e4')+'">'+esc(BY[r.mx].name+' − '+BY[r.mn].name)+'</div>':'');   // 두 종목 이름은 왼쪽(범례 아래)
+  if(r){MX.pw.textContent=pp(r.spread);MX.pw.style.color=r.spread>=BL?UP:'#cfd6e4'}
+  if(!hov)MX.leg.innerHTML='<b>최대 차이</b> <span class="mu">기준 = 10일 전 · ±'+BL+'%p 이상이면 두 종목 1분 깜빡임(누르면 멈춤)</span>'+
+    (r?'<div class="gtip" style="color:'+(r.spread>=BL?UP:'#cfd6e4')+'">'+esc(BY[r.mx].name+' − '+BY[r.mn].name)+'</div>':'');   // 두 종목 이름은 왼쪽(범례 아래)
   alignPw();
 }
 MX.chart.subscribeCrosshairMove(function(p){
