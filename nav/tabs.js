@@ -13,7 +13,6 @@
     ['/back/', 'back','back'],
     ['/find/', 'Find','Find'],
     ['/upt/', 'UPT','UPT'],
-    ['/nasdaq-alert/', 'N.Alert','N.Alert'],
     ['/live/', 'T.View','T.View'],
     ['/x/', 'X','X']
   ];
