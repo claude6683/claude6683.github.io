@@ -58,6 +58,8 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:14px;padding:2px 9px;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none}
 .chip i{width:10px;height:3px;border-radius:2px;display:inline-block}
 .chip.off{opacity:.38}
+.gh .chips{margin:0 0 0 6px}   /* Arbitrage 2: 종목 칩을 제목 줄 안으로 (한 줄 절약) */
+#a3h h3{margin-left:10px}
 /* charts */
 .cp{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel);height:min(52vh,380px);min-height:120px}
 .gp{height:240px}
@@ -130,13 +132,12 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>Arbitrage 2</h2><span class="mu sm">10D % · 1시간봉</span><span class="sp"></span><button class="rs" data-c="mx">초기화</button><button class="hb" data-t="mx">차트 숨기기</button></div>
-    <div class="chips" id="chips"></div>
+    <div class="gh"><h2>Arbitrage 2</h2><span class="mu sm">10D % · 1시간봉</span><span class="chips" id="chips"></span><span class="sp"></span><button class="rs" data-c="mx">초기화</button><button class="hb" data-t="mx">차트 숨기기</button></div>
     <div class="cp" id="mx"><div class="host"></div><div class="leg"></div><div class="g3"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>Arbitrage 3</h2><span class="mu sm">GAP · 5분봉 (24시간 수익률 차이 %p)</span></div>
+    <div class="gh" id="a3h"><h2>Arbitrage 3</h2><span class="mu sm">GAP · 5분봉</span></div>
     <div id="gaps"></div>
   </div>
 
@@ -489,6 +490,7 @@ $('gaps').innerHTML=GAPS.map(function(g,i){
   return '<div class="gh'+(i?' gsec':'')+'"><h3>'+esc(BY[g.b].name)+' GAP</h3><span class="pk" data-g="'+i+'">'+g.o.map(function(o){return '<button data-o="'+o+'">'+esc(BY[g.b].name)+' vs '+esc(BY[o].name)+'</button>'}).join('')+'</span><span class="sp"></span><button class="rs" data-c="g'+g.b+'">초기화</button><button class="hb" data-t="g'+g.b+'">차트 숨기기</button></div>'+
     '<div class="cp gp" id="g'+g.b+'"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>';
 }).join('');
+(function(){var h=document.querySelector('#gaps .gh'),t=$('a3h');if(!h||!t)return;while(h.firstChild)t.appendChild(h.firstChild);h.remove()})();   // 첫 GAP 줄(BPUSD GAP·버튼)을 Arbitrage 3 제목 줄로 올려 한 줄 절약
 var GP=GAPS.map(function(g,i){
   var root=$('g'+g.b),host=root.querySelector('.host'),P={g:g,root:root,leg:root.querySelector('.leg'),pw:root.querySelector('.pw'),msg:root.querySelector('.cmsg'),pts:[]};
   var o=ld('one-g-'+g.b);P.o=g.o.indexOf(o)>=0?o:g.o[0];
