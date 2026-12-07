@@ -7,8 +7,8 @@
   var slot = document.getElementById('holdSlot'); if (!slot || !window.ArbSim) return;
   var WORKER = 'https://live-quotes.nikemix99.workers.dev', API = 'https://api.backpack.exchange/api/v1', SH = 9 * 3600;
   var SY = [
-    { id: 'BTC', k: 'BTC_USDC', col: '#ff8a3d' }, { id: 'ETH', k: 'ETH_USDC', col: '#a08bff' },
-    { id: 'SOL', k: 'SOL_USDC', col: '#2fd3c6' }, { id: 'BP', k: 'BP_USDC', col: '#f2b84b' }
+    { id: 'BTC', k: 'BTC_USDC', ea: '0.3', col: '#ff8a3d' }, { id: 'ETH', k: 'ETH_USDC', ea: '10', col: '#a08bff' },
+    { id: 'SOL', k: 'SOL_USDC', ea: '250', col: '#2fd3c6' }, { id: 'BP', k: 'BP_USDC', ea: '25,000', col: '#f2b84b' }
   ];
   var BY = {}; SY.forEach(function (s) { BY[s.id] = s; s.t = []; s.c = []; s.o0f = null; s.first = 0; });
   var KEY = 'one-hold-order';
@@ -78,7 +78,7 @@
   /* ---------- 카드 ---------- */
   var css = '.hds{display:inline-flex;gap:8px;flex:0 1 auto;min-width:0}'
     + '.hdc{position:relative;width:200px;height:54px;background:#141a24;border:1px solid #2a3342;border-radius:8px;padding:3px 9px;overflow:hidden;flex:0 1 200px;min-width:96px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}'
-    + '.hdc .ht{font-size:12px;line-height:16px;font-weight:700}'
+    + '.hdc .ht{font-size:12px;line-height:16px;font-weight:700white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hdc .ht span{font-weight:400;color:#8793a6;font-size:11px}'
     + '.hdc .hv{white-space:nowrap;font-variant-numeric:tabular-nums;line-height:30px;overflow:hidden;text-overflow:ellipsis}'
     + '.hdc .hv b{font-size:26px;font-weight:700}.hdc .hv i{font-style:normal;font-size:13px;color:#cfd6e4;margin-left:4px}.hdc .hv u{text-decoration:none;font-size:12.5px;margin-left:6px}'
     + '.hdc.dg{cursor:grabbing;z-index:20;opacity:.92;box-shadow:0 8px 22px rgba(0,0,0,.6);border-color:#f2b84b;transition:none}'
@@ -88,7 +88,7 @@
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   SY.forEach(function (s) {
     var d = document.createElement('div'); d.className = 'hdc'; d.setAttribute('data-id', s.id);
-    d.innerHTML = '<div class="ht" style="color:' + s.col + '">' + esc(s.id) + '</div><div class="hv"><b>-</b><i>Unit</i><u></u></div>';
+    d.innerHTML = '<div class="ht" style="color:' + s.col + '">' + esc(s.id) + ' <span>( ' + esc(s.ea) + ' ea - 1 unit )</span></div><div class="hv"><b>-</b><i>Unit</i><u></u></div>';
     d.title = 'back 탭 매매 기록 기준 보유량 (끌어서 순서 변경)'; slot.appendChild(d);
   });
   (function applySaved() { var o = ld(KEY); if (!Array.isArray(o) || !o.length) return; o = o.filter(function (id) { return BY[id]; }); o.forEach(function (id) { var e = slot.querySelector('.hdc[data-id="' + id + '"]'); if (e) slot.appendChild(e); }); SY.forEach(function (s) { var e = slot.querySelector('.hdc[data-id="' + s.id + '"]'); if (e && o.indexOf(s.id) < 0) slot.appendChild(e); }); })();
