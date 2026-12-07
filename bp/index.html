@@ -257,8 +257,8 @@ Panel.prototype.lowW=function(p){ // 1개월(30일봉) 저점 대비 상승률 (
     if(bx!=null){var d=x-bx;h+=' <span style="color:'+(d>=0?UP:DN)+'">( '+esc(sg(d))+' )</span>'}}
   this.lw.innerHTML=h;this.lw.style.color=x>=0?UP:DN;
   if(k==='BP_USDC'&&!this.inLw){this.inLw=1;panels.forEach(function(q2){if(q2!==this&&(q2.sym.k==='BTC_USDC'||q2.sym.k==='ETH_USDC')&&q2.bars.length)q2.lowW(q2.bars[q2.bars.length-1].close)},this);this.inLw=0}};
-Panel.prototype.highX=function(p,k){var hi=high2w[k];if(!(hi>0)||!(p>0))return null;if(p>hi)hi=p;return (p/hi-1)*100};
-Panel.prototype.highW=function(p){ // 2주(14일봉) 고점 대비 하락률 (BTC·ETH는 BP 대비 차이 병기)
+Panel.prototype.highX=function(p,k){var hi=high10d[k];if(!(hi>0)||!(p>0))return null;if(p>hi)hi=p;return (p/hi-1)*100};
+Panel.prototype.highW=function(p){ // 10일(10일봉) 고점 대비 하락률 (BTC·ETH는 BP 대비 차이 병기)
   var k=this.sym.k,x=this.highX(p,k);if(x==null){this.lh.innerHTML='';return}
   function sg(v){return (v>0?'+':'')+v.toFixed(1)+'%'}
   var h=esc(sg(x));
@@ -266,7 +266,7 @@ Panel.prototype.highW=function(p){ // 2주(14일봉) 고점 대비 하락률 (BT
     if(bx!=null){var d=x-bx;h+=' <span style="color:'+(d>=0?UP:DN)+'">( '+esc(sg(d))+' )</span>'}}
   this.lh.innerHTML=h;this.lh.style.color=x>=0?UP:DN;
   if(k==='BP_USDC'&&!this.inLh){this.inLh=1;panels.forEach(function(q2){if(q2!==this&&(q2.sym.k==='BTC_USDC'||q2.sym.k==='ETH_USDC')&&q2.bars.length)q2.highW(q2.bars[q2.bars.length-1].close)},this);this.inLh=0}};
-Panel.prototype.sumW=function(p){ // 좌하단(2주 고점 대비) + 우하단(1개월 저점 대비) 합계
+Panel.prototype.sumW=function(p){ // 좌하단(10일 고점 대비) + 우하단(1개월 저점 대비) 합계
   var k=this.sym.k,a=this.highX(p,k),b=this.lowX(p,k);if(a==null||b==null){this.lc.innerHTML='';return}
   var v=a+b;this.lc.innerHTML=esc((v>0?'+':'')+v.toFixed(1)+'%');this.lc.style.color=v>=0?UP:DN};
 Panel.prototype.legend=function(b){
@@ -461,13 +461,13 @@ function loadPrev(){
       :getJ('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-5*86400)).then(function(j){return j.length>=2?+j[j.length-2].close:null});
     return p.then(function(v){if(v>0)prevC[s.k]=v}).catch(function(){})})).then(function(){panels.forEach(function(p){p.price()})});
 }
-var low1m={},high2w={};   // 종목별 최근 1개월(30일봉) 저점 / 최근 2주(14일봉) 고점
+var low1m={},high10d={};   // 종목별 최근 1개월(30일봉) 저점 / 최근 10일(10일봉) 고점
 function loadLow1m(){
   return Promise.all(SYMS.map(function(s){
     var p=s.src==='hl'
       ?fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'candleSnapshot',req:{coin:s.k,interval:'1d',startTime:Date.now()-40*864e5,endTime:Date.now()}})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){return j.map(function(x){return {l:+x.l,h:+x.h}})})
       :getJ('https://api.backpack.exchange/api/v1/klines?symbol='+s.k+'&interval=1d&startTime='+(Math.floor(Date.now()/1000)-40*86400)).then(function(j){return j.map(function(x){return {l:+x.low,h:+x.high}})});
-    return p.then(function(a){var l=a.slice(-30).map(function(x){return x.l}).filter(function(v){return isFinite(v)&&v>0}),h=a.slice(-14).map(function(x){return x.h}).filter(function(v){return isFinite(v)&&v>0});if(l.length)low1m[s.k]=Math.min.apply(null,l);if(h.length)high2w[s.k]=Math.max.apply(null,h)}).catch(function(){})})).then(function(){panels.forEach(function(p){p.price()})});
+    return p.then(function(a){var l=a.slice(-30).map(function(x){return x.l}).filter(function(v){return isFinite(v)&&v>0}),h=a.slice(-10).map(function(x){return x.h}).filter(function(v){return isFinite(v)&&v>0});if(l.length)low1m[s.k]=Math.min.apply(null,l);if(h.length)high10d[s.k]=Math.max.apply(null,h)}).catch(function(){})})).then(function(){panels.forEach(function(p){p.price()})});
 }
 var btcAth=null,btcAtl=null;
 function loadBtcAth(){ // BTC 전체 기간 고점(하이퍼리퀴드 일봉, 약 4년)
