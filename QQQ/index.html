@@ -197,6 +197,7 @@ details.pro>summary{font-size:15px;font-weight:700}
   function cmp(n) { n = Math.abs(n); return n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + 'K' : String(Math.round(n)); }
   function cls(n) { return n > 0 ? 'up' : n < 0 ? 'dn' : ''; }
   function md(iso) { var p = iso.split('-'); var y = p[0]; return (+p[1]) + '/' + (+p[2]) + (D && y !== String(D.asOf).slice(0, 4) ? "'" + y.slice(2) : ''); }
+  function mdk(iso) { var p = String(iso).split('-'); return p.length >= 3 ? (+p[1]) + '월 ' + (+p[2]) + '일' : esc(iso); }   // 마우스 올렸을 때 날짜: 연도 빼고 월·일만
   function mpp(r) { return r.mp != null && D && D.price ? (r.mp / D.price - 1) * 100 : null; }
   function split(total, pc) { if (pc == null) return [0, total]; var put = total * pc / (1 + pc); return [put, total - put]; }
 
@@ -530,15 +531,15 @@ details.pro>summary{font-size:15px;font-weight:700}
     { id: 'iv', short: 'IV 기간구조', title: '만기별 내재변동성(IV)',
       build: function (d) { return { kind: 'line', labels: lab(d), series: [{ n: 'IV %', c: COLOR.gold, v: d.rows.map(function (r) { return r.iv; }) }], yfmt: function (v) { return v.toFixed(0) + '%'; } }; },
       wm: function (d) { return { t: f2(d.iv) + '%', s: 'IV 30일' }; },
-      tip: function (d, M, i) { var r = d.rows[i]; return '<b>' + esc(r.exp) + '</b> (' + r.dte + '일, ' + esc(r.type) + ')<br>IV ' + f2(r.iv) + '%' + (r.em != null ? '<br>기대변동 ±$' + f2(r.em) + ' (' + f2(r.emPct) + '%)' : ''); } },
+      tip: function (d, M, i) { var r = d.rows[i]; return '<b>' + mdk(r.exp) + '</b> (' + r.dte + '일, ' + esc(r.type) + ')<br>IV ' + f2(r.iv) + '%' + (r.em != null ? '<br>기대변동 ±$' + f2(r.em) + ' (' + f2(r.emPct) + '%)' : ''); } },
     { id: 'oi', short: '미결제약정', title: '만기별 미결제약정(OI) 풋/콜',
       build: function (d) { var p = [], c = []; d.rows.forEach(function (r) { var s = split(r.oi, r.opc); p.push(s[0]); c.push(s[1]); }); return { kind: 'stack', labels: lab(d), series: [{ n: '풋', c: COLOR.put, v: p }, { n: '콜', c: COLOR.call, v: c }], yfmt: cmp }; },
       wm: function (d) { return { t: cmp(d.oi.total), s: 'OI 합계 · P/C ' + f2(d.oi.call ? d.oi.put / d.oi.call : null) }; },
-      tip: function (d, M, i) { var r = d.rows[i]; return '<b>' + esc(r.exp) + '</b> (' + r.dte + '일)<br>OI ' + f0(r.oi) + ' · P/C ' + f2(r.opc) + '<br><span class="dn">풋 ' + f0(M.series[0].v[i]) + '</span> · <span class="up">콜 ' + f0(M.series[1].v[i]) + '</span><br><span class="note">전체의 ' + (r.oi / d.oi.total * 100).toFixed(1) + '%</span>'; } },
+      tip: function (d, M, i) { var r = d.rows[i]; return '<b>' + mdk(r.exp) + '</b> (' + r.dte + '일)<br>OI ' + f0(r.oi) + ' · P/C ' + f2(r.opc) + '<br><span class="dn">풋 ' + f0(M.series[0].v[i]) + '</span> · <span class="up">콜 ' + f0(M.series[1].v[i]) + '</span><br><span class="note">전체의 ' + (r.oi / d.oi.total * 100).toFixed(1) + '%</span>'; } },
     { id: 'vol', short: '거래량', title: '만기별 당일 옵션 거래량 풋/콜',
       build: function (d) { var p = [], c = []; d.rows.forEach(function (r) { var s = split(r.vol, r.vpc); p.push(s[0]); c.push(s[1]); }); return { kind: 'stack', labels: lab(d), series: [{ n: '풋', c: COLOR.put, v: p }, { n: '콜', c: COLOR.call, v: c }], yfmt: cmp }; },
       wm: function (d) { return { t: cmp(d.v.total), s: '거래량 · P/C ' + f2(d.v.call ? d.v.put / d.v.call : null) }; },
-      tip: function (d, M, i) { var r = d.rows[i]; return '<b>' + esc(r.exp) + '</b> (' + r.dte + '일)<br>거래량 ' + f0(r.vol) + ' · P/C ' + f2(r.vpc) + '<br><span class="dn">풋 ' + f0(M.series[0].v[i]) + '</span> · <span class="up">콜 ' + f0(M.series[1].v[i]) + '</span><br><span class="note">전체의 ' + (r.vol / d.v.total * 100).toFixed(1) + '%</span>'; } },
+      tip: function (d, M, i) { var r = d.rows[i]; return '<b>' + mdk(r.exp) + '</b> (' + r.dte + '일)<br>거래량 ' + f0(r.vol) + ' · P/C ' + f2(r.vpc) + '<br><span class="dn">풋 ' + f0(M.series[0].v[i]) + '</span> · <span class="up">콜 ' + f0(M.series[1].v[i]) + '</span><br><span class="note">전체의 ' + (r.vol / d.v.total * 100).toFixed(1) + '%</span>'; } },
     { id: 'mp', short: 'Max Pain', title: '만기별 Max Pain (종가 대비)', mode: 'pct', modes: [['pct', '%'], ['price', '가격']],
       build: function (d, mode) {
         var pct = mode !== 'price', base = d.price;
@@ -546,7 +547,7 @@ details.pro>summary{font-size:15px;font-weight:700}
           ref: pct ? 0 : base, refLabel: '종가 $' + f2(base) + (pct ? ' (0%)' : ''), yfmt: pct ? function (v) { return (v > 0 ? '+' : '') + v.toFixed(0) + '%'; } : function (v) { return '$' + v.toFixed(0); } };
       },
       wm: function (d) { return { t: '$' + f2(d.price), s: d.chgPct != null ? sg(d.chgPct) + '%' : '', cls: cls(d.chgPct) }; },
-      tip: function (d, M, i) { var r = d.rows[i]; return '<b>' + esc(r.exp) + '</b> (' + r.dte + '일)<br>Max Pain $' + f2(r.mp) + '<br>종가 대비 <span class="' + cls(mpp(r)) + '">' + sg(mpp(r)) + '%</span>'; } }
+      tip: function (d, M, i) { var r = d.rows[i]; return '<b>' + mdk(r.exp) + '</b> (' + r.dte + '일)<br>Max Pain $' + f2(r.mp) + '<br>종가 대비 <span class="' + cls(mpp(r)) + '">' + sg(mpp(r)) + '%</span>'; } }
   ];
 
   function initCharts() {

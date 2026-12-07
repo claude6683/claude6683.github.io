@@ -104,6 +104,7 @@ function makeTicks(){
   return out;
 }
 function ds(b){return new Date(b.t).toISOString().slice(0,10);}
+function md(b){var d=new Date(b.t);return (d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일';}   // 마우스 올렸을 때 날짜: 연도 없이
 // ===== 지표 계산 =====
 function sma(a,n){var o=[],s=0,i;for(i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];o.push(i>=n-1?s/n:null);}return o;}
 function ema(a,n){var k=2/(n+1),o=[a[0]],i;for(i=1;i<a.length;i++)o.push(k*a[i]+(1-k)*o[i-1]);return o;}
@@ -358,7 +359,7 @@ function draw(){
     ctx.setLineDash([]);
     var kk=which(mouse.y);
     tag(kk===0?fmtY(pOf(mouse.y)):f2(vOf(kk,mouse.y)),mouse.y,'#e8edf5','#10141b');
-    var t=ds(bars[ci]),tw=ctx.measureText(t).width+12;
+    var t=md(bars[ci]),tw=ctx.measureText(t).width+12;
     ctx.fillStyle='#e8edf5';ctx.fillRect(Math.min(Math.max(0,cx-tw/2),pw-tw),plotH+2,tw,AY-4);
     ctx.fillStyle='#10141b';ctx.textAlign='center';ctx.fillText(t,Math.min(Math.max(tw/2,cx),pw-tw/2),plotH+16);ctx.textAlign='left';
   }
@@ -366,7 +367,7 @@ function draw(){
 function showInfo(){
   if(!mouse||!bars.length||mouse.x>=pw||mouse.y>=plotH)return;
   var i=Math.max(0,Math.min(bars.length-1,Math.round(iOf(mouse.x)))),b=bars[i],col=b.c>=b.o?UP:DOWN;
-  info.innerHTML='<b>'+ds(b)+'</b> &nbsp; 시 '+fmtP(b.o)+' 고 '+fmtP(b.h)+' 저 '+fmtP(b.l)+' 종 <b style="color:'+col+'">'+fmtP(b.c)+'</b> ('+fmtPct(b.c)+') &nbsp; 커서 '+fmtP(pOf(mouse.y))+' ('+fmtPct(pOf(mouse.y))+') &nbsp; RSI '+f2(b.rsi)+' &nbsp; %B '+f2(b.pb)+' &nbsp; %K '+f2(b.k)+' &nbsp; 이격도 '+(b.dp==null?'-':b.dp.toFixed(1)+'%')+(b.ss?' &nbsp; <b style="color:#ff5d73">SELL '+b.ss+'</b>':'')+(b.bs?' &nbsp; <b style="color:#2fbf71">BUY '+b.bs+'</b>':'');
+  info.innerHTML='<b>'+md(b)+'</b> &nbsp; 시 '+fmtP(b.o)+' 고 '+fmtP(b.h)+' 저 '+fmtP(b.l)+' 종 <b style="color:'+col+'">'+fmtP(b.c)+'</b> ('+fmtPct(b.c)+') &nbsp; 커서 '+fmtP(pOf(mouse.y))+' ('+fmtPct(pOf(mouse.y))+') &nbsp; RSI '+f2(b.rsi)+' &nbsp; %B '+f2(b.pb)+' &nbsp; %K '+f2(b.k)+' &nbsp; 이격도 '+(b.dp==null?'-':b.dp.toFixed(1)+'%')+(b.ss?' &nbsp; <b style="color:#ff5d73">SELL '+b.ss+'</b>':'')+(b.bs?' &nbsp; <b style="color:#2fbf71">BUY '+b.bs+'</b>':'');
 }
 // ===== 마우스 / 터치 =====
 function pos(e){var r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}

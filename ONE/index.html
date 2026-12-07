@@ -403,11 +403,13 @@ document.getElementById('cards').addEventListener('click',function(e){var c=e.ta
 })();
 /* ---------- 공통 차트 생성 ---------- */
 var LW=window.LightweightCharts;
+function mdT(t){var d=typeof t==='number'?new Date(t*1000):null;if(!d)return t&&t.month?t.month+'월 '+t.day+'일':'';var p=function(n){return n<10?'0'+n:n};return (d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 '+p(d.getUTCHours())+':'+p(d.getUTCMinutes())}   // 마우스 올렸을 때 아래 날짜: 연도 없이 "12월 6일 14:00"
 function mkChart(host){
   return LW.createChart(host,{width:host.clientWidth||300,height:host.clientHeight||240,
     layout:{background:{color:'#171d27'},textColor:'#8793a6',fontSize:11},
     grid:{vertLines:{color:'#1f2735'},horzLines:{color:'#1f2735'}},
     rightPriceScale:{borderColor:'#2a3342'},
+    localization:{timeFormatter:mdT},
     timeScale:{borderColor:'#2a3342',timeVisible:true,secondsVisible:false,rightOffset:4},
     crosshair:{mode:LW.CrosshairMode.Normal},
     handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true},

@@ -467,6 +467,7 @@ let curId = null, tf = 'm5', mode = 'price', chart = null, series = null, zeroLi
 let bars = [], base = 1, byTime = new Map(), loadSeq = 0, reloadT = 0;
 const STEP = {m1:60, m5:300, h1:3600, d1:86400, w1:604800};
 
+const fmtMD = t => { const d=new Date(t*1000), p=n=>n<10?'0'+n:n, day=(tf==='d1'||tf==='w1'); return (d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일'+(day?'':' '+p(d.getUTCHours())+':'+p(d.getUTCMinutes())); };   // 마우스 올렸을 때 날짜: 연도 없이 "12월 6일 14:00"
 function initChart(){
   chart = LightweightCharts.createChart($('chart'),{
     layout:{background:{color:'#0f1115'},textColor:'#8b93a7',fontSize:Math.round(fs*0.8)},
@@ -476,7 +477,7 @@ function initChart(){
     crosshair:{mode:0},
     handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
     handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true},
-    localization:{priceFormatter:v=> mode==='pct' ? (v>0?'+':'')+v.toFixed(2)+'%' : yfmt(v)},
+    localization:{timeFormatter:fmtMD,priceFormatter:v=> mode==='pct' ? (v>0?'+':'')+v.toFixed(2)+'%' : yfmt(v)},
   });
   series = chart.addCandlestickSeries({
     upColor:'#ef4444',downColor:'#3b82f6',borderVisible:false,wickUpColor:'#ef4444',wickDownColor:'#3b82f6',
@@ -593,9 +594,7 @@ function onCross(p){
 }
 function showTip(b, t, x, y){
   const tip = $('tip'), s = BY[curId], c = (b.c/base-1)*100;
-  const d = new Date(t*1000).toISOString();
-  const day = tf==='d1' || tf==='w1';
-  tip.innerHTML = '<div>'+d.slice(0,10)+(day?'':' '+d.slice(11,16))+'</div>'
+  tip.innerHTML = '<div>'+fmtMD(t)+'</div>'
     + '<div>가격 <b>'+fmt(s,b.c)+'</b></div>'
     + '<div>종가 대비 <b class="'+cls(c)+'">'+sgn(c)+'</b></div>';
   tip.style.display='block';
