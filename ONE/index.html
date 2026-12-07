@@ -78,6 +78,36 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .g3.col{flex-direction:column;gap:0;align-items:flex-end}
 .card{cursor:default}.card.blink,.chip.blink{cursor:pointer}
 .note{color:var(--mu);font-size:12px;line-height:1.6}
+/* BPUSD 호가 물량 (옛 /BPUSD/ 이동) — 이 탭만 매수=초록 / 매도=빨강 */
+#dep{--buy:#2fbf71;--sell:#e5484d}
+#dep .buy{color:var(--buy)}#dep .sell{color:var(--sell)}
+#dep .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+#dep .stat{background:#10141b;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+#dep .stat span{display:block;color:var(--mu);font-size:12px}
+#dep .stat b{display:block;font-size:clamp(15px,2.2vw,19px);margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#dep .stat small{color:var(--mu);font-size:11px}
+#dep .seg{display:flex;height:24px;border-radius:5px;overflow:hidden;margin:10px 0 4px;font-size:12px;font-weight:600}
+#dep .seg div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;color:#10141b;min-width:0}
+#dep .tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
+#dep .tb .sp{flex:1}
+#dChartbox{position:relative;width:100%;height:340px;touch-action:pan-y}
+#dChartbox svg{display:block;width:100%;height:100%}
+#dTip{position:absolute;display:none;pointer-events:none;z-index:5;background:#05070b;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px;line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums}
+#dep .note{margin:6px 0 0}
+#dep .book{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+#dep .book th,#dep .book td{padding:4px 8px;text-align:right;white-space:nowrap}
+#dep .book th{color:var(--mu);font-weight:500;border-bottom:1px solid var(--line)}
+#dep .book td:first-child,#dep .book th:first-child{text-align:left}
+#dep .book tr.a{background:linear-gradient(to left,rgba(229,72,77,.28) var(--w,0%),transparent var(--w,0%))}
+#dep .book tr.b{background:linear-gradient(to left,rgba(47,191,113,.28) var(--w,0%),transparent var(--w,0%))}
+#dep .book tr.a td:first-child{color:var(--sell)}#dep .book tr.b td:first-child{color:var(--buy)}
+#dep .book tr.mid td{text-align:center;padding:8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#10141b;color:#fff}
+#dep .book tr.mid b{font-size:16px}
+#dep .tbl{overflow:auto}
+#dep .tbl thead th{position:sticky;top:0;background:var(--panel);z-index:1}
+#dep .rh{height:26px;margin-top:6px;border-radius:6px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;background:#1b2330;border:1px solid var(--line);color:var(--mu);font-size:15px;line-height:1}
+#dep .rh:hover{border-color:var(--mu)}
+#dep .tb button{padding:6px 12px;font-size:13px}
 </style>
 </head>
 <body>
@@ -107,7 +137,44 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     <div id="gaps"></div>
   </div>
 
-  <p class="note" style="margin-top:14px">데이터: Backpack(BPUSD·BTC·ETH·SOL), Hyperliquid(NASDAQ100=XYZ100·SPCX·CRCL, 안 되면 Yahoo). 시간은 KST. 투자 조언 아님.</p>
+  <div id="dep">
+  <div class="sec">
+    <div class="gh"><h2>BPUSD 호가 물량</h2><span class="mu sm">Backpack · BP_USDC</span><span id="dSt" class="live">연결 중…</span><span id="dUpd" class="mu sm"></span></div>
+    <div class="note" id="dSumrange"></div>
+    <div class="stats">
+      <div class="stat"><span>매수 대기 (USDC)</span><b id="dSBid" class="buy">-</b><small id="dSBidQ"></small></div>
+      <div class="stat"><span>매도 대기 (USDC)</span><b id="dSAsk" class="sell">-</b><small id="dSAskQ"></small></div>
+      <div class="stat"><span>불균형 (매수−매도)/합</span><b id="dSImb">-</b><small>+ 매수 우세 / − 매도 우세</small></div>
+      <div class="stat"><span>중간가 / 스프레드</span><b id="dSMid">-</b><small id="dSSpr"></small></div>
+    </div>
+    <div class="seg"><div id="dSegB" style="background:var(--buy);width:50%">매수</div><div id="dSegA" style="background:var(--sell);width:50%">매도</div></div>
+  </div>
+
+  <div class="sec">
+    <h2>구간별 호가 (5% 단위 합계)</h2>
+    <div class="tbl" id="dTblbox">
+      <table class="book">
+        <thead><tr><th>구간 (중간가 대비)</th><th style="text-align:center">끝 가격</th><th>수량 (BP)</th><th>금액 (USDC)</th><th>누적수량 (BP)</th></tr></thead>
+        <tbody id="dBk"></tbody>
+      </table>
+    </div>
+    <div class="rh" id="dRhT">↕</div>
+    <p class="note" id="dMeta"></p>
+  </div>
+  <div class="sec">
+    <div class="tb">
+      <h2 style="margin:0">가격 구간별 대기 물량</h2>
+      <span class="sp"></span>
+      <span id="dRng"></span>
+      <span id="dXm"></span>
+    </div>
+    <div class="note" style="margin:0 0 6px">← 매수 대기(중간가 아래) · 매도 대기(중간가 위) → · 막대 = 구간 안 (수량×가격) 합계, 점선 = 중간가</div>
+    <div id="dChartbox"><svg id="dSvg"></svg><div id="dTip"></div></div>
+    <div class="rh" id="dRhC">↕</div>
+  </div>
+  </div>
+
+  <p class="note" style="margin-top:14px">데이터: Backpack(BPUSD·BTC·ETH·SOL), Hyperliquid(NASDAQ100=XYZ100·SPCX·CRCL, 안 되면 Yahoo). 호가 물량: Backpack BP_USDC 호가 5초 간격(Worker 중계). 시간은 KST. 투자 조언 아님.</p>
 </div>
 
 <script src="../lib/lw.js"></script>
@@ -521,6 +588,7 @@ wsBP();loadAll().then(pollYF);
 })();
 </script>
 <script src="sound.js"></script>
-<script src="/nav/tabs.js?v=26"></script>
+<script src="depth.js"></script>
+<script src="/nav/tabs.js?v=27"></script>
 </body>
 </html>
