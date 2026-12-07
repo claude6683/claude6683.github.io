@@ -116,8 +116,10 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     <h1>ONE</h1>
     <span class="live" id="live">연결 중…</span>
     <span class="mu sm" id="upd"></span>
-    <button id="alBtn" title="Arbitrage 2에서 ±5% 차이가 생기면 알림음">🔔 Alert OFF</button>
-    <span id="sndSlot" style="margin-left:auto;min-width:0;overflow:hidden"></span>
+    <button id="alBtn" title="Arbitrage 2에서 최대 차이가 10% 이상 생기면 알림음">🔔 Alert OFF</button>
+    <span id="sndSlot" style="flex:0 1 auto;min-width:0;overflow:hidden"></span>
+    <span id="fxSlot" class="fxs"></span>
+    <span style="margin-left:auto"></span>
     <span id="wgrip" class="wgrip" title="좌우로 끌어서 화면 폭 넓히기 (더블클릭: 원래대로)">⇔</span>
   </div>
 
@@ -185,7 +187,7 @@ var UP='#e5484d',DN='#4c8dff',SH=9*3600,STEP=300,DAY=86400;
 var WORKER='https://live-quotes.nikemix99.workers.dev';
 var API='https://api.backpack.exchange/api/v1',HL='https://api.hyperliquid.xyz/info';
 var TH=5;   // Arbitrage 3 GAP 기준선 ±5%p
-var BL=8;   // Arbitrage 2 깜빡임·알림 기준 8%p
+var BL=10;  // Arbitrage 2 깜빡임·알림 기준 10%p (2026-12-07 8→10)
 var SY=[
   {id:'BP',  name:'BPUSD',tk:'BP',    src:'bp',k:'BP_USDC',   dec:4,col:'#f2b84b'},
   {id:'BTC', name:'BTC',tk:'BTC',      src:'bp',k:'BTC_USDC',  dec:0,col:'#ff8a3d'},
@@ -588,6 +590,7 @@ wsBP();loadAll().then(pollYF);
 })();
 </script>
 <script src="sound.js"></script>
+<script src="fx.js"></script>
 <script src="depth.js"></script>
 <script src="/nav/tabs.js?v=28"></script>
 </body>
