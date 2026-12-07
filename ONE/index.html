@@ -9,6 +9,9 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;font-size:14px;line-height:1.5}
 .wrap{max-width:1200px;margin:0 auto;padding:12px 12px 40px}
+.wgrip{flex:none;cursor:ew-resize;color:var(--mu);border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:14px;line-height:22px;touch-action:none;user-select:none;-webkit-user-select:none}
+.wgrip:hover,.wgrip.dr{color:var(--gold);border-color:var(--gold)}
+@media(max-width:760px){.wgrip{display:none}}
 .head{display:flex;align-items:center;gap:0 .7em;white-space:nowrap;overflow:hidden}
 .head h1{font-size:20px;margin:6px 0}
 .live{font-size:12px;color:var(--mu)}.live.on{color:var(--ok)}.live.off{color:var(--up)}
@@ -42,7 +45,9 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .card .r2 b{font-weight:600}
 @media(min-width:1150px){.card{padding:7px 6px 6px}.card .r2{font-size:10.5px;gap:3px}}
 @media(max-width:380px){.card{padding:7px 6px 6px}.card .r2{font-size:10px;gap:3px}}
-.card canvas{display:block;width:100%;height:46px;margin-top:4px}
+.card canvas{display:block;width:100%;height:var(--spk,46px);margin-top:4px}
+.a1{position:relative;padding-bottom:14px}
+.a1 .rz{bottom:-4px;background:none}
 .card.blink,.chip.blink{animation:blink .5s infinite;border-color:var(--gold)!important;box-shadow:0 0 0 1px var(--gold) inset}
 /* Arbitrage 2 chips */
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
@@ -75,11 +80,12 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     <span class="mu sm" id="upd"></span>
     <button id="alBtn" title="Arbitrage 2에서 ±5% 차이가 생기면 알림음">🔔 Alert OFF</button>
     <span id="sndSlot" style="margin-left:auto;min-width:0;overflow:hidden"></span>
+    <span id="wgrip" class="wgrip" title="좌우로 끌어서 화면 폭 넓히기 (더블클릭: 원래대로)">⇔</span>
   </div>
 
   <div class="sec">
     <div class="gh"><h2>Arbitrage 1</h2><span class="mu sm">LIVE</span></div>
-    <div class="cards" id="cards"></div>
+    <div class="a1" id="a1"><div class="cards" id="cards"></div></div>
   </div>
 
   <div class="sec">
@@ -109,7 +115,7 @@ var SY=[
   {id:'BTC', name:'BTC',tk:'BTC',      src:'bp',k:'BTC_USDC',  dec:0,col:'#ff8a3d'},
   {id:'ETH', name:'ETH',tk:'ETH',      src:'bp',k:'ETH_USDC',  dec:2,col:'#a08bff'},
   {id:'SOL', name:'SOL',tk:'SOL',      src:'bp',k:'SOL_USDC',  dec:2,col:'#2fd3c6'},
-  {id:'NDX', name:'NASDAQ100',tk:'NDX',src:'hl',k:'xyz:XYZ100',yf:'^NDX',dec:2,col:'#e8ecf3'},
+  {id:'NDX', name:'NASDAQ100',tk:'NDX',ref:1,src:'hl',k:'xyz:XYZ100',yf:'^NDX',dec:2,col:'#e8ecf3'},
   {id:'SPCX',name:'SPCX',tk:'SPCX',     src:'hl',k:'xyz:SPCX',  yf:'SPCX',dec:2,col:'#ff6fb1'},
   {id:'CRCL',name:'CRCL',tk:'CRCL',     src:'hl',k:'xyz:CRCL',  yf:'CRCL',dec:2,col:'#6fdc6f'}
 ];
@@ -159,7 +165,7 @@ function day24(s){var p=curP(s),a0=valAt(s,bucket(nowS())-DAY);return(p>0&&a0>0)
 function hl10(s){
   var d=s.day.slice(-10),p=curP(s);if(!d.length||!(p>0))return null;
   var H=p,L=p;d.forEach(function(x){if(x.h>H)H=x.h;if(x.l>0&&x.l<L)L=x.l});
-  return {h:(p/H-1)*100,l:(p/L-1)*100,r:(H/L-1)*100};
+  return {h:(p/H-1)*100,l:(p/L-1)*100};
 }
 
 /* ---------- 불러오기 ---------- */
@@ -241,6 +247,19 @@ function renderSrc(){
 setInterval(function(){var el=$('live'),age=Date.now()-lastFeed;
   if(lastFeed&&age<20000){el.textContent='● LIVE';el.className='live on'}else{el.textContent=lastFeed?'● 지연':'연결 중…';el.className='live '+(lastFeed?'off':'')}},1000);
 
+/* ---------- 전체 폭 넓히기: 헤더 오른쪽 ⇔ 를 좌우로 끌기 (PC용, 더블클릭 = 원래 1200px, 이 브라우저에 저장) ---------- */
+(function(){
+  var wr=document.querySelector('.wrap'),g=$('wgrip'),W0=1200,x0=0,w0=0,drag=false,rf=0;
+  function apply(w){wr.style.maxWidth=w?w+'px':''}
+  var sw=ld('one-wrap-w');if(sw>=W0&&sw<=4000)apply(sw);
+  function redraw(){if(rf)return;rf=requestAnimationFrame(function(){rf=0;try{renderCards()}catch(_){}})}
+  g.addEventListener('pointerdown',function(e){drag=true;x0=e.clientX;w0=wr.getBoundingClientRect().width;g.classList.add('dr');try{g.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+  g.addEventListener('pointermove',function(e){if(!drag)return;var w=Math.max(W0,Math.min(window.innerWidth,Math.round(w0+(e.clientX-x0)*2)));apply(w);redraw()});   // 가운데 정렬이라 끈 거리의 2배만큼 넓어짐
+  function end(){if(!drag)return;drag=false;g.classList.remove('dr');var w=Math.round(wr.getBoundingClientRect().width);sv('one-wrap-w',w>W0?w:null);redraw()}
+  g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
+  g.addEventListener('dblclick',function(){apply(0);sv('one-wrap-w',null);redraw()});
+})();
+
 /* ---------- 규칙 A·C: 높이 드래그 / 숨기기·보이기 ---------- */
 function addResize(root){
   var id=root.id,h=document.createElement('div');h.className='rz';h.title='드래그해서 높이 조절 (더블클릭: 원래대로)';h.textContent='⋯';root.appendChild(h);
@@ -278,7 +297,7 @@ function renderCards(){
     var el=document.querySelector('.card[data-id="'+s.id+'"]');if(!el)return;
     var p=curP(s),d=day24(s),hl=hl10(s);
     var r1=el.querySelector('.r1');r1.innerHTML='<b class="'+cl(d)+'">'+(p>0?esc(fmt(p,s.dec)):'-')+'</b><i class="'+cl(d)+'">'+(d==null?'':'('+esc(pc(d,1))+')')+'</i>';
-    el.querySelector('.r2').innerHTML='<span>고<b class="'+cl(hl&&hl.h)+'">'+(hl?esc(pc(hl.h,0)):'-')+'</b></span><span>저<b class="'+cl(hl&&hl.l)+'">'+(hl?esc(pc(hl.l,0)):'-')+'</b></span>'+(hl?'<span>(고-저'+esc(Math.round(hl.r))+'%)</span>':'');
+    el.querySelector('.r2').innerHTML='<span>고<b class="'+cl(hl&&hl.h)+'">'+(hl?esc(pc(hl.h,0)):'-')+'</b></span><span>저<b class="'+cl(hl&&hl.l)+'">'+(hl?esc(pc(hl.l,0)):'-')+'</b></span>'+(hl?'<span>('+esc(Math.abs(Math.round(hl.h))+Math.abs(Math.round(hl.l)))+'%)</span>':'');
     el.querySelector('.src').textContent=SRCN[s.src]||'';
     spark(el.querySelector('canvas'),s,d);
     el.classList.toggle('blink',blinkOn(s.id));
@@ -286,6 +305,20 @@ function renderCards(){
 }
 
 document.getElementById('cards').addEventListener('click',function(e){var c=e.target.closest('.card');if(c&&c.classList.contains('blink'))blinkStop()});
+/* Arbitrage 1 높이 드래그: 아래 ⋯ 바를 끌면 미니차트 높이가 바뀜 (30~400px, 더블클릭 = 원래 46px, 이 브라우저에 저장) */
+(function(){
+  var box=$('a1'),cs=$('cards'),h=document.createElement('div'),y0=0,s0=46,drag=false,rf=0;
+  h.className='rz';h.title='드래그해서 높이 조절 (더블클릭: 원래대로)';h.textContent='⋯';box.appendChild(h);
+  function set(v){if(v)cs.style.setProperty('--spk',v+'px');else cs.style.removeProperty('--spk')}
+  function cur(){var c=cs.querySelector('canvas');return c?c.clientHeight:46}
+  var sv0=ld('one-spk-h');if(sv0>=30&&sv0<=400)set(sv0);
+  function redraw(){if(rf)return;rf=requestAnimationFrame(function(){rf=0;renderCards()})}
+  h.addEventListener('pointerdown',function(e){drag=true;y0=e.clientY;s0=cur();try{h.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+  h.addEventListener('pointermove',function(e){if(!drag)return;set(Math.max(30,Math.min(400,Math.round(s0+e.clientY-y0))));redraw()});
+  function end(){if(!drag)return;drag=false;var v=cur();sv('one-spk-h',v!==46?v:null);redraw()}
+  h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+  h.addEventListener('dblclick',function(){set(0);sv('one-spk-h',null);redraw()});
+})();
 /* ---------- 공통 차트 생성 ---------- */
 var LW=window.LightweightCharts;
 function mkChart(host){
@@ -308,7 +341,7 @@ MX.zero=MX.chart.addLineSeries({color:'rgba(0,0,0,0)',lineWidth:1,priceLineVisib
 MX.ser={};SY.forEach(function(s){MX.ser[s.id]=MX.chart.addLineSeries({color:s.col,lineWidth:s.id==='BP'?2.5:1.6,priceLineVisible:false,lastValueVisible:true,visible:!MX.off[s.id],
   priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pc(v)}}})});
 MX.zero.createPriceLine({price:0,color:'#556178',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
-$('chips').innerHTML=SY.map(function(s){return '<span class="chip'+(MX.off[s.id]?' off':'')+'" data-id="'+s.id+'"><i style="background:'+s.col+'"></i><b>'+esc(s.name)+'</b><span class="v mu">-</span></span>'}).join('');
+$('chips').innerHTML=SY.map(function(s){return '<span class="chip'+(MX.off[s.id]?' off':'')+'" data-id="'+s.id+'"><i style="background:'+s.col+'"></i><b>'+esc(s.name)+'</b>'+(s.ref?'<small class="mu">참고</small>':'')+'<span class="v mu">-</span></span>'}).join('');
 document.querySelectorAll('.chip').forEach(function(c){c.onclick=function(){var id=c.getAttribute('data-id');if(blinkOn(id)){blinkStop();return}MX.off[id]=!MX.off[id];sv('one-mx-off',MX.off);c.classList.toggle('off',!!MX.off[id]);MX.ser[id].applyOptions({visible:!MX.off[id]})}});
 function mxBuild(fit){
   var n=nowS(),t1=n-n%3600,t0=t1-10*DAY,any=false,zd=[];MX.wb=t1;
@@ -327,7 +360,7 @@ var blink={key:null,until:0,ids:[]};
 function blinkStop(){blink.until=0;document.querySelectorAll('.blink').forEach(function(e){e.classList.remove('blink')})}   // 누르면 멈춤(같은 쌍은 다시 벌어질 때까지 재알림 없음)
 function blinkOn(id){return Date.now()<blink.until&&blink.ids.indexOf(id)>=0}
 function mxCheck(){
-  var ids=Object.keys(MX.cur);if(ids.length<2)return null;
+  var ids=Object.keys(MX.cur).filter(function(i){return !BY[i].ref});if(ids.length<2)return null;   // NASDAQ100은 참고용 → 최대 차이·깜빡임 계산에서 제외
   var mx=ids[0],mn=ids[0];ids.forEach(function(i){if(MX.cur[i]>MX.cur[mx])mx=i;if(MX.cur[i]<MX.cur[mn])mn=i});
   var spread=MX.cur[mx]-MX.cur[mn];
   if(spread>=TH){var key=mx+'|'+mn;if(key!==blink.key){blink={key:key,until:Date.now()+60000,ids:[mx,mn]};alertFire()}}
