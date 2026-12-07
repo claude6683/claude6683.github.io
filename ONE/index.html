@@ -298,7 +298,7 @@ function renderCards(){
     var el=document.querySelector('.card[data-id="'+s.id+'"]');if(!el)return;
     var p=curP(s),d=day24(s),hl=hl10(s);
     var r1=el.querySelector('.r1');r1.innerHTML='<b class="'+cl(d)+'">'+(p>0?esc(fmt(p,s.dec)):'-')+'</b><i class="'+cl(d)+'">'+(d==null?'':'('+esc(pc(d,1))+')')+'</i>';
-    el.querySelector('.r2').innerHTML='<span>고<b class="'+cl(hl&&hl.h)+'">'+(hl?esc(pc(hl.h,0)):'-')+'</b></span><span>저<b class="'+cl(hl&&hl.l)+'">'+(hl?esc(pc(hl.l,0)):'-')+'</b></span>'+(hl?'<span>('+esc(Math.abs(+hl.h.toFixed(0))+Math.abs(+hl.l.toFixed(0)))+'%)</span>':'');
+    el.querySelector('.r2').innerHTML='<span>고<b class="'+cl(hl&&hl.h)+'">'+(hl?esc(pc(hl.h,0)):'-')+'</b></span><span>저<b class="'+cl(hl&&hl.l)+'">'+(hl?esc(pc(hl.l,0)):'-')+'</b></span>'+(hl?(function(){var t=+hl.h.toFixed(0)+(+hl.l.toFixed(0));return '<span>(<b class="'+cl(t)+'">'+esc(pc(t,0))+'</b>)</span>'})():'');
     el.querySelector('.src').textContent=SRCN[s.src]||'';
     spark(el.querySelector('canvas'),s,d);
     el.classList.toggle('blink',blinkOn(s.id));
