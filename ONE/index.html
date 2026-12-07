@@ -72,6 +72,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .pk{display:inline-flex;flex-wrap:wrap;gap:4px}
 @media(max-width:560px){.pw{top:auto;bottom:34px;font-size:20px}.leg{max-width:calc(100% - 70px)}}
 .gtip{font-size:15px;font-weight:700;margin-top:2px}
+#mx .pw{border:2px solid currentColor;border-radius:8px;padding:0 .28em;background:rgba(16,20,27,.55)}   /* 최대값 강조 박스 */
 .g3{position:absolute;top:4px;right:260px;z-index:4;pointer-events:none;display:flex;gap:.8em;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;opacity:.85;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
 .g3 b{color:#cfd6e4;font-weight:700;margin-right:.3em}
 .g3.col{flex-direction:column;gap:0;align-items:flex-end}
@@ -379,11 +380,10 @@ function mxCheck(){
   else blink.key=null;
   return {mx:mx,mn:mn,spread:spread};
 }
-var ROWS=['BTC','BP','SOL'];
+var ROWS=[['ETH','BTC'],['ETH','BP'],['ETH','SOL'],['BP','BTC']];   // 위쪽 GAP 4개 (앞 − 뒤)
 function mxRows(get){   // 위쪽(큰 워터마크 왼쪽): ETH − BTC / ETH − BP / ETH − SOL 각각의 GAP, 워터마크와 같은 글자 크기
-  var e=get('ETH'),h='';
-  if(e!=null)h=ROWS.map(function(o){var v=get(o);if(v==null)return '';var g=e-v;
-    return '<span><b>ETH − '+esc(BY[o].tk)+'</b><span class="'+cl(g)+'">'+esc(pp(g))+'</span></span>'}).join('');
+  var h=ROWS.map(function(r){var a=get(r[0]),v=get(r[1]);if(a==null||v==null)return '';var g=a-v;
+    return '<span><b>'+esc(BY[r[0]].tk)+' − '+esc(BY[r[1]].tk)+'</b><span class="'+cl(g)+'">'+esc(pp(g))+'</span></span>'}).join('');
   if(MX.g3.innerHTML!==h)MX.g3.innerHTML=h;
 }
 function mxShow(hov){
