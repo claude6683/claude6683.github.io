@@ -13,9 +13,8 @@ var css='.fxs{display:inline-flex;gap:8px;flex:none}'
 +'.fxc .fv{white-space:nowrap;font-variant-numeric:tabular-nums;line-height:30px}'
 +'.fxc .fv b{font-size:26px;font-weight:700}.fxc .fv i{font-style:normal;font-size:13px;margin-left:5px}'
 +'.fxc canvas{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none}'
-+'@media(max-width:1300px){.fxc{width:170px}.fxc .fv b{font-size:23px}}'
-+'@media(max-width:1100px){.fxc{width:140px}.fxc .fv b{font-size:21px}.fxc .fv i{font-size:11px}}'
-+'@media(max-width:900px){.head{flex-wrap:wrap}.fxs{order:9;width:100%;margin:2px 0 4px}.fxc{flex:1;width:auto}}';
++'@media(max-width:1300px){.fxc{width:180px}.fxc .fv b{font-size:21px}.fxc .fv i{font-size:11px}}'
++'@media(max-width:1000px){.head{flex-wrap:wrap}.fxs{order:9;width:100%;margin:2px 0 4px}.fxc{flex:1;width:auto}}';
 var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 
 var Q={
@@ -44,9 +43,9 @@ function draw(k){
   if(k==='kp')kpCalc();
   var q=Q[k],el=document.getElementById('fx-'+k);if(!el)return;
   var p,d,col;
-  if(q.kimp){p=q.p;d=null;col=p==null?'#8793a6':p>=0?'#e5484d':'#4c8dff';var b0=at(q,last(q)-DAY);
+  if(q.kimp){p=q.p;d=null;col=!p?'#8793a6':p>0?'#e5484d':'#4c8dff';var b0=at(q,last(q)-DAY);
     el.querySelector('.fv').innerHTML='<b style="color:'+col+'">'+(p==null?'-':sg(p)+'%')+'</b><i class="mu">'+(b0!=null&&p!=null?'(24h '+sg(p-b0)+'%p)':'')+'</i>'}
-  else{p=cur(q);d=chg(q);col=d==null?'#8793a6':d>=0?'#e5484d':'#4c8dff';
+  else{p=cur(q);d=chg(q);col=!d?'#8793a6':d>0?'#e5484d':'#4c8dff';
   el.querySelector('.fv').innerHTML='<b style="color:'+col+'">'+(p>0?fmt(p,q.dec):'-')+'</b><i style="color:'+col+'">'+(d==null?'':'('+sg(d)+'%)')+'</i>'}
   var cv=el.querySelector('canvas'),w=cv.clientWidth,h=cv.clientHeight,r=window.devicePixelRatio||1;if(!w||!h)return;
   if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
@@ -71,11 +70,11 @@ function utLoad(){return getJ('https://api.upbit.com/v1/candles/minutes/10?marke
   setSeries(Q.ut,(j||[]).map(function(x){return [Math.floor(Date.parse(x.candle_date_time_utc+'Z')/1000),+x.trade_price]}));mark('ut')}).catch(function(){})}
 var utAt=0,retry=3000;
 function utWs(){
-  var w;try{w=new WebSocket('wss://api.upbit.com/websocket/v1')}catch(e){setTimeout(utWs,retry);return}
+  var w;try{w=new WebSocket('wss://api.upbit.com/websocket/v1')}catch(e){setTimeout(utWs,retry);retry=Math.min(retry*2,60000);return}
   w.binaryType='arraybuffer';
-  w.onopen=function(){retry=3000;w.send(JSON.stringify([{ticket:'one-fx'},{type:'ticker',codes:['KRW-USDT']}]))};
+  w.onopen=function(){w.send(JSON.stringify([{ticket:'one-fx'},{type:'ticker',codes:['KRW-USDT']}]))};
   w.onmessage=function(e){var m;try{m=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.data))}catch(_){return}
-    if(m&&m.code==='KRW-USDT'&&+m.trade_price>0){utAt=Date.now();Q.ut.p=+m.trade_price;mark('ut')}};
+    if(m&&m.code==='KRW-USDT'&&+m.trade_price>0){retry=3000;utAt=Date.now();Q.ut.p=+m.trade_price;mark('ut')}};
   w.onclose=function(){setTimeout(utWs,retry);retry=Math.min(retry*2,60000)};w.onerror=function(){try{w.close()}catch(_){}};
 }
 function utPoll(){   // 웹소켓이 20초 이상 조용하면 REST로 보정
@@ -84,7 +83,8 @@ function utPoll(){   // 웹소켓이 20초 이상 조용하면 REST로 보정
 
 fxLoad().then(fxPoll);utLoad();utWs();
 setInterval(fxPoll,30000);setInterval(utPoll,15000);
-setInterval(function(){if(!document.hidden){fxLoad();utLoad()}},300000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden){fxPoll();mark('fx');mark('ut')}});
+var lastLd=Date.now();
+setInterval(function(){if(!document.hidden){lastLd=Date.now();fxLoad();utLoad()}},300000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){fxPoll();if(Date.now()-lastLd>60000){lastLd=Date.now();fxLoad();utLoad()}mark('fx');mark('ut')}});
 window.addEventListener('resize',function(){mark('fx');mark('ut')});
 })();
