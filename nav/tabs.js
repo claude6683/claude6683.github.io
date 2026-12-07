@@ -10,6 +10,7 @@
     ['/QQQ/', 'QQQ','QQQ'],
     ['/SPCX/', 'SPCX','SPCX'],
     ['/ONE/', 'ONE','ONE'],
+    ['/back/', 'back','back'],
     ['/find/', 'Find','Find'],
     ['/upt/', 'UPT','UPT'],
     ['/nasdaq-alert/', 'N.Alert','N.Alert'],
