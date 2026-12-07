@@ -276,7 +276,9 @@ function umPaint(){$('umB').textContent=EQ.um==='w'?'금액':'%';$('umB').title=
 $('umB').onclick=function(){EQ.um=EQ.um==='w'?'p':'w';sv('back-um',EQ.um);umPaint();if(R)eqBuild(false);EQ.chart.priceScale('right').applyOptions({autoScale:true})};umPaint();
 
 /* 차트 2: 4종목 % + 매매 표시 */
-var PX=C('px');PX.chart=mkChart(PX.host);fitObs(PX.host,PX.chart);PX.off=ld('back-px-off')||{};PX.ser={};
+var PX=C('px');PX.chart=mkChart(PX.host);fitObs(PX.host,PX.chart);PX.off=ld('back-px-off')||{};PX.ser={};PX.cur={};
+function pxTk(v){for(var i=0;i<SY.length;i++){var id=SY[i].id,c=PX.cur[id];if(c!=null&&!PX.off[id]&&Math.abs(c-v)<1e-9)return SY[i].name}return ''}   // 오른쪽 끝 %라벨 옆 티커(ONE 탭과 같은 방식)
+PX.zero=PX.chart.addLineSeries({color:'rgba(0,0,0,0)',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'custom',minMove:0.01,formatter:function(v){var k=pxTk(v);return pc(v)+(k?'  '+k:'')}}});
 SY.forEach(function(s){PX.ser[s.id]=PX.chart.addLineSeries({color:s.col,lineWidth:s.id==='BP'?2.5:1.6,priceLineVisible:false,lastValueVisible:true,visible:!PX.off[s.id],
   priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pc(v)}}})});
 PX.ser.BP.createPriceLine({price:0,color:'#556178',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
@@ -284,7 +286,7 @@ $('chips').innerHTML=SY.map(function(s){return '<span class="chip'+(PX.off[s.id]
 document.querySelectorAll('.chip').forEach(function(c){c.onclick=function(){var id=c.getAttribute('data-id');PX.off[id]=!PX.off[id];sv('back-px-off',PX.off);c.classList.toggle('off',!!PX.off[id]);PX.ser[id].applyOptions({visible:!PX.off[id]})}});
 function pxBuild(fit){
   var mk=ArbSim.markers(R,SH,UP,DN);
-  SY.forEach(function(s){PX.ser[s.id].setData(R.rp[s.id].map(function(q){return {time:q.t+SH,value:q.v}}));PX.ser[s.id].setMarkers(mk[s.id])});
+  SY.forEach(function(s){var rp=R.rp[s.id];PX.cur[s.id]=rp.length?rp[rp.length-1].v:null;PX.ser[s.id].setData(rp.map(function(q){return {time:q.t+SH,value:q.v}}));PX.ser[s.id].setMarkers(mk[s.id])});
   PX.msg.style.display='none';if(fit)PX.chart.timeScale().fitContent();pxShow(null);
 }
 function maxGap(r){var mx=null,mn=null;SY.forEach(function(s){var v=r[s.id];if(v==null)return;if(mx==null||v>r[mx])mx=s.id;if(mn==null||v<r[mn])mn=s.id});return {mx:mx,mn:mn,g:r[mx]-r[mn]}}
