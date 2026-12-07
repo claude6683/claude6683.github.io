@@ -336,7 +336,7 @@ function fitObs(host,ch){new ResizeObserver(function(){if(host.clientWidth)ch.ap
 
 /* ---------- Arbitrage 2: 7종목 24시간 % 한 차트 + ±5% 차이 깜빡임 ---------- */
 var MX={root:$('mx')};MX.host=MX.root.querySelector('.host');MX.leg=MX.root.querySelector('.leg');MX.pw=MX.root.querySelector('.pw');MX.msg=MX.root.querySelector('.cmsg');
-MX.chart=mkChart(MX.host);fitObs(MX.host,MX.chart);MX.off=ld('one-mx-off')||{};MX.cur={};MX.base={};MX.wb=0;
+MX.chart=mkChart(MX.host);fitObs(MX.host,MX.chart);MX.off=ld('one-mx-off')||{};MX.cur={};MX.base={};MX.wb=0;MX.pick=null;
 function lastTk(v){for(var i=0;i<SY.length;i++){var id=SY[i].id,c=MX.cur&&MX.cur[id];if(c!=null&&!MX.off[id]&&Math.abs(c-v)<1e-9)return SY[i].tk}return ''}   // 오른쪽 끝 %라벨 옆 티커
 MX.zero=MX.chart.addLineSeries({color:'rgba(0,0,0,0)',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'custom',minMove:0.01,formatter:function(v){var k=lastTk(v);return pc(v)+(k?'  '+k:'')}}});   // 이 차트의 모든 축 라벨 형식: 각 선의 마지막 값 라벨에만 티커를 붙임
 MX.ser={};SY.forEach(function(s){MX.ser[s.id]=MX.chart.addLineSeries({color:s.col,lineWidth:s.id==='BP'?2.5:1.6,priceLineVisible:false,lastValueVisible:true,visible:!MX.off[s.id],
@@ -372,16 +372,24 @@ function mxShow(hov){
   var r=mxCheck();
   document.querySelectorAll('.chip').forEach(function(c){var id=c.getAttribute('data-id'),v=MX.cur[id],e=c.querySelector('.v');
     e.className='v '+cl(v);e.textContent=v==null?'-':pc(v);c.classList.toggle('blink',blinkOn(id))});
+  if(MX.pick){alignPw();return}   // 마우스를 올린 점이 있으면 워터마크·범례는 그 점 기준(아래 crosshair 핸들러)
   if(r){MX.pw.textContent=pp(r.spread);MX.pw.style.color=r.spread>=TH?UP:'#cfd6e4'}
   if(!hov)MX.leg.innerHTML='<b>최대 차이</b> <span class="mu">기준 = 10일 전 · ±'+TH+'%p 이상이면 두 종목 1분 깜빡임(누르면 멈춤)</span>'+
     (r?'<div class="gtip" style="color:'+(r.spread>=TH?UP:'#cfd6e4')+'">'+esc(BY[r.mx].name+' − '+BY[r.mn].name)+'</div>':'');   // 두 종목 이름은 왼쪽(범례 아래)
   alignPw();
 }
 MX.chart.subscribeCrosshairMove(function(p){
-  if(!p||!p.time||!p.seriesData||!p.seriesData.size){mxShow(false);return}
+  if(!p||!p.time||!p.seriesData||!p.seriesData.size||!p.point){MX.pick=null;mxShow(false);return}
+  var best=null,bd=1e9,vals={};
+  SY.forEach(function(s){var d=p.seriesData.get(MX.ser[s.id]);if(!d||d.value==null||MX.off[s.id])return;vals[s.id]=d.value;
+    var y=MX.ser[s.id].priceToCoordinate(d.value);if(y==null)return;var dist=Math.abs(y-p.point.y);if(dist<bd){bd=dist;best=s}});
   var h='<span class="mu">'+esc(kst(p.time))+'</span>';
-  SY.forEach(function(s){var d=p.seriesData.get(MX.ser[s.id]);if(d&&d.value!=null&&!MX.off[s.id])h+=' <span style="color:'+s.col+'">'+esc(s.name)+'</span> <span class="'+cl(d.value)+'">'+esc(pc(d.value))+'</span>'});
-  MX.leg.innerHTML=h;
+  SY.forEach(function(s){if(vals[s.id]==null)return;var on=best&&best.id===s.id;
+    h+=' <span style="color:'+s.col+(on?';font-weight:700;text-decoration:underline':'')+'">'+esc(s.name)+'</span> <span class="'+cl(vals[s.id])+'">'+esc(pc(vals[s.id]))+'</span>'});
+  if(best){MX.pick=best.id;   // 가장 가까운 선의 그 시각 %를 큰 워터마크로, 종목 이름은 왼쪽 범례 아래
+    MX.pw.textContent=pc(vals[best.id]);MX.pw.style.color=vals[best.id]>=0?UP:DN;
+    h+='<div class="gtip" style="color:'+best.col+'">'+esc(best.name)+'</div>'}
+  MX.leg.innerHTML=h;alignPw();
 });
 
 /* ---------- Arbitrage 3: GAP 차트 3개 (기준 종목별, 상대 종목 버튼 선택) ---------- */
