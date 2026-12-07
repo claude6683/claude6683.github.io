@@ -1,4 +1,4 @@
-/* #6683 공통 탭바 — 13개 페이지 어디서든 상단에서 이동 / 드래그로 순서 변경 (순서는 이 브라우저에 저장) */
+/* #6683 공통 탭바 — 12개 페이지 어디서든 상단에서 이동 / 드래그로 순서 변경 (순서는 이 브라우저에 저장) */
 (function () {
   if (window.__tabs6683) return;
   window.__tabs6683 = 1;
@@ -9,7 +9,6 @@
     ['/IBIT/', 'IBIT','IBIT'],
     ['/QQQ/', 'QQQ','QQQ'],
     ['/SPCX/', 'SPCX','SPCX'],
-    ['/arbp/', 'ARBP','ARBP'],
     ['/ONE/', 'ONE','ONE'],
     ['/find/', 'Find','Find'],
     ['/upt/', 'UPT','UPT'],
@@ -42,6 +41,9 @@
     '#t6683 a.on{background:#f2b84b;border-color:#f2b84b;color:#111;font-weight:700}' +
     '#t6683 a.drag{position:relative;z-index:2;opacity:.9;box-shadow:0 4px 14px rgba(0,0,0,.55);cursor:grabbing;transition:none}' +
     '#t6683 a.home{color:#8b93a7}' +
+    '#w6683{flex:none;margin-left:auto;height:28px;line-height:24px;box-sizing:border-box;padding:0 9px;border:1px solid #f2b84b;border-radius:7px;color:#f2b84b;font-size:15px;cursor:ew-resize;touch-action:none}' +
+    '#w6683:hover,#w6683.dr{background:#f2b84b;color:#111}' +
+    '@media(max-width:760px){#w6683{display:none}}' +
     // 페이지별 겹침 보정 (고정 위치 요소를 탭바 아래로)
     'html[data-p6683="dashboard"] .row.max,html[data-p6683="dashboard"] .cell.max{top:' + H + 'px}' +
     'html[data-p6683="hub"] .tb{top:' + H + 'px!important}' +
@@ -84,6 +86,7 @@
       bar.appendChild(a);
     });
     document.body.appendChild(bar);
+    widen(bar);
 
     // 항상 한 줄: 넘치면 글자 크기·여백을 줄여서 맞춤
     function fit() {
@@ -106,6 +109,47 @@
     setTimeout(fit, 600);
     window.addEventListener('orientationchange', fit);
     drag(bar);
+  }
+
+  // 오른쪽 위 ⇔: 페이지 본문 폭 넓히기 (좌우로 끌기, 더블클릭 = 원래대로, 페이지마다 이 브라우저에 저장). 넓힐 본문이 없는 페이지는 숨김
+  function widen(bar) {
+    if (document.getElementById('wgrip')) return; // 자체 ⇔ 가 있는 페이지(ONE)는 그대로
+    function findWrap() {
+      var q = [].slice.call(document.body.children), d = 0;
+      while (q.length && d < 4) {
+        var nx = [];
+        for (var i = 0; i < q.length; i++) {
+          var el = q[i];
+          if (el.id === 't6683' || /^(SCRIPT|STYLE|LINK|NOSCRIPT)$/.test(el.tagName)) continue;
+          var mw = parseFloat(getComputedStyle(el).maxWidth);
+          if (mw > 0 && mw < window.innerWidth - 20 && el.offsetHeight > 100) return { el: el, w0: mw };
+          nx = nx.concat([].slice.call(el.children));
+        }
+        q = nx; d++;
+      }
+      return null;
+    }
+    var g = document.createElement('span');
+    g.id = 'w6683'; g.textContent = '\u21d4'; g.title = '좌우로 끌어서 화면 폭 넓히기 (더블클릭: 원래대로)';
+    bar.appendChild(g);
+    var W = null, K = '6683-wide:' + (page || path), x0 = 0, w0 = 0, dr = false;
+    function wrap() {
+      if (!W) { W = findWrap(); }
+      return W;
+    }
+    function apply(w) { var t = wrap(); if (t) t.el.style.maxWidth = w ? w + 'px' : ''; window.dispatchEvent(new Event('resize')); }
+    function init() {
+      var t = wrap();
+      if (!t) { g.style.display = 'none'; return; }
+      var s = 0; try { s = +localStorage.getItem(K) || 0; } catch (e) {}
+      if (s > t.w0 && s <= 5000) apply(s);
+    }
+    if (document.readyState === 'complete') init(); else window.addEventListener('load', init);
+    g.addEventListener('pointerdown', function (e) { var t = wrap(); if (!t) return; dr = true; x0 = e.clientX; w0 = t.el.getBoundingClientRect().width; g.classList.add('dr'); try { g.setPointerCapture(e.pointerId); } catch (er) {} e.preventDefault(); });
+    g.addEventListener('pointermove', function (e) { if (!dr) return; var w = Math.max(W.w0, Math.min(window.innerWidth, Math.round(w0 + (e.clientX - x0) * 2))); W.el.style.maxWidth = w + 'px'; });
+    function end() { if (!dr) return; dr = false; g.classList.remove('dr'); var w = Math.round(W.el.getBoundingClientRect().width); try { if (w > W.w0) localStorage.setItem(K, w); else localStorage.removeItem(K); } catch (e) {} window.dispatchEvent(new Event('resize')); }
+    g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+    g.addEventListener('dblclick', function () { apply(0); try { localStorage.removeItem(K); } catch (e) {} });
   }
 
   function save(bar) {

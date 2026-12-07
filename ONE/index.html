@@ -72,6 +72,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .pk{display:inline-flex;flex-wrap:wrap;gap:4px}
 @media(max-width:560px){.pw{top:auto;bottom:34px;font-size:20px}.leg{max-width:calc(100% - 70px)}}
 .gtip{font-size:15px;font-weight:700;margin-top:2px}
+#mx .leg{top:auto!important;bottom:32px;left:58px;max-width:calc(100% - 140px)}   /* 범례(최대 차이·티커)는 왼쪽 아래 TradingView 마크 옆 */
 #mx .pw{border:2px solid currentColor;border-radius:8px;padding:0 .28em;background:rgba(16,20,27,.55)}   /* 최대값 강조 박스 */
 .g3{position:absolute;top:4px;right:260px;z-index:4;pointer-events:none;display:flex;gap:.8em;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;opacity:.85;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
 .g3 b{color:#cfd6e4;font-weight:700;margin-right:.3em}
@@ -565,8 +566,8 @@ function g3Fit(){   // ETH GAP 3개: 위쪽 줄, 큰 워터마크 왼쪽, 같은
     if(nat>avail){var f=Math.floor(fs*avail/nat);if(f>=14)g.style.fontSize=f+'px';else{g.classList.add('col');g.style.right=pr+'px';g.style.fontSize='18px';g.style.top=(pw.offsetTop+pw.offsetHeight+2)+'px'}}}
   else{g.classList.add('col');g.style.right=pr+'px';g.style.fontSize='16px'}
   var bot=g.offsetTop+g.offsetHeight;MX.leg.style.top=(g.classList.contains('col')&&!mob?6:bot+4)+'px';
-  var H=MX.root.clientHeight||300,tm=Math.min(0.45,Math.max(0.08,(bot+6)/H));
-  if(Math.abs((MX.tm||0)-tm)>0.01){MX.tm=tm;MX.chart.priceScale('right').applyOptions({scaleMargins:{top:tm,bottom:0.08}})}   // 선은 큰 숫자 줄 아래로
+  var H=MX.root.clientHeight||300,tm=Math.min(0.45,Math.max(0.08,(bot+6)/H)),bm=Math.min(0.35,Math.max(0.08,76/H));   // 아래 범례 자리만큼 선을 위로
+  if(Math.abs((MX.tm||0)-tm)>0.01||Math.abs((MX.bm||0)-bm)>0.01){MX.tm=tm;MX.bm=bm;MX.chart.priceScale('right').applyOptions({scaleMargins:{top:tm,bottom:bm}})}   // 선은 큰 숫자 줄 아래로
 }
 function alignPw(){   // 큰 숫자 오른쪽 끝을 차트 끝선(가격 눈금 왼쪽 경계)에 맞춤
   [[MX.chart,MX.pw]].concat(GP.map(function(P){return [P.chart,P.pw]})).forEach(function(x){try{var w=x[0].priceScale('right').width();if(w>0)x[1].style.right=(w+6)+'px'}catch(_){}});
@@ -592,6 +593,6 @@ wsBP();loadAll().then(pollYF);
 <script src="sound.js"></script>
 <script src="fx.js?v=3"></script>
 <script src="depth.js"></script>
-<script src="/nav/tabs.js?v=28"></script>
+<script src="/nav/tabs.js?v=29"></script>
 </body>
 </html>
