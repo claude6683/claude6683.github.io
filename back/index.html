@@ -149,7 +149,7 @@ var WORKER='https://live-quotes.nikemix99.workers.dev',API='https://api.backpack
 var MIN_D='2026-03-23',DEF_D='2026-12-05';   // BP 시세 시작일 / 기본 시작일(12/5)
 function d2t(d){return Date.parse(d+'T00:00:00Z')/1000-SH}   // 'YYYY-MM-DD' 00:00 KST → epoch
 function t2d(t){return new Date((t+SH)*1000).toISOString().slice(0,10)}
-var RG=ld('back-range')||{};if(RG.q==='1203'||!/^\d{4}-\d\d-\d\d$/.test(RG.f||''))RG={f:DEF_D,t:'',q:'1205'};   // 옛 12/3 기본값을 저장해 둔 브라우저도 12/5로if(RG.t&&!/^\d{4}-\d\d-\d\d$/.test(RG.t))RG.t='';
+var RG={f:DEF_D,t:'',q:'1205'};sv('back-range',RG);   // 페이지를 열 때마다 12/5 기준으로 시작(저장된 옛 기간은 무시, ONE 신호 시작일도 같이 맞춤). 열어 둔 동안 바꾼 기간은 그 방문 안에서만 유지if(RG.t&&!/^\d{4}-\d\d-\d\d$/.test(RG.t))RG.t='';
 var T0,TE,OPEN;   // 시작, 끝(열린 기간이면 지금), 열린 기간 여부
 function setRange(){
   var minT=Math.max(d2t(MIN_D),nowS()-366*86400);
