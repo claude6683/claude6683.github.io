@@ -53,7 +53,11 @@
   .mon-k>.wm{position:absolute;left:0;right:0;bottom:0;width:100%;height:46%;z-index:0;pointer-events:none}
   /* 상단 줄: 전광판(정사각형) + 뉴스(남는 자리) */
   .c2{grid-template-columns:min(58%,960px) minmax(0,1fr)}
-  #c-mon{aspect-ratio:1/1}
+  #c-mon,#row1 #c-flash{aspect-ratio:1/1}
+  #row1 #c-flash .cb{display:flex;flex-direction:column;overflow:hidden}
+  #row1 #c-flash .pane:first-child{flex:none;max-height:45%}
+  #row1 #c-flash .pane+.pane{flex:1;border-left:0;border-top:1px solid var(--line)}
+  .row.max #row1 #c-flash,#row1 #c-flash.max{aspect-ratio:auto}
   #c-news{contain:size}
   .row.max #c-mon,#c-mon.max{aspect-ratio:auto}
   .row.max .c2{height:calc(100vh - 60px)}
@@ -113,7 +117,11 @@
     #c-news{contain:none;height:420px}
     #c-news.max{height:auto}
     .row.max #c-news{height:auto;min-height:380px}
-    #c-mon{aspect-ratio:auto}
+    #c-mon,#row1 #c-flash{aspect-ratio:auto}
+    #row1 #c-flash{height:720px}
+    #row1 #c-flash.max{height:auto}
+    #row1 #c-flash .cb{overflow:auto}
+    #row1 #c-flash .pane:first-child{max-height:none}
     #c-mon .mon-g{height:auto}
     #c-mon .mon-k{min-height:128px}
     .c3>.cell,.c3>.stack{min-height:380px}
@@ -130,11 +138,14 @@
 
   <!-- 상단 1줄 : 3칸 (33.3% x 3) -->
   <section class="row" id="row1">
-    <div class="rh"><span class="rt">상단 · 시세 / 뉴스</span><button class="xb" data-x="row">⤢</button></div>
+    <div class="rh"><span class="rt">상단 · 속보 / 뉴스</span><button class="xb" data-x="row">⤢</button></div>
     <div class="cells c2">
-      <div class="cell" id="c-mon">
-        <div class="ch"><span>시세 전광판<small id="monAt"></small></span><span style="display:flex;gap:4px"><button class="xb" id="msm">−</button><button class="xb" id="mbg">+</button><button class="xb">⤢</button></span></div>
-        <div class="cb"><div class="mon-g" id="monG"></div></div>
+      <div class="cell" id="c-flash">
+        <div class="ch"><span>코인니스 속보<small id="flAt"></small></span><button class="xb">⤢</button></div>
+        <div class="cb">
+          <div class="pane"><h2>🔥 핫 이슈 5</h2><div id="hot"><div class="msg">불러오는 중…</div></div></div>
+          <div class="pane"><h3>⚡ 속보 20 <small style="color:var(--sub);font-weight:400">(눌러서 요약 펼치기)</small></h3><div id="fl"><div class="msg">불러오는 중…</div></div></div>
+        </div>
       </div>
       <div class="cell" id="c-news">
         <div class="ch"><span>News<small>Flow 속보 4 · 미증시 3 · 한국증시 3 · 코인 3</small></span><button class="xb">⤢</button></div>
@@ -154,19 +165,6 @@
     </div>
   </section>
 
-  <!-- 하단 1줄 : 100% -->
-  <section class="row" id="row3">
-    <div class="rh"><span class="rt">하단 · 핫이슈 / 속보</span><button class="xb" data-x="row">⤢</button></div>
-    <div class="cells c1">
-      <div class="cell" id="c-flash">
-        <div class="ch"><span>코인니스 속보<small id="flAt"></small></span><button class="xb">⤢</button></div>
-        <div class="cb">
-          <div class="pane"><h2>🔥 핫 이슈 5</h2><div id="hot"><div class="msg">불러오는 중…</div></div></div>
-          <div class="pane"><h3>⚡ 속보 20 <small style="color:var(--sub);font-weight:400">(눌러서 요약 펼치기)</small></h3><div id="fl"><div class="msg">불러오는 중…</div></div></div>
-        </div>
-      </div>
-    </div>
-  </section>
   <!-- 하단 2줄 : SPCX 핫이슈 / 속보 -->
   <section class="row" id="row4">
     <div class="rh"><span class="rt">하단 · SPCX 핫이슈 / 속보</span><button class="xb" data-x="row">⤢</button></div>
@@ -212,9 +210,9 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeAll(); setT
 
 /* 전광판 글자 크기 +/− (글자만 커지고 작아짐, 기억함) */
 let MS = 1; try{ MS = +localStorage.getItem('dashMs') || 1; }catch(e){}
-function setMs(d){ MS = Math.max(.6, Math.min(3.5, +(MS + d).toFixed(2))); try{ localStorage.setItem('dashMs', MS); }catch(e){} $('c-mon').style.setProperty('--ms', MS); }
-$('c-mon').style.setProperty('--ms', MS);
-$('msm').onclick = e=>{ e.stopPropagation(); setMs(-.15); }; $('mbg').onclick = e=>{ e.stopPropagation(); setMs(.15); };
+function setMs(d){ MS = Math.max(.6, Math.min(3.5, +(MS + d).toFixed(2))); try{ localStorage.setItem('dashMs', MS); }catch(e){} if($('c-mon')) $('c-mon').style.setProperty('--ms', MS); }
+if($('c-mon')){ $('c-mon').style.setProperty('--ms', MS);
+$('msm').onclick = e=>{ e.stopPropagation(); setMs(-.15); }; $('mbg').onclick = e=>{ e.stopPropagation(); setMs(.15); }; }
 /* ---------- B-1 시세 전광판 12칸 ---------- */
 const ORDER = ['BTC','NAS100','S&P','SCHG','SPCX','SCHD','US10Y','KOSPI','USDKRW','GOLD','WTI','KIMP'];
 const MON = {};                                   // 이름 -> {p, c(비율)}
@@ -274,6 +272,7 @@ async function loadWm(k){
 const WM_FAST = ['BTC','NAS100','SPCX'], WM_SLOW = Object.keys(WSRC).filter(k=>WM_FAST.indexOf(k)<0);
 function loadWmAll(list,force){ if(document.hidden && !force) return; list.forEach(k=>loadWm(k)); }
 function drawMon(){
+  if(!$('monG')) return;
   $('monG').innerHTML = ORDER.map(k=>{
     const x = MON[k] || (k==='KOSPI' && MON['KOSPI 야간']) || {};
     const label = (k==='KOSPI' && MON['KOSPI 야간'] && !MON['KOSPI']) ? 'KOSPI 야간' : k;
@@ -320,9 +319,8 @@ async function loadSpcx(){
     drawMon(); drawTable();
   }catch(e){}
 }
-drawMon(); loadMon(); loadNas(); loadSpcx();
-loadWmAll(WM_FAST,1); loadWmAll(WM_SLOW,1); document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ loadWmAll(WM_FAST); loadWmAll(WM_SLOW); } }); setInterval(()=>loadWmAll(WM_FAST), 30000); setInterval(()=>loadWmAll(WM_SLOW), 120000);
-setInterval(()=>{ if(!document.hidden) loadMon(); }, 20000); setInterval(loadNas, 20000); setInterval(()=>{ if(!document.hidden) loadSpcx(); }, 60000);
+loadSpcx();   // 시세 전광판 칸은 2026-12-07 코인니스 속보로 교체 — SPCX는 시세표용으로만 유지
+setInterval(()=>{ if(!document.hidden) loadSpcx(); }, 60000);
 
 /* ---------- B-3 뉴스 (Flow 속보 4 · 미증시 3 · 한국증시 3 · 코인 3) ---------- */
 const CATC = {'Flow 속보':['#e6f4ff','#0b6fb8'],'Save':['#ffe9ef','#d6336c'],'미증시':['#e8f0ff','#2661d9'],'한국증시':['#e6f7eb','#1a8c4d'],'코인':['#fff0d9','#cc7300']};
