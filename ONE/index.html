@@ -134,7 +134,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>Arbitrage 2</h2><span class="mu sm">10D % · 1시간봉</span><span class="chips" id="chips"></span><span class="sp"></span><button id="sigB" title="back 탭 규칙(BP 쌍 ±5%·나머지 ±2%)으로 계산한 갈아타기 신호 표시">신호</button><button class="rs" data-c="mx">초기화</button><button class="hb" data-t="mx">차트 숨기기</button></div>
+    <div class="gh"><h2>Arbitrage 2</h2><span class="mu sm">10D % · 1시간봉</span><span class="chips" id="chips"></span><span class="sp"></span><button id="sigB" title="back 탭 규칙(BP 쌍 ±5%·나머지 ±2%)으로 계산한 갈아타기 신호 — 마감된 1시간봉 기준이라 back 탭(5분봉) 기록과 조금 다를 수 있음">신호</button><button class="rs" data-c="mx">초기화</button><button class="hb" data-t="mx">차트 숨기기</button></div>
     <div class="cp" id="mx"><div class="host"></div><div class="leg"></div><div class="g3"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
   </div>
 
@@ -453,7 +453,7 @@ function sigBuild(t0w,t1){
   var hs=Math.max.apply(null,SIG_IDS.map(function(id){return BY[id].ht[0]||1e15}))+3600,T0=Math.max(want,hs);T0-=T0%3600;
   var base={},ok=true;SIG_IDS.forEach(function(id){base[id]=valH(BY[id],T0-3600);if(!(base[id]>0))ok=false});   // 시작 시각 직전 종가 = 0%
   if(!ok||T0>=t1){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';return}
-  var grid=[];for(var t=T0;t<=t1;t+=3600)grid.push(t);
+  var grid=[];for(var t=T0;t<t1;t+=3600)grid.push(t);   // 진행 중인 시간봉은 빼고 마감된 봉으로만 판단(실시간 흔들림으로 생겼다 사라지는 신호 방지)
   var R=ArbSim.run({ids:SIG_IDS,grid:grid,base:base,px:function(id,t,last){var s=BY[id];return last&&curP(s)>0?curP(s):valH(s,t)}});
   if(!R)return;var mk=ArbSim.markers(R,SH,UP,DN);
   SIG_IDS.forEach(function(id){MX.ser[id].setMarkers(mk[id].filter(function(m){return m.time>=t0w+SH}))});
