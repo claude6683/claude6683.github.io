@@ -6,7 +6,6 @@
   var TABS = [
     ['/dashboard/', 'Main','Main'],
     ['/fractal-chart/', 'F.chart','F.chart'],
-    ['/BPUSD/', 'BPUSD','BPD'],
     ['/IBIT/', 'IBIT','IBIT'],
     ['/QQQ/', 'QQQ','QQQ'],
     ['/SPCX/', 'SPCX','SPCX'],
