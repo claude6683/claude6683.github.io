@@ -115,6 +115,7 @@ details ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
         <li>기준: BP가 낀 쌍은 ±5%, BTC·ETH·SOL끼리는 ±2%.</li>
         <li>갭이 기준 이상이면 <b>더 오른 종목</b>의 2,000만원 중 50%를 팔아 <b>갭이 가장 큰(덜 오른) 종목</b>을 삼. 나머지 50%는 홀딩.</li>
         <li>그 쌍의 갭이 0%로 돌아오면 산 종목을 전부 팔아 원래 종목으로 되돌림. 안 돌아오면 그대로 홀딩(물림).</li>
+        <li>매도 50%는 그때 그 종목 보유량의 50%. 기준을 넘은 쌍 중 갭이 가장 큰 종목을 삼.</li>
         <li>한 종목에서 정리 전까지 추가 진입 없음(1회). 수수료·슬리피지 0. 환율은 고정(USDC 수익률을 원화에 그대로 적용).</li>
         <li>봉 종가 기준으로 판단·체결. 5분봉/1시간봉 결과가 다를 수 있음.</li>
       </ul>
@@ -165,14 +166,14 @@ function loadK(s){
       var last=from-st;
       j.forEach(function(x){var t=Math.floor(Date.parse(String(x.start).replace(' ','T')+'Z')/1000);if(!isFinite(t)||t<T0||!(+x.close>0))return;
         if(t===T0&&+x.open>0)o0=+x.open;out.push([t,+x.close]);if(t>last)last=t});
-      if(j.length>=500&&last+st<nowS()-st&&out.length<20000)return page(last+st);
+      if(j.length&&last>=from&&last+st<nowS()-st&&out.length<50000)return page(last+st);   // 받은 마지막 봉 다음부터 이어 받기 (진행 없으면 멈춤)
     });
   }
   return page(T0).then(function(){
     out.sort(function(a,b){return a[0]-b[0]});var t=[],c=[];
     out.forEach(function(x){if(t.length&&t[t.length-1]===x[0])c[c.length-1]=x[1];else{t.push(x[0]);c.push(x[1])}});
     if(!t.length)throw new Error('empty');
-    s.t=t;s.c=c;s.o0=o0||c[0];
+    s.t=t;s.c=c;s.o0=o0||c[0];s.noT0=!o0;
   });
 }
 function valAt(s,t){var a=s.t;if(!a.length||t<a[0])return null;var lo=0,hi=a.length-1;while(lo<hi){var m=(lo+hi+1)>>1;if(a[m]<=t)lo=m;else hi=m-1}return s.c[lo]}
@@ -182,7 +183,8 @@ function px(s,t,isLast){if(isLast&&s.p>0&&s.pAt>Date.now()-120000)return s.p;ret
 var R=null;
 function run(){
   var st=step();if(SY.some(function(s){return !s.t.length||!(s.o0>0)}))return null;
-  var tEnd=bucket(nowS()),grid=[];for(var t=T0;t<=tEnd;t+=st)grid.push(t);
+  var tEnd=Math.min.apply(null,SY.map(function(s){return s.t[s.t.length-1]})),grid=[];for(var t=T0;t<=tEnd;t+=st)grid.push(t);
+  var tl=bucket(nowS());if(tl>tEnd&&SY.every(function(s){return s.p>0&&s.pAt>Date.now()-120000}))grid.push(tl);   // 받은 봉 끝 + 실시간 한 칸(옛 종가로 빈칸 채우지 않음)
   var u={},pots={};   // pots[b] = {u:{coin:units}, tr:열린 거래}
   SY.forEach(function(s){u[s.id]=POT/s.o0;var h={};h[s.id]=POT/s.o0;pots[s.id]={u:h,tr:null}});
   var trades=[],eq=[],rp={};SY.forEach(function(s){rp[s.id]=[]});
@@ -305,7 +307,7 @@ function holdTxt(P){var L=R.last;return Object.keys(P.u).map(function(k){return 
 function render(fit){
   R=run();if(!R){$('live').textContent='데이터 부족';$('live').className='live off';return}
   var L=R.last,d=L.a-L.h,base=POT*4;
-  $('per').textContent='12/05 00:00 → '+kst(L.t)+' (KST)';
+  $('per').textContent='12/05 00:00 → '+kst(L.t)+' (KST)'+(SY.some(function(s){return s.noT0})?' · ⚠ 일부 종목 12/5 00:00 봉 없음(첫 봉 기준)':'');
   $('sDiff').innerHTML='<span class="'+cl(d)+'">'+esc(won(d,true))+'</span>';
   $('sDiffP').innerHTML='수익률 <span class="'+cl(d)+'">'+esc(pc(d/base*100))+'p</span> 더 · 홀딩 대비 <span class="'+cl(d)+'">'+esc(pc(d/L.h*100))+'</span>';
   $('sHold').innerHTML='<span class="'+cl(L.h-base)+'">'+esc(won(L.h))+'</span>';$('sHoldP').innerHTML='<span class="'+cl(L.h-base)+'">'+esc(pc((L.h/base-1)*100))+'</span> ('+esc(won(L.h-base,true))+')';
@@ -329,10 +331,10 @@ function render(fit){
 }
 
 /* ---------- 불러오기·갱신 ---------- */
-var lastFeed=0,loadAt=0,busy=false,pend=false;
+var lastFeed=0,loadAt=0,busy=false,pend=false,gen=0;
 function loadAll(fit){
-  if(busy)return;busy=true;loadAt=Date.now();
-  Promise.all(SY.map(function(s){return loadK(s).catch(function(){})})).then(function(){busy=false;
+  var my=++gen;busy=true;loadAt=Date.now();
+  Promise.all(SY.map(function(s){return loadK(s).catch(function(){})})).then(function(){if(my!==gen)return;busy=false;   // 봉 간격을 바꾸면 이전 요청 결과는 버림
     var ok=SY.every(function(s){return s.t.length});
     if(!ok){[EQ,PX].forEach(function(c){c.msg.style.display='flex';c.msg.textContent='데이터를 불러오지 못했어요'})}
     render(fit);$('upd').textContent='계산 '+new Date().toTimeString().slice(0,5);
