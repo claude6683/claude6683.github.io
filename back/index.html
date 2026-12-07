@@ -321,7 +321,7 @@ function trackTrades(){
   var ks=R.trades.map(tkey);
   if(!SEEN){SEEN={};ks.forEach(function(k){SEEN[k]=1});return}
   var nw=ks.filter(function(k){return !SEEN[k]});if(!nw.length)return;
-  nw.forEach(function(k){SEEN[k]=1;BLK[k]=Date.now()+30000;setTimeout(function(){stopBlink(k)},30000)});
+  nw.forEach(function(k){SEEN[k]=1;var e=Date.now()+30000;BLK[k]=e;setTimeout(function(){if(BLK[k]===e)stopBlink(k)},30000)});
   beep4();var bx=$('logBox');if(bx)bx.scrollTop=0;   // 새 행이 맨 위에 보이게
 }
 $('log').addEventListener('pointerdown',function(e){var r=e.target.closest&&e.target.closest('tr[data-k]');if(r){var k=r.getAttribute('data-k');if(BLK[k])stopBlink(k)}},{passive:true});   // 행을 터치하면 깜빡임 멈춤
