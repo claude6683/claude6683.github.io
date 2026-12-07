@@ -59,6 +59,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .rz:hover{color:var(--gold)}
 .hid{display:none!important}
 .pk{display:inline-flex;flex-wrap:wrap;gap:4px}
+@media(max-width:560px){.pw{top:auto;bottom:34px;right:64px;font-size:20px}.leg{max-width:calc(100% - 70px)}}
 .note{color:var(--mu);font-size:12px;line-height:1.6}
 </style>
 </head>
@@ -108,7 +109,7 @@ var SY=[
   {id:'SPCX',name:'SPCX',     src:'hl',k:'xyz:SPCX',  yf:'SPCX',dec:2,col:'#ff6fb1'},
   {id:'CRCL',name:'CRCL',     src:'hl',k:'xyz:CRCL',  yf:'CRCL',dec:2,col:'#6fdc6f'}
 ];
-var BY={};SY.forEach(function(s){BY[s.id]=s;s.t=[];s.c=[];s.day=[];s.p=null;s.pAt=0});
+var BY={};SY.forEach(function(s){BY[s.id]=s;s.src0=s.src;s.t=[];s.c=[];s.day=[];s.p=null;s.pAt=0});
 var GAPS=[
   {b:'BP', o:['BTC','ETH','SOL','SPCX','CRCL']},
   {b:'BTC',o:['BP','ETH','SOL','SPCX','CRCL']},
@@ -148,7 +149,7 @@ function valAt(s,t){   // t 시각 이전 마지막 종가 (없으면 null)
 }
 function ret24(s,t){var a1=valAt(s,t),a0=valAt(s,t-DAY);return(a1>0&&a0>0)?(a1/a0-1)*100:null}
 function curP(s){return s.p>0?s.p:(s.c.length?s.c[s.c.length-1]:null)}
-function day24(s){var p=curP(s),a0=valAt(s,nowS()-DAY);return(p>0&&a0>0)?(p/a0-1)*100:null}
+function day24(s){var p=curP(s),a0=valAt(s,bucket(nowS())-DAY);return(p>0&&a0>0)?(p/a0-1)*100:null}
 function hl10(s){
   var d=s.day.slice(-10),p=curP(s);if(!d.length||!(p>0))return null;
   var H=p,L=p;d.forEach(function(x){if(x.h>H)H=x.h;if(x.l>0&&x.l<L)L=x.l});
@@ -176,7 +177,9 @@ function loadDay(s){
   return getJ('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(s.yf)+'?range=1mo&interval=1d').then(function(j){
     var q=j.chart.result[0].indicators.quote[0],out=[];(q.high||[]).forEach(function(h,i){if(h!=null&&q.low[i]!=null)out.push({h:+h,l:+q.low[i]})});s.day=out});
 }
+var lastLoad=0;
 function loadAll(){
+  lastLoad=Date.now();SY.forEach(function(s){if(s.yf&&s.src==='yf'&&s.src0==='hl')s.src='hl'});   // 하이퍼리퀴드 재시도
   return Promise.all(SY.map(function(s){return load5m(s).catch(function(){}).then(function(){return loadDay(s).catch(function(){})})})).then(function(){
     loaded=true;rebuild();renderCards();renderSrc();subHL();
   });
@@ -193,11 +196,11 @@ function wsBP(){
 }
 function subHL(){
   var coins=SY.filter(function(s){return s.src==='hl'}).map(function(s){return s.k}),key=coins.join(',');
-  if(key===hlSubs&&hlWs)return;hlSubs=key;if(hlWs){hlWs.onclose=null;try{hlWs.close()}catch(_){}hlWs=null}
+  if(key===hlSubs&&hlWs)return;hlSubs=key;if(hlWs){hlWs.onclose=null;clearInterval(hlWs._pg);try{hlWs.close()}catch(_){}hlWs=null}
   if(!coins.length)return;
   var map={};SY.forEach(function(s){if(s.src==='hl')map[s.k]=s.id});
   var w;try{w=new WebSocket('wss://api.hyperliquid.xyz/ws')}catch(e){setTimeout(function(){hlSubs='';subHL()},5000);return}
-  hlWs=w;var pg=setInterval(function(){if(w.readyState===1)w.send('{"method":"ping"}')},30000);
+  hlWs=w;var pg=w._pg=setInterval(function(){if(w.readyState===1)w.send('{"method":"ping"}')},30000);
   w.onopen=function(){coins.forEach(function(c){w.send(JSON.stringify({method:'subscribe',subscription:{type:'candle',coin:c,interval:'1m'}}))})};
   w.onmessage=function(e){var j;try{j=JSON.parse(e.data)}catch(_){return}if(j.channel!=='candle'||!j.data)return;var id=map[j.data.s];if(id)setLive(id,+j.data.c)};
   w.onclose=function(){clearInterval(pg);if(hlWs===w){hlWs=null;setTimeout(function(){hlSubs='';subHL()},3000)}};
@@ -287,16 +290,16 @@ MX.ser={};SY.forEach(function(s){MX.ser[s.id]=MX.chart.addLineSeries({color:s.co
 MX.ser.BP.createPriceLine({price:0,color:'#556178',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
 $('chips').innerHTML=SY.map(function(s){return '<span class="chip'+(MX.off[s.id]?' off':'')+'" data-id="'+s.id+'"><i style="background:'+s.col+'"></i><b>'+esc(s.name)+'</b><span class="v mu">-</span></span>'}).join('');
 document.querySelectorAll('.chip').forEach(function(c){c.onclick=function(){var id=c.getAttribute('data-id');MX.off[id]=!MX.off[id];sv('one-mx-off',MX.off);c.classList.toggle('off',!!MX.off[id]);MX.ser[id].applyOptions({visible:!MX.off[id]})}});
-function mxBuild(){
+function mxBuild(fit){
   var t1=bucket(nowS()),t0=t1-DAY,any=false;MX.wb=t1;
   SY.forEach(function(s){var b=valAt(s,t0),data=[];MX.base[s.id]=b;
     if(b>0)for(var t=t0;t<=t1;t+=STEP){var v=valAt(s,t);if(v>0)data.push({time:t+SH,value:(v/b-1)*100})}
     MX.ser[s.id].setData(data);if(data.length){any=true;MX.cur[s.id]=data[data.length-1].value}else delete MX.cur[s.id]});
   MX.msg.style.display=any?'none':'flex';if(!any)MX.msg.textContent='데이터를 불러오지 못했어요';
-  MX.chart.timeScale().fitContent();
+  if(fit)MX.chart.timeScale().fitContent();
 }
 function mxLive(){
-  var t1=bucket(nowS());if(t1!==MX.wb){mxBuild();return}
+  var t1=bucket(nowS());if(t1!==MX.wb){mxBuild(false);return}
   SY.forEach(function(s){var b=MX.base[s.id],p=curP(s);if(b>0&&p>0){var v=(p/b-1)*100;MX.cur[s.id]=v;MX.ser[s.id].update({time:t1+SH,value:v})}});
 }
 var blink={key:null,until:0,ids:[]};
@@ -391,9 +394,11 @@ var alReady=false;   // 첫 로딩 때 이미 벌어져 있던 차이는 소리 
 function alertFire(){if(!alReady||!alOn)return;siren();var b=$('alBtn');b.className='on fire';setTimeout(alPaint,5000)}
 
 /* ---------- 갱신 루프 ---------- */
-function rebuild(){mxBuild();GP.forEach(function(P){gBuild(P,true)});mxShow(false);alReady=true}
+var built=false;
+function rebuild(){var f=!built;built=true;mxBuild(f);GP.forEach(function(P){gBuild(P,f)});mxShow(false);alReady=true}
 function tick(){
-  if(document.hidden||!loaded)return;
+  if(!loaded)return;
+  if(document.hidden){if(alOn&&dirty){dirty=false;mxLive();GP.forEach(gLive);mxCheck()}return}   // 다른 탭을 보고 있어도 Alert ON이면 판정·사이렌 유지
   if(dirty){dirty=false;mxLive();GP.forEach(gLive);renderCards()}
   mxShow(MX.leg.innerHTML.indexOf('최대 차이')<0&&MX.hov);
 }
@@ -404,6 +409,7 @@ setInterval(function(){if(!document.hidden)renderCards()},5000);   // 깜빡임 
 setInterval(pollBP,10000);setInterval(pollYF,15000);
 setInterval(function(){if(!document.hidden)loadAll()},300000);
 window.addEventListener('resize',function(){renderCards()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-lastLoad>60000)loadAll()});   // 백그라운드에서 돌아오면 바로 갱신
 wsBP();loadAll().then(pollYF);
 })();
 </script>
