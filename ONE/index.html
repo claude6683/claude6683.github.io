@@ -406,7 +406,9 @@ MX.chart.subscribeCrosshairMove(function(p){
   SY.forEach(function(s){if(vals[s.id]==null)return;var on=best&&best.id===s.id;
     h+=' <span style="color:'+s.col+(on?';font-weight:700;text-decoration:underline':'')+'">'+esc(s.name)+'</span> <span class="'+cl(vals[s.id])+'">'+esc(pc(vals[s.id]))+'</span>'});
   if(best){MX.pick=best.id;   // 가장 가까운 선의 그 시각 %를 큰 워터마크로, 종목 이름은 왼쪽 범례 아래
-    MX.pw.textContent=pc(vals[best.id]);MX.pw.style.color=vals[best.id]>=0?UP:DN;
+    // 박스 = 그 시각의 최대 차이(아비트라지 4종목만, NASDAQ100·SPCX·CRCL 제외) — 평소와 같은 의미
+    var hx=null,hn=null;SY.forEach(function(s){var v=vals[s.id];if(s.ref||v==null)return;if(hx==null||v>hx)hx=v;if(hn==null||v<hn)hn=v});
+    if(hx!=null){var sp=hx-hn;MX.pw.textContent=pp(sp);MX.pw.style.color=sp>=BL?UP:'#cfd6e4'}
     h+='<div class="gtip" style="color:'+best.col+'">'+esc(best.name)+'</div>'}
   mxRows(function(id){return vals[id]});   // 그 시각의 ETH 기준 GAP
   MX.leg.innerHTML=h;alignPw();
