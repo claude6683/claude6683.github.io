@@ -46,6 +46,8 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 @media(max-width:560px){.pw{top:auto;bottom:34px;font-size:20px}.leg{max-width:calc(100% - 70px)}}
 /* 표 */
 .tbl{overflow:auto}
+#logBox{overflow-y:auto}
+#logBox thead th{position:sticky;top:0;background:var(--panel);z-index:1}
 table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 th,td{padding:5px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid #202837}
 th{color:var(--mu);font-weight:500;border-bottom:1px solid var(--line)}
@@ -90,13 +92,16 @@ details ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>홀딩 vs 아비트라지</h2><span class="mu sm">원금 8,000만원</span><span class="sp"></span><button id="umB">%</button><button class="rs" data-c="eq">초기화</button><button class="hb" data-t="eq">차트 숨기기</button></div>
-    <div class="cp" id="eq"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
+    <div class="gh"><h2>4종목 % · 매매 표시</h2><span class="mu sm" id="zeroL">시작 = 0%</span><span class="chips" id="chips"></span><span class="sp"></span><button class="rs" data-c="px">초기화</button><button class="hb" data-t="px">차트 숨기기</button></div>
+    <div class="cp" id="px"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>4종목 % · 매매 표시</h2><span class="mu sm" id="zeroL">시작 = 0%</span><span class="chips" id="chips"></span><span class="sp"></span><button class="rs" data-c="px">초기화</button><button class="hb" data-t="px">차트 숨기기</button></div>
-    <div class="cp" id="px"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
+    <div class="gh"><h2>매매 기록</h2><span class="mu sm" id="logN"></span></div>
+    <div class="tbl" id="logBox"><table>
+      <thead><tr><th>진입 (KST)</th><th class="l">동작</th><th>진입 갭</th><th>금액</th><th>정리 (KST)</th><th>정리 갭</th><th>이익</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table></div>
   </div>
 
   <div class="sec">
@@ -108,11 +113,8 @@ details ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>매매 기록</h2><span class="mu sm" id="logN"></span></div>
-    <div class="tbl"><table>
-      <thead><tr><th>진입 (KST)</th><th class="l">동작</th><th>진입 갭</th><th>금액</th><th>정리 (KST)</th><th>정리 갭</th><th>이익</th></tr></thead>
-      <tbody id="log"></tbody>
-    </table></div>
+    <div class="gh"><h2>홀딩 vs 아비트라지</h2><span class="mu sm">원금 8,000만원</span><span class="sp"></span><button id="umB">%</button><button class="rs" data-c="eq">초기화</button><button class="hb" data-t="eq">차트 숨기기</button></div>
+    <div class="cp" id="eq"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
   </div>
 
   <div class="sec">
@@ -320,8 +322,13 @@ function render(fit){
       '<td class="up">'+esc(pc(x.g))+' <small class="mu">(기준 '+x.th+'%)</small></td><td>'+esc(man(x.val))+'</td>'+
       '<td>'+(op?'<span class="tag open">진행 중</span>':esc(kst(x.exitT)))+'</td><td>'+(op?'<span class="mu">'+esc(pc(L.r[x.b]-L.r[x.o]))+'</span>':esc(pc(x.exitG)))+'</td>'+
       '<td class="'+cl(pnl)+'">'+esc(won(pnl,true))+(op?'<br><small class="mu">평가</small>':'')+'</td></tr>'}).join(''):'<tr><td colspan="7" class="mu" style="text-align:center">아직 조건에 맞는 매매가 없어요</td></tr>';
-  eqBuild(fit);pxBuild(fit);
+  logFit();eqBuild(fit);pxBuild(fit);
 }
+function logFit(){   // 매매 기록은 5건 높이만 보이고 나머지는 스크롤
+  var box=$('logBox'),rows=box.querySelectorAll('tbody tr');box.style.maxHeight='';if(rows.length<=5)return;
+  var h=box.querySelector('thead').getBoundingClientRect().height;for(var i=0;i<5;i++)h+=rows[i].getBoundingClientRect().height;box.style.maxHeight=Math.ceil(h)+2+'px';
+}
+window.addEventListener('resize',function(){if(R)logFit()});
 
 /* ---------- 불러오기·갱신 ---------- */
 var lastFeed=0,loadAt=0,busy=false,pend=false,gen=0;
