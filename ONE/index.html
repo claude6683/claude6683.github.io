@@ -28,6 +28,16 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 @keyframes blink{50%{opacity:.35}}
 .gh{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin:0 0 8px}
 .gh .sp{flex:1}
+/* Arbitrage 2 제목 줄 가운데: 진행 중 매매(1건=고정, 2건 이상=우→좌 흐름) */
+.gh .tk{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;line-height:20px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+.gh .tk:empty{display:none}.gh .tk:not(:empty)+.sp{display:none}
+.tk .one{display:block;text-align:center;overflow:hidden;text-overflow:ellipsis}
+.tk .tkt{display:inline-flex;will-change:transform;animation:tkmove var(--tkd,20s) linear infinite}
+.tk:hover .tkt{animation-play-state:paused}
+.tk .grp{display:inline-flex;flex:none}.tk .it{flex:none;margin-right:44px}
+@keyframes tkmove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(max-width:999px){.gh .tk{flex:1 1 100%;order:9}}
+@media(prefers-reduced-motion:reduce){.tk .tkt{animation:none}}
 .gsec{margin-top:14px}
 .sm{font-size:12px}
 @media(max-width:1000px){#upd{display:none}}
@@ -136,7 +146,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>Arbitrage 2</h2><span class="mu sm">10D % · 1시간봉</span><span class="chips" id="chips"></span><span class="sp"></span><button id="sigB" title="back 탭 규칙(BP 쌍 ±5%·나머지 ±2%)으로 계산한 갈아타기 신호 — 마감된 1시간봉 기준이라 back 탭(5분봉) 기록과 조금 다를 수 있음">신호</button><button class="rs" data-c="mx">초기화</button><button class="hb" data-t="mx">차트 숨기기</button></div>
+    <div class="gh"><h2>Arbitrage 2</h2><span class="mu sm">10D % · 1시간봉</span><span class="chips" id="chips"></span><div class="tk" id="tk" title="진행 중인 갈아타기 매매만 표시(마우스를 올리면 멈춤)"></div><span class="sp"></span><button id="sigB" title="back 탭 규칙(BP 쌍 ±5%·나머지 ±2%)으로 계산한 갈아타기 신호 — 마감된 1시간봉 기준이라 back 탭(5분봉) 기록과 조금 다를 수 있음">신호</button><button class="rs" data-c="mx">초기화</button><button class="hb" data-t="mx">차트 숨기기</button></div>
     <div class="cp" id="mx"><div class="host"></div><div class="leg"></div><div class="g3"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
   </div>
 
@@ -523,20 +533,45 @@ function mxBuild(fit){
 }
 function mxLive(){
   var n=nowS(),t1=n-n%3600;if(t1!==MX.wb){mxBuild(false);return}
+  try{tkLive()}catch(e){}
   MXS.forEach(function(s){var b=MX.base[s.id],p=curP(s);if(b>0&&p>0){var v=(p/b-1)*100;MX.cur[s.id]=v;MX.ser[s.id].update({time:t1+SH,value:v})}});
 }
 /* 갈아타기 신호 (back 탭과 같은 규칙, lib/arbsim.js) — 시작일은 back 탭에서 고른 기간 시작(없으면 12/5), 이 차트 데이터(약 11일)보다 이르면 데이터 시작부터 */
 var SIG=ld('one-sig');SIG=SIG==null?1:SIG;MX.sigTxt='';
 var SIG_IDS=['BP','BTC','ETH','SOL'];
+/* 진행 중 매매 띠 (제목 줄 가운데) — 신호 계산(ArbSim) 결과 중 정리 안 된 건만. 1건=고정, 2건 이상=우→좌 흐름 */
+MX.open=[];MX.sigBase=null;MX.tkKey='';
+function tkMan(v){return (v>0?'+':v<0?'−':'')+(Math.abs(v)/1e4).toFixed(1)+'만'}
+function tkVals(x){var b=BY[x.b],o=BY[x.o],B=MX.sigBase||{},pb=curP(b),po=curP(o),rb=B[x.b]>0&&pb>0?(pb/B[x.b]-1)*100:null,ro=B[x.o]>0&&po>0?(po/B[x.o]-1)*100:null;
+  return {g:rb!=null&&ro!=null?rb-ro:null,p:pb>0&&po>0?x.buyU*po-x.sellU*pb:null}}
+function tkItem(x,i){var v=tkVals(x);
+  return '<span class="it" data-i="'+i+'"><b class="dn">'+esc(x.b)+'</b> 50% 매도 → <b class="up">'+esc(x.o)+'</b> 매수 <span class="mu">'+esc(kst(x.t+SH))+'</span> · 갭 <span class="tg">'+(v.g==null?'-':esc(pc(v.g)))+'</span> <span class="mu">(진입 '+esc(pc(x.g))+' · 0%면 정리)</span> · 평가 <span class="tp '+(v.p>0?'up':v.p<0?'dn':'')+'">'+(v.p==null?'-':esc(tkMan(v.p)))+'</span></span>'}
+function tkLive(){var el=$('tk');if(!el||!MX.open.length)return;
+  MX.open.forEach(function(x,i){var v=tkVals(x);el.querySelectorAll('.it[data-i="'+i+'"]').forEach(function(it){
+    var g=it.querySelector('.tg'),p=it.querySelector('.tp');if(g)g.textContent=v.g==null?'-':pc(v.g);
+    if(p){p.textContent=v.p==null?'-':tkMan(v.p);p.className='tp '+(v.p>0?'up':v.p<0?'dn':'')}})})}
+function tkRender(){var el=$('tk');if(!el)return;var L=MX.open||[];
+  var key=L.map(function(x){return x.b+'>'+x.o+'@'+x.t}).join('|')+'#'+el.clientWidth;
+  if(key===MX.tkKey&&el.firstChild){tkLive();return}
+  MX.tkKey=key;
+  if(!L.length){el.innerHTML='';return}
+  if(L.length===1){el.innerHTML='<div class="one">'+tkItem(L[0],0)+'</div>';el.querySelector('.it').style.margin='0';return}
+  var grp='<span class="grp">'+L.map(tkItem).join('')+'</span>';
+  el.innerHTML='<span class="tkt">'+grp+'</span>';
+  var cw=el.clientWidth,gw=el.querySelector('.grp').getBoundingClientRect().width||1,n=Math.max(1,Math.ceil(cw/gw)),h='';
+  for(var k=0;k<n*2;k++)h+=grp;   // 한 바퀴(절반)가 보이는 폭 이상이어야 끊김 없이 이어짐
+  var t=el.querySelector('.tkt');t.innerHTML=h;t.style.setProperty('--tkd',Math.max(12,Math.round(gw*n/45))+'s')}
+var tkRz=0;window.addEventListener('resize',function(){clearTimeout(tkRz);tkRz=setTimeout(function(){try{tkRender()}catch(e){}},250)});
 function sigBuild(t0w,t1){
-  if(!window.ArbSim||!SIG){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';return}
+  if(!window.ArbSim||!SIG){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';MX.open=[];tkRender();return}
   var r=ld('back-range'),f=r&&r.q!=='1203'&&/^\d{4}-\d\d-\d\d$/.test(r.f||'')?r.f:'2026-12-05',want=Date.parse(f+'T00:00:00Z')/1000-SH;
   var hs=Math.max.apply(null,SIG_IDS.map(function(id){return BY[id].ht[0]||1e15}))+3600,T0=Math.max(want,hs);T0-=T0%3600;
   var base={},ok=true;SIG_IDS.forEach(function(id){base[id]=valH(BY[id],T0-3600);if(!(base[id]>0))ok=false});   // 시작 시각 직전 종가 = 0%
-  if(!ok||T0>=t1){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';return}
+  if(!ok||T0>=t1){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';MX.open=[];tkRender();return}
   var grid=[];for(var t=T0;t<t1;t+=3600)grid.push(t);   // 진행 중인 시간봉은 빼고 마감된 봉으로만 판단(실시간 흔들림으로 생겼다 사라지는 신호 방지)
   var R=ArbSim.run({ids:SIG_IDS,grid:grid,base:base,px:function(id,t,last){var s=BY[id];return last&&curP(s)>0?curP(s):valH(s,t)}});
-  if(!R)return;var mk=ArbSim.markers(R,SH,UP,DN);
+  if(!R){MX.open=[];tkRender();return}var mk=ArbSim.markers(R,SH,UP,DN);
+  MX.sigBase=base;MX.open=R.trades.filter(function(x){return x.exitT==null});tkRender();
   SIG_IDS.forEach(function(id){MX.ser[id].setMarkers(mk[id].filter(function(m){return m.time>=t0w+SH}))});
   var d=new Date((T0+SH)*1000).toISOString();MX.sigTxt='신호 기준 '+d.slice(5,10).replace('-','/')+' '+d.slice(11,16)+(T0>want?'(데이터 시작)':'');
 }
