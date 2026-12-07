@@ -91,7 +91,7 @@
     d.innerHTML = '<div class="ht" style="color:' + s.col + '">' + esc(s.id) + '</div><div class="hv"><b>-</b><i>Unit</i><u></u></div>';
     d.title = 'back 탭 매매 기록 기준 보유량 (끌어서 순서 변경)'; slot.appendChild(d);
   });
-  (function applySaved() { var o = ld(KEY); if (!o || !o.length) return; o.forEach(function (id) { var e = slot.querySelector('.hdc[data-id="' + id + '"]'); if (e) slot.appendChild(e); }); SY.forEach(function (s) { var e = slot.querySelector('.hdc[data-id="' + s.id + '"]'); if (e && o.indexOf(s.id) < 0) slot.appendChild(e); }); })();
+  (function applySaved() { var o = ld(KEY); if (!Array.isArray(o) || !o.length) return; o = o.filter(function (id) { return BY[id]; }); o.forEach(function (id) { var e = slot.querySelector('.hdc[data-id="' + id + '"]'); if (e) slot.appendChild(e); }); SY.forEach(function (s) { var e = slot.querySelector('.hdc[data-id="' + s.id + '"]'); if (e && o.indexOf(s.id) < 0) slot.appendChild(e); }); })();
   function fmt(v) { return String(+v.toFixed(2)); }
   function paint() {
     SY.forEach(function (s) {
@@ -141,8 +141,9 @@
 
   /* ---------- 데이터: 처음 전체, 이후 2분마다 끝부분만 다시 받기 / 화면은 5초마다 다시 계산 ---------- */
   var busy = false;
+  var lastLoad = 0;
   function loadAll(tail) {
-    if (busy) return; busy = true; setRange();
+    if (busy || Date.now() - lastLoad < 20000) return; lastLoad = Date.now(); busy = true; setRange();
     var jobs = SY.map(function (s) { var from = tail && s.t.length ? Math.max(T0, s.t[s.t.length - 1] - 3 * ST) : T0; return loadK(s, from, !!(tail && s.t.length)).catch(function () { }); });
     Promise.all(jobs).then(function () { busy = false; try { calc(); paint(); } catch (e) { } }, function () { busy = false; });
   }
