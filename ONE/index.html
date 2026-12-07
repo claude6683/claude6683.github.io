@@ -202,6 +202,7 @@ var SY=[
   {id:'SOL', name:'SOL',tk:'SOL',      src:'bp',k:'SOL_USDC',  dec:2,col:'#2fd3c6'},
   {id:'BP',  name:'BPUSD',tk:'BP',    src:'bp',k:'BP_USDC',   dec:4,col:'#f2b84b'}
 ];
+var MXS=SY.filter(function(s){return !s.ref});   // Arbitrage 2 차트에 그리는 종목(NASDAQ100·BTC/KRW·ETH/KRW 제외, 카드엔 표시)
 var BY={};SY.forEach(function(s){BY[s.id]=s;s.src0=s.src;s.ht=[];s.hc=[];s.t=[];s.c=[];s.day=[];s.p=null;s.pAt=0});
 var GAPS=[
   {b:'BP', o:['BTC','ETH','SOL']},
@@ -449,10 +450,10 @@ MX.chart=mkChart(MX.host);MX.chart.priceScale('right').applyOptions({scaleMargin
 fitObs(MX.host,MX.chart);MX.off=ld('one-mx-off')||{};MX.cur={};MX.base={};MX.wb=0;MX.pick=null;
 function lastTk(v){for(var i=0;i<SY.length;i++){var id=SY[i].id,c=MX.cur&&MX.cur[id];if(c!=null&&!MX.off[id]&&Math.abs(c-v)<1e-9)return SY[i].tk}return ''}   // 오른쪽 끝 %라벨 옆 티커
 MX.zero=MX.chart.addLineSeries({color:'rgba(0,0,0,0)',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'custom',minMove:0.01,formatter:function(v){var k=lastTk(v);return pc(v)+(k?'  '+k:'')}}});   // 이 차트의 모든 축 라벨 형식: 각 선의 마지막 값 라벨에만 티커를 붙임
-MX.ser={};SY.forEach(function(s){MX.ser[s.id]=MX.chart.addLineSeries({color:s.col,lineWidth:s.id==='BP'?2.5:1.6,priceLineVisible:false,lastValueVisible:true,visible:!MX.off[s.id],
+MX.ser={};MXS.forEach(function(s){MX.ser[s.id]=MX.chart.addLineSeries({color:s.col,lineWidth:s.id==='BP'?2.5:1.6,priceLineVisible:false,lastValueVisible:true,visible:!MX.off[s.id],
   priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pc(v)}}})});
 MX.zero.createPriceLine({price:0,color:'#556178',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
-$('chips').innerHTML=SY.map(function(s){return '<span class="chip'+(MX.off[s.id]?' off':'')+'" data-id="'+s.id+'"><i style="background:'+s.col+'"></i><b>'+esc(s.name)+'</b>'+'<span class="v mu">-</span></span>'}).join('');
+$('chips').innerHTML=MXS.map(function(s){return '<span class="chip'+(MX.off[s.id]?' off':'')+'" data-id="'+s.id+'"><i style="background:'+s.col+'"></i><b>'+esc(s.name)+'</b>'+'<span class="v mu">-</span></span>'}).join('');
 document.querySelectorAll('.chip').forEach(function(c){c.onclick=function(){var id=c.getAttribute('data-id');if(blinkOn(id)){blinkStop();return}MX.off[id]=!MX.off[id];sv('one-mx-off',MX.off);c.classList.toggle('off',!!MX.off[id]);MX.ser[id].applyOptions({visible:!MX.off[id]})}});
 function mxBuild(fit){
   var n=nowS(),t1=n-n%3600,t0=t1-10*DAY,any=false,zd=[];MX.wb=t1;
@@ -461,7 +462,7 @@ function mxBuild(fit){
   var plotW=Math.max(120,(MX.host.clientWidth||600)-90),R=Math.min(200,plotW*0.38),N=Math.ceil(240*R/Math.max(80,plotW-R));
   for(var k=1;k<=N;k++)zd.push({time:t1+k*3600+SH});   // 값 없는 점(whitespace)
   MX.zero.setData(zd);
-  SY.forEach(function(s){var b=valH(s,t0),data=[];MX.base[s.id]=b;
+  MXS.forEach(function(s){var b=valH(s,t0),data=[];MX.base[s.id]=b;
     if(b>0)for(var t=t0;t<=t1;t+=3600){var v=t===t1&&curP(s)>0?curP(s):valH(s,t);if(v>0)data.push({time:t+SH,value:(v/b-1)*100})}
     MX.ser[s.id].setData(data);if(data.length){any=true;MX.cur[s.id]=data[data.length-1].value}else delete MX.cur[s.id]});
   MX.msg.style.display=any?'none':'flex';if(!any)MX.msg.textContent='데이터를 불러오지 못했어요';
@@ -470,7 +471,7 @@ function mxBuild(fit){
 }
 function mxLive(){
   var n=nowS(),t1=n-n%3600;if(t1!==MX.wb){mxBuild(false);return}
-  SY.forEach(function(s){var b=MX.base[s.id],p=curP(s);if(b>0&&p>0){var v=(p/b-1)*100;MX.cur[s.id]=v;MX.ser[s.id].update({time:t1+SH,value:v})}});
+  MXS.forEach(function(s){var b=MX.base[s.id],p=curP(s);if(b>0&&p>0){var v=(p/b-1)*100;MX.cur[s.id]=v;MX.ser[s.id].update({time:t1+SH,value:v})}});
 }
 /* 갈아타기 신호 (back 탭과 같은 규칙, lib/arbsim.js) — 시작일은 back 탭에서 고른 기간 시작(없으면 12/5), 이 차트 데이터(약 11일)보다 이르면 데이터 시작부터 */
 var SIG=ld('one-sig');SIG=SIG==null?1:SIG;MX.sigTxt='';
@@ -520,14 +521,14 @@ function mxShow(hov){
 MX.chart.subscribeCrosshairMove(function(p){
   if(!p||!p.time||!p.seriesData||!p.seriesData.size||!p.point){MX.pick=null;mxShow(false);return}
   var best=null,bd=1e9,vals={};
-  SY.forEach(function(s){var d=p.seriesData.get(MX.ser[s.id]);if(!d||d.value==null||MX.off[s.id])return;vals[s.id]=d.value;
+  MXS.forEach(function(s){var d=p.seriesData.get(MX.ser[s.id]);if(!d||d.value==null||MX.off[s.id])return;vals[s.id]=d.value;
     var y=MX.ser[s.id].priceToCoordinate(d.value);if(y==null)return;var dist=Math.abs(y-p.point.y);if(dist<bd){bd=dist;best=s}});
   var h='<span class="mu">'+esc(kst(p.time))+'</span>';
-  SY.forEach(function(s){if(vals[s.id]==null)return;var on=best&&best.id===s.id;
+  MXS.forEach(function(s){if(vals[s.id]==null)return;var on=best&&best.id===s.id;
     h+=' <span style="color:'+s.col+(on?';font-weight:700;text-decoration:underline':'')+'">'+esc(s.name)+'</span> <span class="'+cl(vals[s.id])+'">'+esc(pc(vals[s.id]))+'</span>'});
   if(best){MX.pick=best.id;   // 가장 가까운 선의 그 시각 %를 큰 워터마크로, 종목 이름은 왼쪽 범례 아래
     // 박스 = 그 시각의 최대 차이(아비트라지 4종목만, NASDAQ100·BTC/KRW·ETH/KRW 제외) — 평소와 같은 의미
-    var hx=null,hn=null;SY.forEach(function(s){var v=vals[s.id];if(s.ref||v==null)return;if(hx==null||v>hx)hx=v;if(hn==null||v<hn)hn=v});
+    var hx=null,hn=null;MXS.forEach(function(s){var v=vals[s.id];if(s.ref||v==null)return;if(hx==null||v>hx)hx=v;if(hn==null||v<hn)hn=v});
     if(hx!=null){var sp=hx-hn;MX.pw.textContent=pp(sp);MX.pw.style.color=sp>=BL?UP:'#cfd6e4'}
     h+='<div class="gtip" style="color:'+best.col+'">'+esc(best.name)+'</div>'}
   mxRows(function(id){return vals[id]});   // 그 시각의 ETH 기준 GAP
