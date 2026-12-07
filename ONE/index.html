@@ -275,7 +275,7 @@ function load5m(s){
 }
 function loadDay(s){
   var end=Date.now(),start=end-12*DAY*1000;
-  if(s.src==='up')return upPages('days',s.k,12).then(function(j){s.day=j.map(function(x){return {h:+x.high_price,l:+x.low_price}}).filter(function(x){return x.h>0})});
+  if(s.src==='up')return upPages('days',s.k,12).then(function(j){s.day=j.slice().reverse().map(function(x){return {h:+x.high_price,l:+x.low_price}}).filter(function(x){return x.h>0})});
   if(s.src==='bp')return getJ(API+'/klines?symbol='+s.k+'&interval=1d&startTime='+Math.floor(start/1000)).then(function(j){
     s.day=j.map(function(x){return {h:+x.high,l:+x.low}}).filter(function(x){return x.h>0})});
   if(s.src==='hl')return hlPost({type:'candleSnapshot',req:{coin:s.k,interval:'1d',startTime:start,endTime:end}}).then(function(j){
