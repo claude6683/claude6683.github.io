@@ -67,7 +67,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .rz:hover{color:var(--gold)}
 .hid{display:none!important}
 .pk{display:inline-flex;flex-wrap:wrap;gap:4px}
-@media(max-width:560px){.pw{top:auto;bottom:34px;right:64px;font-size:20px}.leg{max-width:calc(100% - 70px)}}
+@media(max-width:560px){.pw{top:auto;bottom:34px;font-size:20px}.leg{max-width:calc(100% - 70px)}}
 .gtip{font-size:15px;font-weight:700;margin-top:2px}
 .card{cursor:default}.card.blink,.chip.blink{cursor:pointer}
 .note{color:var(--mu);font-size:12px;line-height:1.6}
@@ -372,8 +372,10 @@ function mxShow(hov){
   var r=mxCheck();
   document.querySelectorAll('.chip').forEach(function(c){var id=c.getAttribute('data-id'),v=MX.cur[id],e=c.querySelector('.v');
     e.className='v '+cl(v);e.textContent=v==null?'-':pc(v);c.classList.toggle('blink',blinkOn(id))});
-  if(r){MX.pw.innerHTML=esc(pp(r.spread))+'<div style="font-size:50%">'+esc(BY[r.mx].name+' − '+BY[r.mn].name)+'</div>';MX.pw.style.color=r.spread>=TH?UP:'#cfd6e4'}
-  if(!hov)MX.leg.innerHTML='<b>최대 차이</b> <span class="mu">기준 = 10일 전 · ±'+TH+'%p 이상이면 두 종목 1분 깜빡임(누르면 멈춤)</span>';
+  if(r){MX.pw.textContent=pp(r.spread);MX.pw.style.color=r.spread>=TH?UP:'#cfd6e4'}
+  if(!hov)MX.leg.innerHTML='<b>최대 차이</b> <span class="mu">기준 = 10일 전 · ±'+TH+'%p 이상이면 두 종목 1분 깜빡임(누르면 멈춤)</span>'+
+    (r?'<div class="gtip" style="color:'+(r.spread>=TH?UP:'#cfd6e4')+'">'+esc(BY[r.mx].name+' − '+BY[r.mn].name)+'</div>':'');   // 두 종목 이름은 왼쪽(범례 아래)
+  alignPw();
 }
 MX.chart.subscribeCrosshairMove(function(p){
   if(!p||!p.time||!p.seriesData||!p.seriesData.size){mxShow(false);return}
@@ -453,6 +455,9 @@ function alertFire(){if(!alReady||!alOn)return;siren();var b=$('alBtn');b.classN
 /* ---------- 갱신 루프 ---------- */
 var built=false;
 function rebuild(){var f=!built;built=true;mxBuild(f);GP.forEach(function(P){gBuild(P,f)});mxShow(false);alReady=true}
+function alignPw(){   // 큰 숫자 오른쪽 끝을 차트 끝선(가격 눈금 왼쪽 경계)에 맞춤
+  [[MX.chart,MX.pw]].concat(GP.map(function(P){return [P.chart,P.pw]})).forEach(function(x){try{var w=x[0].priceScale('right').width();if(w>0)x[1].style.right=(w+6)+'px'}catch(_){}});
+}
 function tick(){
   if(!loaded)return;
   if(document.hidden){if(alOn&&dirty){dirty=false;mxLive();GP.forEach(gLive);mxCheck()}return}   // 다른 탭을 보고 있어도 Alert ON이면 판정·사이렌 유지
