@@ -180,7 +180,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   </div>
   </div>
 
-  <p class="note" style="margin-top:14px">데이터: Backpack(BPUSD·BTC·ETH·SOL), Hyperliquid(NASDAQ100=XYZ100·SPCX·CRCL, 안 되면 Yahoo). 호가 물량: Backpack BP_USDC 호가 5초 간격(Worker 중계). 시간은 KST. 투자 조언 아님.</p>
+  <p class="note" style="margin-top:14px">데이터: Backpack(BPUSD·BTC·ETH·SOL), Upbit(BTC/KRW·ETH/KRW 원화), Hyperliquid(NASDAQ100=XYZ100, 안 되면 Yahoo). 호가 물량: Backpack BP_USDC 호가 5초 간격(Worker 중계). 시간은 KST. 투자 조언 아님.</p>
 </div>
 
 <script src="../lib/lw.js"></script>
@@ -194,19 +194,19 @@ var API='https://api.backpack.exchange/api/v1',HL='https://api.hyperliquid.xyz/i
 var TH=5;   // Arbitrage 3 GAP 기준선 ±5%p
 var BL=10;  // Arbitrage 2 깜빡임·알림 기준 10%p (2026-12-07 8→10)
 var SY=[
-  {id:'BP',  name:'BPUSD',tk:'BP',    src:'bp',k:'BP_USDC',   dec:4,col:'#f2b84b'},
+  {id:'NDX', name:'NASDAQ100',tk:'NDX',ref:1,src:'hl',k:'xyz:XYZ100',yf:'^NDX',dec:0,col:'#e8ecf3'},
+  {id:'UBTC',name:'BTC/KRW',tk:'BTC/KRW',ref:1,src:'up',k:'KRW-BTC',dec:0,col:'#ff5fa2'},
   {id:'BTC', name:'BTC',tk:'BTC',      src:'bp',k:'BTC_USDC',  dec:0,col:'#ff8a3d'},
+  {id:'UETH',name:'ETH/KRW',tk:'ETH/KRW',ref:1,src:'up',k:'KRW-ETH',dec:0,col:'#6fdc6f'},
   {id:'ETH', name:'ETH',tk:'ETH',      src:'bp',k:'ETH_USDC',  dec:0,col:'#a08bff'},
   {id:'SOL', name:'SOL',tk:'SOL',      src:'bp',k:'SOL_USDC',  dec:2,col:'#2fd3c6'},
-  {id:'NDX', name:'NASDAQ100',tk:'NDX',ref:1,src:'hl',k:'xyz:XYZ100',yf:'^NDX',dec:0,col:'#e8ecf3'},
-  {id:'SPCX',name:'SPCX',tk:'SPCX',ref:1,     src:'hl',k:'xyz:SPCX',  yf:'SPCX',dec:2,col:'#ff6fb1'},
-  {id:'CRCL',name:'CRCL',tk:'CRCL',ref:1,     src:'hl',k:'xyz:CRCL',  yf:'CRCL',dec:2,col:'#6fdc6f'}
+  {id:'BP',  name:'BPUSD',tk:'BP',    src:'bp',k:'BP_USDC',   dec:4,col:'#f2b84b'}
 ];
 var BY={};SY.forEach(function(s){BY[s.id]=s;s.src0=s.src;s.ht=[];s.hc=[];s.t=[];s.c=[];s.day=[];s.p=null;s.pAt=0});
 var GAPS=[
-  {b:'BP', o:['BTC','ETH','SOL','SPCX','CRCL']},
-  {b:'BTC',o:['BP','ETH','SOL','SPCX','CRCL']},
-  {b:'ETH',o:['BP','BTC','SOL','SPCX','CRCL']}
+  {b:'BP', o:['BTC','ETH','SOL']},
+  {b:'BTC',o:['BP','ETH','SOL']},
+  {b:'ETH',o:['BP','BTC','SOL']}
 ];
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -252,8 +252,18 @@ function hl10(s){
 }
 
 /* ---------- 불러오기 ---------- */
+function upPages(path,market,total){   // 업비트 캔들(최신→과거) 페이지 이어받기, 한 번에 최대 200개
+  var out=[];
+  function step(to){var n=Math.min(200,total-out.length);
+    return getJ('https://api.upbit.com/v1/candles/'+path+'?market='+market+'&count='+n+(to?'&to='+encodeURIComponent(to):'')).then(function(j){
+      if(!Array.isArray(j)||!j.length)return out;out=out.concat(j);
+      if(out.length>=total||j.length<n)return out;return step(j[j.length-1].candle_date_time_utc+'Z')})}
+  return step('');
+}
+function upT(x){return Math.floor(Date.parse(x.candle_date_time_utc+'Z')/1000)}
 function load5m(s){
   var end=Date.now(),start=end-(3*DAY+1200)*1000;
+  if(s.src==='up')return upPages('minutes/5',s.k,870).then(function(j){if(!j.length)throw new Error('empty');setBars(s,j.map(function(x){return [upT(x),+x.trade_price]}))});
   if(s.src==='bp')return getJ(API+'/klines?symbol='+s.k+'&interval=5m&startTime='+Math.floor(start/1000)).then(function(j){
     setBars(s,j.map(function(x){return [Math.floor(Date.parse(String(x.start).replace(' ','T')+'Z')/1000),+x.close]}))});
   if(s.src==='hl')return hlPost({type:'candleSnapshot',req:{coin:s.k,interval:'5m',startTime:start,endTime:end}}).then(function(j){
@@ -265,6 +275,7 @@ function load5m(s){
 }
 function loadDay(s){
   var end=Date.now(),start=end-12*DAY*1000;
+  if(s.src==='up')return upPages('days',s.k,12).then(function(j){s.day=j.map(function(x){return {h:+x.high_price,l:+x.low_price}}).filter(function(x){return x.h>0})});
   if(s.src==='bp')return getJ(API+'/klines?symbol='+s.k+'&interval=1d&startTime='+Math.floor(start/1000)).then(function(j){
     s.day=j.map(function(x){return {h:+x.high,l:+x.low}}).filter(function(x){return x.h>0})});
   if(s.src==='hl')return hlPost({type:'candleSnapshot',req:{coin:s.k,interval:'1d',startTime:start,endTime:end}}).then(function(j){
@@ -276,6 +287,7 @@ function setH(s,arr){arr=arr.filter(function(x){return isFinite(x[0])&&x[1]>0}).
   arr.forEach(function(x){var b=x[0]-x[0]%3600;if(t.length&&t[t.length-1]===b)c[c.length-1]=x[1];else{t.push(b);c.push(x[1])}});s.ht=t;s.hc=c}
 function load1h(s){   // Arbitrage 2: 10일 1시간봉
   var end=Date.now(),start=end-(11*DAY)*1000;
+  if(s.src==='up')return upPages('minutes/60',s.k,270).then(function(j){setH(s,j.map(function(x){return [upT(x),+x.trade_price]}))});
   if(s.src==='bp')return getJ(API+'/klines?symbol='+s.k+'&interval=1h&startTime='+Math.floor(start/1000)).then(function(j){
     setH(s,j.map(function(x){return [Math.floor(Date.parse(String(x.start).replace(' ','T')+'Z')/1000),+x.close]}))});
   if(s.src==='hl')return hlPost({type:'candleSnapshot',req:{coin:s.k,interval:'1h',startTime:start,endTime:end}}).then(function(j){
@@ -299,6 +311,20 @@ function wsBP(){
   w.onopen=function(){w.send(JSON.stringify({method:'SUBSCRIBE',params:Object.keys(map).map(function(k){return 'ticker.'+k})}))};
   w.onmessage=function(e){var m;try{m=JSON.parse(e.data).data}catch(_){return}if(m&&map[m.s]&&+m.c>0){bpAt=Date.now();setLive(map[m.s],+m.c)}};
   w.onclose=function(){setTimeout(wsBP,3000)};w.onerror=function(){try{w.close()}catch(_){}};
+}
+var upAt=0,upRetry=3000;
+function wsUp(){   // 업비트 BTC/ETH 원화 실시간
+  var map={};SY.forEach(function(s){if(s.src==='up')map[s.k]=s.id});var codes=Object.keys(map);if(!codes.length)return;
+  var w;try{w=new WebSocket('wss://api.upbit.com/websocket/v1')}catch(e){setTimeout(wsUp,upRetry);upRetry=Math.min(upRetry*2,60000);return}
+  w.binaryType='arraybuffer';
+  w.onopen=function(){w.send(JSON.stringify([{ticket:'one-up'},{type:'ticker',codes:codes}]))};
+  w.onmessage=function(e){var m;try{m=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.data))}catch(_){return}
+    if(m&&map[m.code]&&+m.trade_price>0){upRetry=3000;upAt=Date.now();setLive(map[m.code],+m.trade_price)}};
+  w.onclose=function(){setTimeout(wsUp,upRetry);upRetry=Math.min(upRetry*2,60000)};w.onerror=function(){try{w.close()}catch(_){}};
+}
+function pollUp(){
+  if(document.hidden||Date.now()-upAt<20000)return;
+  SY.forEach(function(s){if(s.src==='up')getJ('https://api.upbit.com/v1/candles/minutes/1?market='+s.k+'&count=1').then(function(j){if(j&&j[0]&&+j[0].trade_price>0)setLive(s.id,+j[0].trade_price)}).catch(function(){})});
 }
 function subHL(){
   var coins=SY.filter(function(s){return s.src==='hl'}).map(function(s){return s.k}),key=coins.join(',');
@@ -362,7 +388,7 @@ function setHidden(id,hid){
 
 /* ---------- Arbitrage 1: LIVE 카드 7칸 ---------- */
 $('cards').innerHTML=SY.map(function(s){return '<div class="card" data-id="'+s.id+'"><div class="ct"><b>'+esc(s.name)+'</b><span class="src"></span></div><div class="r1"><b class="mu">-</b><i></i></div><div class="r2"><span>고 <b>-</b></span><span>저 <b>-</b></span></div><canvas></canvas></div>'}).join('');
-var SRCN={bp:'Backpack',hl:'Hyperliquid',yf:'Yahoo'};
+var SRCN={bp:'Backpack',hl:'Hyperliquid',yf:'Yahoo',up:'Upbit'};
 function spark(cv,s,d){
   var w=cv.clientWidth,h=cv.clientHeight,r=window.devicePixelRatio||1;if(!w||!h)return;
   if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
@@ -467,7 +493,7 @@ var blink={key:null,until:0,ids:[]};
 function blinkStop(){blink.until=0;document.querySelectorAll('.blink').forEach(function(e){e.classList.remove('blink')})}   // 누르면 멈춤(같은 쌍은 다시 벌어질 때까지 재알림 없음)
 function blinkOn(id){return Date.now()<blink.until&&blink.ids.indexOf(id)>=0}
 function mxCheck(){
-  var ids=Object.keys(MX.cur).filter(function(i){return !BY[i].ref});if(ids.length<2)return null;   // NASDAQ100·SPCX·CRCL은 참고용(ref) → 최대 차이·깜빡임 계산에서 제외
+  var ids=Object.keys(MX.cur).filter(function(i){return !BY[i].ref});if(ids.length<2)return null;   // NASDAQ100·BTC/KRW·ETH/KRW는 참고용(ref) → 최대 차이·깜빡임 계산에서 제외
   var mx=ids[0],mn=ids[0];ids.forEach(function(i){if(MX.cur[i]>MX.cur[mx])mx=i;if(MX.cur[i]<MX.cur[mn])mn=i});
   var spread=MX.cur[mx]-MX.cur[mn];
   if(spread>=BL){var key=mx+'|'+mn;if(key!==blink.key){blink={key:key,until:Date.now()+60000,ids:[mx,mn]};alertFire()}}
@@ -500,7 +526,7 @@ MX.chart.subscribeCrosshairMove(function(p){
   SY.forEach(function(s){if(vals[s.id]==null)return;var on=best&&best.id===s.id;
     h+=' <span style="color:'+s.col+(on?';font-weight:700;text-decoration:underline':'')+'">'+esc(s.name)+'</span> <span class="'+cl(vals[s.id])+'">'+esc(pc(vals[s.id]))+'</span>'});
   if(best){MX.pick=best.id;   // 가장 가까운 선의 그 시각 %를 큰 워터마크로, 종목 이름은 왼쪽 범례 아래
-    // 박스 = 그 시각의 최대 차이(아비트라지 4종목만, NASDAQ100·SPCX·CRCL 제외) — 평소와 같은 의미
+    // 박스 = 그 시각의 최대 차이(아비트라지 4종목만, NASDAQ100·BTC/KRW·ETH/KRW 제외) — 평소와 같은 의미
     var hx=null,hn=null;SY.forEach(function(s){var v=vals[s.id];if(s.ref||v==null)return;if(hx==null||v>hx)hx=v;if(hn==null||v<hn)hn=v});
     if(hx!=null){var sp=hx-hn;MX.pw.textContent=pp(sp);MX.pw.style.color=sp>=BL?UP:'#cfd6e4'}
     h+='<div class="gtip" style="color:'+best.col+'">'+esc(best.name)+'</div>'}
@@ -608,11 +634,11 @@ MX.root.addEventListener('pointerleave',function(){MX.hov=false});MX.root.addEve
 GP.forEach(function(P){P.root.addEventListener('pointerenter',function(){P.hov=true});P.root.addEventListener('pointerleave',function(){P.hov=false;gShow(P,P.pts[P.pts.length-1])})});
 setInterval(tick,1000);
 setInterval(function(){if(!document.hidden)renderCards()},5000);   // 깜빡임 종료·카드 크기 변화 반영
-setInterval(pollBP,10000);setInterval(pollYF,15000);
+setInterval(pollBP,10000);setInterval(pollUp,15000);setInterval(pollYF,15000);
 setInterval(function(){if(!document.hidden)loadAll()},300000);
 window.addEventListener('resize',function(){renderCards()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-lastLoad>60000)loadAll()});   // 백그라운드에서 돌아오면 바로 갱신
-wsBP();loadAll().then(pollYF);
+wsBP();wsUp();loadAll().then(pollYF);
 })();
 </script>
 <script src="sound.js"></script>
