@@ -117,8 +117,8 @@ var SY=[
   {id:'ETH', name:'ETH',tk:'ETH',      src:'bp',k:'ETH_USDC',  dec:2,col:'#a08bff'},
   {id:'SOL', name:'SOL',tk:'SOL',      src:'bp',k:'SOL_USDC',  dec:2,col:'#2fd3c6'},
   {id:'NDX', name:'NASDAQ100',tk:'NDX',ref:1,src:'hl',k:'xyz:XYZ100',yf:'^NDX',dec:2,col:'#e8ecf3'},
-  {id:'SPCX',name:'SPCX',tk:'SPCX',     src:'hl',k:'xyz:SPCX',  yf:'SPCX',dec:2,col:'#ff6fb1'},
-  {id:'CRCL',name:'CRCL',tk:'CRCL',     src:'hl',k:'xyz:CRCL',  yf:'CRCL',dec:2,col:'#6fdc6f'}
+  {id:'SPCX',name:'SPCX',tk:'SPCX',ref:1,     src:'hl',k:'xyz:SPCX',  yf:'SPCX',dec:2,col:'#ff6fb1'},
+  {id:'CRCL',name:'CRCL',tk:'CRCL',ref:1,     src:'hl',k:'xyz:CRCL',  yf:'CRCL',dec:2,col:'#6fdc6f'}
 ];
 var BY={};SY.forEach(function(s){BY[s.id]=s;s.src0=s.src;s.ht=[];s.hc=[];s.t=[];s.c=[];s.day=[];s.p=null;s.pAt=0});
 var GAPS=[
@@ -342,7 +342,7 @@ MX.zero=MX.chart.addLineSeries({color:'rgba(0,0,0,0)',lineWidth:1,priceLineVisib
 MX.ser={};SY.forEach(function(s){MX.ser[s.id]=MX.chart.addLineSeries({color:s.col,lineWidth:s.id==='BP'?2.5:1.6,priceLineVisible:false,lastValueVisible:true,visible:!MX.off[s.id],
   priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pc(v)}}})});
 MX.zero.createPriceLine({price:0,color:'#556178',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
-$('chips').innerHTML=SY.map(function(s){return '<span class="chip'+(MX.off[s.id]?' off':'')+'" data-id="'+s.id+'"><i style="background:'+s.col+'"></i><b>'+esc(s.name)+'</b>'+(s.ref?'<small class="mu">참고</small>':'')+'<span class="v mu">-</span></span>'}).join('');
+$('chips').innerHTML=SY.map(function(s){return '<span class="chip'+(MX.off[s.id]?' off':'')+'" data-id="'+s.id+'"><i style="background:'+s.col+'"></i><b>'+esc(s.name)+'</b>'+'<span class="v mu">-</span></span>'}).join('');
 document.querySelectorAll('.chip').forEach(function(c){c.onclick=function(){var id=c.getAttribute('data-id');if(blinkOn(id)){blinkStop();return}MX.off[id]=!MX.off[id];sv('one-mx-off',MX.off);c.classList.toggle('off',!!MX.off[id]);MX.ser[id].applyOptions({visible:!MX.off[id]})}});
 function mxBuild(fit){
   var n=nowS(),t1=n-n%3600,t0=t1-10*DAY,any=false,zd=[];MX.wb=t1;
@@ -361,7 +361,7 @@ var blink={key:null,until:0,ids:[]};
 function blinkStop(){blink.until=0;document.querySelectorAll('.blink').forEach(function(e){e.classList.remove('blink')})}   // 누르면 멈춤(같은 쌍은 다시 벌어질 때까지 재알림 없음)
 function blinkOn(id){return Date.now()<blink.until&&blink.ids.indexOf(id)>=0}
 function mxCheck(){
-  var ids=Object.keys(MX.cur).filter(function(i){return !BY[i].ref});if(ids.length<2)return null;   // NASDAQ100은 참고용 → 최대 차이·깜빡임 계산에서 제외
+  var ids=Object.keys(MX.cur).filter(function(i){return !BY[i].ref});if(ids.length<2)return null;   // NASDAQ100·SPCX·CRCL은 참고용(ref) → 최대 차이·깜빡임 계산에서 제외
   var mx=ids[0],mn=ids[0];ids.forEach(function(i){if(MX.cur[i]>MX.cur[mx])mx=i;if(MX.cur[i]<MX.cur[mn])mn=i});
   var spread=MX.cur[mx]-MX.cur[mn];
   if(spread>=TH){var key=mx+'|'+mn;if(key!==blink.key){blink={key:key,until:Date.now()+60000,ids:[mx,mn]};alertFire()}}
