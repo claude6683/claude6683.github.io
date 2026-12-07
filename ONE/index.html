@@ -82,7 +82,9 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .g3{position:absolute;top:4px;right:260px;z-index:4;pointer-events:none;display:flex;gap:.8em;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;opacity:.85;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
 .g3 b{color:#cfd6e4;font-weight:700;margin-right:.3em}
 .g3.col{flex-direction:column;gap:0;align-items:flex-end}
-.card{cursor:default}.card.blink,.chip.blink{cursor:pointer}
+.card{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.card.blink,.chip.blink{cursor:pointer}
+.card.dg{cursor:grabbing;z-index:20;opacity:.92;box-shadow:0 8px 22px rgba(0,0,0,.6);border-color:var(--gold);transition:none}
+.cards.dgm .card:not(.dg){transition:none}
 .note{color:var(--mu);font-size:12px;line-height:1.6}
 /* BPUSD 호가 물량 (옛 /BPUSD/ 이동) — 이 탭만 매수=초록 / 매도=빨강 */
 #dep{--buy:#2fbf71;--sell:#e5484d}
@@ -414,6 +416,56 @@ function renderCards(){
 }
 
 document.getElementById('cards').addEventListener('click',function(e){var c=e.target.closest('.card');if(c&&c.classList.contains('blink'))blinkStop()});
+/* Arbitrage 1 카드 순서 드래그: 마우스로 카드를 끌어 다른 카드 위에 놓으면 자리가 바뀜 (터치는 0.35초 길게 눌러 끌기, 순서는 이 브라우저에 저장 one-cards-order) */
+(function(){
+  var cs=$('cards'),KEY='one-cards-order',drag=null,tm=0,swallow=false;
+  function apply(o){if(!o||!o.length)return;o.forEach(function(id){var e=cs.querySelector('.card[data-id="'+id+'"]');if(e)cs.appendChild(e)});
+    SY.forEach(function(s){var e=cs.querySelector('.card[data-id="'+s.id+'"]');if(e&&o.indexOf(s.id)<0)cs.appendChild(e)})}
+  var saved=ld(KEY);if(saved&&saved.length)apply(saved);
+  function ids(){return [].map.call(cs.querySelectorAll('.card'),function(c){return c.getAttribute('data-id')})}
+  function follow(e){
+    var c=drag.el;c.style.transform='none';var r=c.getBoundingClientRect();
+    c.style.transform='translate('+(e.clientX-drag.gx-r.left)+'px,'+(e.clientY-drag.gy-r.top)+'px)';
+  }
+  function start(e){
+    var c=drag.el,r=c.getBoundingClientRect();drag.on=true;drag.gx=e.clientX-r.left;drag.gy=e.clientY-r.top;
+    c.classList.add('dg');cs.classList.add('dgm');try{c.setPointerCapture(drag.pid)}catch(_){}
+    if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}
+  }
+  cs.addEventListener('pointerdown',function(e){
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    var c=e.target.closest('.card');if(!c)return;
+    drag={el:c,pid:e.pointerId,x0:e.clientX,y0:e.clientY,on:false,touch:e.pointerType!=='mouse',last:e};
+    if(drag.touch){var d=drag;clearTimeout(tm);tm=setTimeout(function(){if(drag===d&&!d.on)start(d.last)},350)}
+  });
+  cs.addEventListener('pointermove',function(e){
+    if(!drag||e.pointerId!==drag.pid)return;drag.last=e;
+    if(!drag.on){
+      var mv=Math.abs(e.clientX-drag.x0)+Math.abs(e.clientY-drag.y0);
+      if(drag.touch){if(mv>8){clearTimeout(tm);drag=null}return}   // 길게 누르기 전에 움직이면 스크롤
+      if(mv<5)return;start(e);
+    }
+    // 포인터가 다른 카드 안으로 들어오면 그 자리로 이동
+    var list=[].slice.call(cs.querySelectorAll('.card')),me=drag.el;
+    for(var i=0;i<list.length;i++){var o=list[i];if(o===me)continue;var r=o.getBoundingClientRect();
+      if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){
+        var before=list.indexOf(me)>i;cs.insertBefore(me,before?o:o.nextSibling);break}
+    }
+    follow(e);e.preventDefault();
+  });
+  function end(e){
+    clearTimeout(tm);if(!drag)return;var d=drag;drag=null;if(!d.on)return;
+    d.el.classList.remove('dg');cs.classList.remove('dgm');d.el.style.transform='';
+    try{d.el.releasePointerCapture(d.pid)}catch(_){}
+    sv(KEY,ids());swallow=true;setTimeout(function(){swallow=false},0);redraw();
+  }
+  cs.addEventListener('pointerup',end);cs.addEventListener('pointercancel',end);
+  cs.addEventListener('click',function(e){if(swallow){e.stopImmediatePropagation();e.preventDefault()}},true);
+  cs.addEventListener('contextmenu',function(e){if(drag&&drag.touch)e.preventDefault()});
+  cs.addEventListener('touchmove',function(e){if(drag&&drag.on)e.preventDefault()},{passive:false});
+  cs.addEventListener('dragstart',function(e){e.preventDefault()});
+  function redraw(){requestAnimationFrame(function(){try{renderCards()}catch(_){}})}
+})();
 /* Arbitrage 1 높이 드래그: 아래 ⋯ 바를 끌면 미니차트 높이가 바뀜 (30~400px, 더블클릭 = 원래 46px, 이 브라우저에 저장) */
 (function(){
   var box=$('a1'),cs=$('cards'),h=document.createElement('div'),y0=0,s0=46,drag=false,rf=0;
