@@ -1,4 +1,5 @@
-/* ONE 탭 헤더: 원/달러 환율(야후 KRW=X, Worker 경유 30초) + 업비트 테더(KRW-USDT, 웹소켓 실시간)
+/* ONE 탭 헤더(오른쪽 정렬): 원/달러 환율(야후 KRW=X, Worker 경유 30초) + 업비트 테더(KRW-USDT, 웹소켓 실시간)
+   + KIMP = 업비트 USDT ÷ 원/달러 − 1 (테더가 달러보다 몇 % 비싼지)
    카드 모양 = Arbitrage 1 카드 축소판(가격 + 24h 등락률, 배경 = 최근 24시간 흰 점선). 상승 빨강 / 하락 파랑 */
 (function(){
 'use strict';
@@ -12,13 +13,15 @@ var css='.fxs{display:inline-flex;gap:8px;flex:none}'
 +'.fxc .fv{white-space:nowrap;font-variant-numeric:tabular-nums;line-height:30px}'
 +'.fxc .fv b{font-size:26px;font-weight:700}.fxc .fv i{font-style:normal;font-size:13px;margin-left:5px}'
 +'.fxc canvas{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none}'
-+'@media(max-width:1100px){.fxc{width:160px}.fxc .fv b{font-size:21px}.fxc .fv i{font-size:11px}}'
-+'@media(max-width:600px){.head{flex-wrap:wrap}.fxs{order:9;width:100%;margin:2px 0 4px}.fxc{flex:1;width:auto}}';
++'@media(max-width:1300px){.fxc{width:170px}.fxc .fv b{font-size:23px}}'
++'@media(max-width:1100px){.fxc{width:140px}.fxc .fv b{font-size:21px}.fxc .fv i{font-size:11px}}'
++'@media(max-width:900px){.head{flex-wrap:wrap}.fxs{order:9;width:100%;margin:2px 0 4px}.fxc{flex:1;width:auto}}';
 var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 
 var Q={
   fx:{name:'USD/KRW',src:'Yahoo',dec:2,t:[],c:[],p:null},
-  ut:{name:'업비트 USDT',src:'Upbit',dec:0,t:[],c:[],p:null}
+  ut:{name:'업비트 USDT',src:'Upbit',dec:0,t:[],c:[],p:null},
+  kp:{name:'KIMP',src:'USDT÷USD',kimp:1,t:[],c:[],p:null}
 };
 slot.innerHTML=Object.keys(Q).map(function(k){return '<div class="fxc" id="fx-'+k+'"><div class="ft"><b>'+Q[k].name+'</b><span>'+Q[k].src+'</span></div><div class="fv"><b style="color:#8793a6">-</b><i></i></div><canvas></canvas></div>'}).join('');
 
@@ -31,20 +34,30 @@ function cur(q){return q.p>0?q.p:(q.c.length?q.c[q.c.length-1]:null)}
 function chg(q){   // 24h 등락률: 마지막 데이터 시각 기준 24시간 전과 비교(주말 환율 정지에도 값 유지)
   var p=cur(q),b=at(q,last(q)-DAY);return(p>0&&b>0)?(p/b-1)*100:null}
 
+function sg(v){return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)}
+function kpCalc(){   // KIMP 시계열: 업비트 10분봉 시각마다 그 시각 환율로 나눔
+  var u=Q.ut,f=Q.fx,arr=[];for(var i=0;i<u.t.length;i++){var x=at(f,u.t[i]);if(x>0)arr.push([u.t[i],(u.c[i]/x-1)*100])}
+  Q.kp.t=arr.map(function(a){return a[0]});Q.kp.c=arr.map(function(a){return a[1]});
+  var pu=cur(u),pf=cur(f);Q.kp.p=(pu>0&&pf>0)?(pu/pf-1)*100:null;
+}
 function draw(k){
+  if(k==='kp')kpCalc();
   var q=Q[k],el=document.getElementById('fx-'+k);if(!el)return;
-  var p=cur(q),d=chg(q),col=d==null?'#8793a6':d>=0?'#e5484d':'#4c8dff';
-  el.querySelector('.fv').innerHTML='<b style="color:'+col+'">'+(p>0?fmt(p,q.dec):'-')+'</b><i style="color:'+col+'">'+(d==null?'':'('+(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(2)+'%)')+'</i>';
+  var p,d,col;
+  if(q.kimp){p=q.p;d=null;col=p==null?'#8793a6':p>=0?'#e5484d':'#4c8dff';var b0=at(q,last(q)-DAY);
+    el.querySelector('.fv').innerHTML='<b style="color:'+col+'">'+(p==null?'-':sg(p)+'%')+'</b><i class="mu">'+(b0!=null&&p!=null?'(24h '+sg(p-b0)+'%p)':'')+'</i>'}
+  else{p=cur(q);d=chg(q);col=d==null?'#8793a6':d>=0?'#e5484d':'#4c8dff';
+  el.querySelector('.fv').innerHTML='<b style="color:'+col+'">'+(p>0?fmt(p,q.dec):'-')+'</b><i style="color:'+col+'">'+(d==null?'':'('+sg(d)+'%)')+'</i>'}
   var cv=el.querySelector('canvas'),w=cv.clientWidth,h=cv.clientHeight,r=window.devicePixelRatio||1;if(!w||!h)return;
   if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
   var x=cv.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,w,h);
   var t1=last(q),pts=[];for(var i=0;i<q.t.length;i++)if(q.t[i]>=t1-DAY)pts.push(q.c[i]);
-  if(p>0&&pts.length)pts[pts.length-1]=p;
+  if(p!=null&&pts.length)pts[pts.length-1]=p;
   if(pts.length<2)return;var lo=Math.min.apply(null,pts),hi=Math.max.apply(null,pts);if(hi===lo){hi+=1e-9;lo-=1e-9}
   var top=h*0.15;x.beginPath();pts.forEach(function(v,i){var X=i/(pts.length-1)*w,Y=h-3-(v-lo)/(hi-lo)*(h-3-top);i?x.lineTo(X,Y):x.moveTo(X,Y)});
   x.strokeStyle='rgba(255,255,255,.32)';x.setLineDash([2,3]);x.lineWidth=1.3;x.stroke();x.setLineDash([]);
 }
-var dirty={};function mark(k){dirty[k]=1}
+var dirty={};function mark(k){dirty[k]=1;if(k!=='kp')dirty.kp=1}
 setInterval(function(){if(document.hidden)return;Object.keys(dirty).forEach(draw);dirty={}},1000);
 
 /* 원/달러: 24시간 그래프(5분봉) 5분마다, 현재가는 30초마다 */
