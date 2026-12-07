@@ -69,6 +69,8 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .pk{display:inline-flex;flex-wrap:wrap;gap:4px}
 @media(max-width:560px){.pw{top:auto;bottom:34px;font-size:20px}.leg{max-width:calc(100% - 70px)}}
 .gtip{font-size:15px;font-weight:700;margin-top:2px}
+.grows{font-size:13px;line-height:1.55;margin-top:4px;font-variant-numeric:tabular-nums}
+.grows b{display:inline-block;min-width:82px;color:#cfd6e4;font-weight:600}
 .card{cursor:default}.card.blink,.chip.blink{cursor:pointer}
 .note{color:var(--mu);font-size:12px;line-height:1.6}
 </style>
@@ -115,9 +117,9 @@ var BL=8;   // Arbitrage 2 깜빡임·알림 기준 8%p
 var SY=[
   {id:'BP',  name:'BPUSD',tk:'BP',    src:'bp',k:'BP_USDC',   dec:4,col:'#f2b84b'},
   {id:'BTC', name:'BTC',tk:'BTC',      src:'bp',k:'BTC_USDC',  dec:0,col:'#ff8a3d'},
-  {id:'ETH', name:'ETH',tk:'ETH',      src:'bp',k:'ETH_USDC',  dec:2,col:'#a08bff'},
+  {id:'ETH', name:'ETH',tk:'ETH',      src:'bp',k:'ETH_USDC',  dec:0,col:'#a08bff'},
   {id:'SOL', name:'SOL',tk:'SOL',      src:'bp',k:'SOL_USDC',  dec:2,col:'#2fd3c6'},
-  {id:'NDX', name:'NASDAQ100',tk:'NDX',ref:1,src:'hl',k:'xyz:XYZ100',yf:'^NDX',dec:2,col:'#e8ecf3'},
+  {id:'NDX', name:'NASDAQ100',tk:'NDX',ref:1,src:'hl',k:'xyz:XYZ100',yf:'^NDX',dec:0,col:'#e8ecf3'},
   {id:'SPCX',name:'SPCX',tk:'SPCX',ref:1,     src:'hl',k:'xyz:SPCX',  yf:'SPCX',dec:2,col:'#ff6fb1'},
   {id:'CRCL',name:'CRCL',tk:'CRCL',ref:1,     src:'hl',k:'xyz:CRCL',  yf:'CRCL',dec:2,col:'#6fdc6f'}
 ];
@@ -133,7 +135,7 @@ function ld(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){r
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function fmt(n,d){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
 function pc(v,d){d=d==null?2:d;return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d)+'%'}
-function pp(v){return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)+'%p'}
+function pp(v){return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)+'%'}
 function cl(v){return v==null?'mu':v>=0?'up':'dn'}
 function kst(t){var s=new Date(t*1000).toISOString();return s.slice(5,10)+' '+s.slice(11,16)}
 function nowS(){return Math.floor(Date.now()/1000)}
@@ -347,7 +349,11 @@ $('chips').innerHTML=SY.map(function(s){return '<span class="chip'+(MX.off[s.id]
 document.querySelectorAll('.chip').forEach(function(c){c.onclick=function(){var id=c.getAttribute('data-id');if(blinkOn(id)){blinkStop();return}MX.off[id]=!MX.off[id];sv('one-mx-off',MX.off);c.classList.toggle('off',!!MX.off[id]);MX.ser[id].applyOptions({visible:!MX.off[id]})}});
 function mxBuild(fit){
   var n=nowS(),t1=n-n%3600,t0=t1-10*DAY,any=false,zd=[];MX.wb=t1;
-  for(var z=t0;z<=t1;z+=3600)zd.push({time:z+SH,value:0});MX.zero.setData(zd);
+  for(var z=t0;z<=t1;z+=3600)zd.push({time:z+SH,value:0});
+  // 차트 오른쪽 끝에 빈 시간 공간을 만들어, 선이 큰 GAP 숫자(워터마크)·끝 라벨과 겹치지 않게 함
+  var plotW=Math.max(120,(MX.host.clientWidth||600)-90),R=Math.min(200,plotW*0.38),N=Math.ceil(240*R/Math.max(80,plotW-R));
+  for(var k=1;k<=N;k++)zd.push({time:t1+k*3600+SH});   // 값 없는 점(whitespace)
+  MX.zero.setData(zd);
   SY.forEach(function(s){var b=valH(s,t0),data=[];MX.base[s.id]=b;
     if(b>0)for(var t=t0;t<=t1;t+=3600){var v=t===t1&&curP(s)>0?curP(s):valH(s,t);if(v>0)data.push({time:t+SH,value:(v/b-1)*100})}
     MX.ser[s.id].setData(data);if(data.length){any=true;MX.cur[s.id]=data[data.length-1].value}else delete MX.cur[s.id]});
@@ -369,6 +375,12 @@ function mxCheck(){
   else blink.key=null;
   return {mx:mx,mn:mn,spread:spread};
 }
+var ROWS=['BTC','BP','SOL'];
+function mxRows(get){   // 왼쪽: ETH − BTC / ETH − BP / ETH − SOL 각각의 GAP(%p)
+  var e=get('ETH');if(e==null)return '';
+  return '<div class="grows">'+ROWS.map(function(o){var v=get(o);if(v==null)return '';var g=e-v;
+    return '<div><b>ETH − '+esc(BY[o].tk)+'</b> <span class="'+cl(g)+'">'+esc(pp(g))+'</span></div>'}).join('')+'</div>';
+}
 function mxShow(hov){
   var r=mxCheck();
   document.querySelectorAll('.chip').forEach(function(c){var id=c.getAttribute('data-id'),v=MX.cur[id],e=c.querySelector('.v');
@@ -376,7 +388,7 @@ function mxShow(hov){
   if(MX.pick){alignPw();return}   // 마우스를 올린 점이 있으면 워터마크·범례는 그 점 기준(아래 crosshair 핸들러)
   if(r){MX.pw.textContent=pp(r.spread);MX.pw.style.color=r.spread>=BL?UP:'#cfd6e4'}
   if(!hov)MX.leg.innerHTML='<b>최대 차이</b> <span class="mu">기준 = 10일 전 · ±'+BL+'%p 이상이면 두 종목 1분 깜빡임(누르면 멈춤)</span>'+
-    (r?'<div class="gtip" style="color:'+(r.spread>=BL?UP:'#cfd6e4')+'">'+esc(BY[r.mx].name+' − '+BY[r.mn].name)+'</div>':'');   // 두 종목 이름은 왼쪽(범례 아래)
+    (r?'<div class="gtip" style="color:'+(r.spread>=BL?UP:'#cfd6e4')+'">'+esc(BY[r.mx].name+' − '+BY[r.mn].name)+'</div>':'')+mxRows(function(id){return MX.cur[id]});   // 두 종목 이름·ETH 기준 GAP 3줄은 왼쪽(범례 아래)
   alignPw();
 }
 MX.chart.subscribeCrosshairMove(function(p){
@@ -390,6 +402,7 @@ MX.chart.subscribeCrosshairMove(function(p){
   if(best){MX.pick=best.id;   // 가장 가까운 선의 그 시각 %를 큰 워터마크로, 종목 이름은 왼쪽 범례 아래
     MX.pw.textContent=pc(vals[best.id]);MX.pw.style.color=vals[best.id]>=0?UP:DN;
     h+='<div class="gtip" style="color:'+best.col+'">'+esc(best.name)+'</div>'}
+  h+=mxRows(function(id){return vals[id]});   // 그 시각의 ETH 기준 GAP
   MX.leg.innerHTML=h;alignPw();
 });
 
