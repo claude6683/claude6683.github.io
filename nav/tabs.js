@@ -121,8 +121,9 @@
         for (var i = 0; i < q.length; i++) {
           var el = q[i];
           if (el.id === 't6683' || /^(SCRIPT|STYLE|LINK|NOSCRIPT)$/.test(el.tagName)) continue;
-          var mw = parseFloat(getComputedStyle(el).maxWidth);
-          if (mw > 0 && mw < window.innerWidth - 20 && el.offsetHeight > 100) return { el: el, w0: mw };
+          var ms = getComputedStyle(el).maxWidth, mw = parseFloat(ms);
+          // 본문 틀: px 최대폭(600 이상)이고 실제로 그 폭까지 쓰는(또는 화면이 더 좁은) 요소
+          if (/px$/.test(ms) && mw >= 600 && el.offsetHeight > 100 && (el.offsetWidth >= mw - 2 || el.offsetWidth >= window.innerWidth - 60)) return { el: el, w0: mw };
           nx = nx.concat([].slice.call(el.children));
         }
         q = nx; d++;
@@ -138,9 +139,11 @@
       return W;
     }
     function apply(w) { var t = wrap(); if (t) t.el.style.maxWidth = w ? w + 'px' : ''; window.dispatchEvent(new Event('resize')); }
+    function vis() { g.style.display = (W && W.w0 < window.innerWidth - 40) ? '' : 'none'; } // 넓힐 여유가 있을 때만 보임
     function init() {
       var t = wrap();
-      if (!t) { g.style.display = 'none'; return; }
+      vis(); window.addEventListener('resize', vis);
+      if (!t) return;
       var s = 0; try { s = +localStorage.getItem(K) || 0; } catch (e) {}
       if (s > t.w0 && s <= 5000) apply(s);
     }

@@ -14,6 +14,7 @@ var css='.fxs{display:inline-flex;gap:8px;flex:none}'
 +'.fxc .fv b{font-size:26px;font-weight:700}.fxc .fv i{font-style:normal;font-size:13px;margin-left:5px}'
 +'.fxc canvas{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none}'
 +'@media(max-width:1300px){.fxc{width:180px}.fxc .fv b{font-size:21px}.fxc .fv i{font-size:11px}}'
++'@media(max-width:600px){.fxc{padding:3px 6px}.fxc .fv b{font-size:16px}.fxc .fv i{font-size:9.5px;margin-left:3px}.fxc .ft{font-size:11px}.fxc .ft span{display:none}}'
 +'@media(max-width:1000px){.head{flex-wrap:wrap}.fxs{order:9;width:100%;margin:2px 0 4px}.fxc{flex:1;width:auto}}';
 var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 

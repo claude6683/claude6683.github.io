@@ -72,7 +72,8 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .pk{display:inline-flex;flex-wrap:wrap;gap:4px}
 @media(max-width:560px){.pw{top:auto;bottom:34px;font-size:20px}.leg{max-width:calc(100% - 70px)}}
 .gtip{font-size:15px;font-weight:700;margin-top:2px}
-#mx .leg{top:auto!important;bottom:32px;left:58px;max-width:calc(100% - 140px)}   /* 범례(최대 차이·티커)는 왼쪽 아래 TradingView 마크 옆 */
+#mx .leg{top:auto!important;bottom:32px;left:58px;max-width:calc(100% - 140px)}
+@media(max-width:560px){#mx .leg{max-width:calc(100% - 200px)}}   /* 범례(최대 차이·티커)는 왼쪽 아래 TradingView 마크 옆 */
 #mx .pw{border:2px solid currentColor;border-radius:8px;padding:0 .28em;background:rgba(16,20,27,.55)}   /* 최대값 강조 박스 */
 .g3{position:absolute;top:4px;right:260px;z-index:4;pointer-events:none;display:flex;gap:.8em;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;opacity:.85;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
 .g3 b{color:#cfd6e4;font-weight:700;margin-right:.3em}
@@ -121,7 +122,6 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     <span id="sndSlot" style="flex:0 1 auto;min-width:0;overflow:hidden"></span>
     <span style="margin-left:auto"></span>
     <span id="fxSlot" class="fxs"></span>
-    <span id="wgrip" class="wgrip" title="좌우로 끌어서 화면 폭 넓히기 (더블클릭: 원래대로)">⇔</span>
   </div>
 
   <div class="sec">
@@ -328,7 +328,7 @@ setInterval(function(){var el=$('live'),age=Date.now()-lastFeed;
 
 /* ---------- 전체 폭 넓히기: 헤더 오른쪽 ⇔ 를 좌우로 끌기 (PC용, 더블클릭 = 원래 1200px, 이 브라우저에 저장) ---------- */
 (function(){
-  var wr=document.querySelector('.wrap'),g=$('wgrip'),W0=1200,x0=0,w0=0,drag=false,rf=0;
+  var wr=document.querySelector('.wrap'),g=$('wgrip'),W0=1200,x0=0,w0=0,drag=false,rf=0;if(!g)return;   // 2026-12-07: ⇔ 는 공통 탭바 오른쪽 위(/nav/tabs.js)로 이동
   function apply(w){wr.style.maxWidth=w?w+'px':''}
   var sw=ld('one-wrap-w');if(sw>=W0&&sw<=4000)apply(sw);
   function redraw(){if(rf)return;rf=requestAnimationFrame(function(){rf=0;try{renderCards()}catch(_){}})}
@@ -566,7 +566,7 @@ function g3Fit(){   // ETH GAP 3개: 위쪽 줄, 큰 워터마크 왼쪽, 같은
     if(nat>avail){var f=Math.floor(fs*avail/nat);if(f>=14)g.style.fontSize=f+'px';else{g.classList.add('col');g.style.right=pr+'px';g.style.fontSize='18px';g.style.top=(pw.offsetTop+pw.offsetHeight+2)+'px'}}}
   else{g.classList.add('col');g.style.right=pr+'px';g.style.fontSize='16px'}
   var bot=g.offsetTop+g.offsetHeight;MX.leg.style.top=(g.classList.contains('col')&&!mob?6:bot+4)+'px';
-  var H=MX.root.clientHeight||300,tm=Math.min(0.45,Math.max(0.08,(bot+6)/H)),bm=Math.min(0.35,Math.max(0.08,76/H));   // 아래 범례 자리만큼 선을 위로
+  var H=MX.root.clientHeight||300,tm=Math.min(0.45,Math.max(0.08,(bot+6)/H)),lh=MX.lh=Math.max(MX.lh||0,MX.leg.offsetHeight||0),bm=Math.min(0.4,Math.max(0.08,(lh+40)/H));   // 아래 범례 자리만큼 선을 위로
   if(Math.abs((MX.tm||0)-tm)>0.01||Math.abs((MX.bm||0)-bm)>0.01){MX.tm=tm;MX.bm=bm;MX.chart.priceScale('right').applyOptions({scaleMargins:{top:tm,bottom:bm}})}   // 선은 큰 숫자 줄 아래로
 }
 function alignPw(){   // 큰 숫자 오른쪽 끝을 차트 끝선(가격 눈금 왼쪽 경계)에 맞춤
@@ -591,8 +591,8 @@ wsBP();loadAll().then(pollYF);
 })();
 </script>
 <script src="sound.js"></script>
-<script src="fx.js?v=3"></script>
+<script src="fx.js?v=4"></script>
 <script src="depth.js"></script>
-<script src="/nav/tabs.js?v=29"></script>
+<script src="/nav/tabs.js?v=30"></script>
 </body>
 </html>
