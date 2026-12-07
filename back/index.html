@@ -79,7 +79,7 @@ details ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
   <div class="per">
     <span class="mu">기간</span><input type="date" id="dFrom"><span class="mu">~</span><input type="date" id="dTo" title="비우면 지금까지">
     <button id="dGo">적용</button><span class="mu">|</span>
-    <button class="qk" data-q="1203">12/3~</button><button class="qk" data-q="7">1주</button><button class="qk" data-q="30">1달</button><button class="qk" data-q="90">3달</button><button class="qk" data-q="all">전체</button>
+    <button class="qk" data-q="1205">12/5~</button><button class="qk" data-q="7">1주</button><button class="qk" data-q="30">1달</button><button class="qk" data-q="90">3달</button><button class="qk" data-q="all">전체</button>
     <button id="ivB" title="계산 봉 간격">5분봉</button>
     <span class="warn" id="dWarn"></span>
   </div>
@@ -146,10 +146,10 @@ details ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
 'use strict';
 var UP='#e5484d',DN='#4c8dff',SH=9*3600;
 var WORKER='https://live-quotes.nikemix99.workers.dev',API='https://api.backpack.exchange/api/v1';
-var MIN_D='2026-03-23',DEF_D='2026-12-03';   // BP 시세 시작일 / 기본 시작일(12/3)
+var MIN_D='2026-03-23',DEF_D='2026-12-05';   // BP 시세 시작일 / 기본 시작일(12/5)
 function d2t(d){return Date.parse(d+'T00:00:00Z')/1000-SH}   // 'YYYY-MM-DD' 00:00 KST → epoch
 function t2d(t){return new Date((t+SH)*1000).toISOString().slice(0,10)}
-var RG=ld('back-range')||{};if(!/^\d{4}-\d\d-\d\d$/.test(RG.f||''))RG={f:DEF_D,t:'',q:'1203'};if(RG.t&&!/^\d{4}-\d\d-\d\d$/.test(RG.t))RG.t='';
+var RG=ld('back-range')||{};if(RG.q==='1203'||!/^\d{4}-\d\d-\d\d$/.test(RG.f||''))RG={f:DEF_D,t:'',q:'1205'};   // 옛 12/3 기본값을 저장해 둔 브라우저도 12/5로if(RG.t&&!/^\d{4}-\d\d-\d\d$/.test(RG.t))RG.t='';
 var T0,TE,OPEN;   // 시작, 끝(열린 기간이면 지금), 열린 기간 여부
 function setRange(){
   var minT=Math.max(d2t(MIN_D),nowS()-366*86400);
@@ -400,7 +400,7 @@ function apply(f,t,q){
 }
 $('dGo').onclick=function(){var f=$('dFrom').value;if(!f)return;apply(f,$('dTo').value,'')};
 document.querySelectorAll('.qk').forEach(function(b){b.onclick=function(){var q=b.getAttribute('data-q'),f;
-  if(q==='1203')f=DEF_D;else if(q==='all')f=MIN_D;else f=t2d(nowS()-(+q)*86400);apply(f,'',q)}});
+  if(q==='1205')f=DEF_D;else if(q==='all')f=MIN_D;else f=t2d(nowS()-(+q)*86400);apply(f,'',q)}});
 ivPaint();inPaint();
 loadAll(true);wsBP();
 })();

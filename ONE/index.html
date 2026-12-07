@@ -446,12 +446,12 @@ function mxLive(){
   var n=nowS(),t1=n-n%3600;if(t1!==MX.wb){mxBuild(false);return}
   SY.forEach(function(s){var b=MX.base[s.id],p=curP(s);if(b>0&&p>0){var v=(p/b-1)*100;MX.cur[s.id]=v;MX.ser[s.id].update({time:t1+SH,value:v})}});
 }
-/* 갈아타기 신호 (back 탭과 같은 규칙, lib/arbsim.js) — 시작일은 back 탭에서 고른 기간 시작(없으면 12/3), 이 차트 데이터(약 11일)보다 이르면 데이터 시작부터 */
+/* 갈아타기 신호 (back 탭과 같은 규칙, lib/arbsim.js) — 시작일은 back 탭에서 고른 기간 시작(없으면 12/5), 이 차트 데이터(약 11일)보다 이르면 데이터 시작부터 */
 var SIG=ld('one-sig');SIG=SIG==null?1:SIG;MX.sigTxt='';
 var SIG_IDS=['BP','BTC','ETH','SOL'];
 function sigBuild(t0w,t1){
   if(!window.ArbSim||!SIG){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';return}
-  var r=ld('back-range'),f=r&&/^\d{4}-\d\d-\d\d$/.test(r.f||'')?r.f:'2026-12-03',want=Date.parse(f+'T00:00:00Z')/1000-SH;
+  var r=ld('back-range'),f=r&&r.q!=='1203'&&/^\d{4}-\d\d-\d\d$/.test(r.f||'')?r.f:'2026-12-05',want=Date.parse(f+'T00:00:00Z')/1000-SH;
   var hs=Math.max.apply(null,SIG_IDS.map(function(id){return BY[id].ht[0]||1e15}))+3600,T0=Math.max(want,hs);T0-=T0%3600;
   var base={},ok=true;SIG_IDS.forEach(function(id){base[id]=valH(BY[id],T0-3600);if(!(base[id]>0))ok=false});   // 시작 시각 직전 종가 = 0%
   if(!ok||T0>=t1){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';return}
