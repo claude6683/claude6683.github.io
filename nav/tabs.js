@@ -12,6 +12,7 @@
     ['/QQQ/', 'QQQ','QQQ'],
     ['/SPCX/', 'SPCX','SPCX'],
     ['/arbp/', 'ARBP','ARBP'],
+    ['/ONE/', 'ONE','ONE'],
     ['/bth/', 'BTH','BTH'],
     ['/find/', 'Find','Find'],
     ['/upt/', 'UPT','UPT'],
@@ -93,10 +94,10 @@
       for (pass = 0; pass < 2 && !ok; pass++) {
         home.textContent = pass ? '#' : '#6683';
         [].forEach.call(as, function (a) { a.textContent = a.getAttribute(pass ? 'data-s' : 'data-f'); });
-        for (f = 13; f >= (pass ? 6 : 8); f -= 0.5) {
+        for (f = 13; f >= (pass ? 5 : 8); f -= 0.5) {
           bar.style.setProperty('--tf', f + 'px');
           bar.style.setProperty('--tp', Math.max(1, Math.round(f * (pass ? 0.6 : 0.9))) + 'px');
-          bar.style.setProperty('--tg', Math.max(2, Math.round(f * 0.4)) + 'px');
+          bar.style.setProperty('--tg', Math.max(pass ? 1 : 2, Math.round(f * (pass ? 0.25 : 0.4))) + 'px');
           if (bar.scrollWidth <= bar.clientWidth) { ok = true; break; }
         }
       }
