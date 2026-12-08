@@ -527,11 +527,16 @@ function mkChart(host){
     grid:{vertLines:{color:'#1f2735'},horzLines:{color:'#1f2735'}},
     rightPriceScale:{borderColor:'#2a3342'},
     localization:{timeFormatter:mdT},
-    timeScale:{borderColor:'#2a3342',timeVisible:true,secondsVisible:false,rightOffset:0,fixRightEdge:true},
+    timeScale:{borderColor:'#2a3342',timeVisible:true,secondsVisible:false,rightOffset:4},
     crosshair:{mode:LW.CrosshairMode.Normal},
     handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true},
     handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}});
 }
+/* 2026-12-08 A2·A3: 차트 끝(마지막 데이터)을 큰 숫자 네모 칸 왼쪽 기준선에 맞추고, 그 칸(워터마크 폭)은 비워 둠. 초기화·첫 표시 때 적용 */
+function fitR(ch){var o=ch===MX.chart?MX:(PX3&&ch===PX3.chart)?PX3:null;if(!o||!o.n||o.n<2){ch.timeScale().fitContent();return}
+  var ps=0;try{ps=ch.priceScale('right').width()}catch(_){}
+  var plotW=Math.max(100,(o.host.clientWidth||600)-ps),W=innerWidth<=560?10:Math.max(110,(o.pw?o.pw.offsetWidth:0)+18);
+  W=Math.min(W,plotW*0.45);ch.timeScale().setVisibleLogicalRange({from:-0.5,to:o.n-1+W*(o.n-1)/(plotW-W)})}
 function fitObs(host,ch){new ResizeObserver(function(){if(host.clientWidth)ch.applyOptions({width:host.clientWidth,height:host.clientHeight})}).observe(host)}
 
 /* ---------- Arbitrage 2: 7종목 24시간 % 한 차트 + ±5% 차이 깜빡임 ---------- */
@@ -549,14 +554,13 @@ function mxBuild(fit){
   var n=nowS(),t1=n-n%3600,t0=t1-10*DAY,any=false,zd=[];MX.wb=t1;
   for(var z=t0;z<=t1;z+=3600)zd.push({time:z+SH,value:0});
   // 차트 오른쪽 끝에 빈 시간 공간을 만들어, 선이 큰 GAP 숫자(워터마크)·끝 라벨과 겹치지 않게 함
-  // (2026-12-08) 오른쪽 빈 공간 제거: 차트 끝(마지막 데이터)을 가격축 바로 옆 기준선에 맞춤 — 큰 숫자는 위쪽 여백(scaleMargins.top)에 두어 선과 겹치지 않음
-  MX.zero.setData(zd);
+  MX.zero.setData(zd);MX.n=zd.length;
   MXS.forEach(function(s){var b=valH(s,t0),data=[];MX.base[s.id]=b;
     if(b>0)for(var t=t0;t<=t1;t+=3600){var v=t===t1&&curP(s)>0?curP(s):valH(s,t);if(v>0)data.push({time:t+SH,value:(v/b-1)*100})}
     MX.ser[s.id].setData(data);if(data.length){any=true;MX.cur[s.id]=data[data.length-1].value}else delete MX.cur[s.id]});
   MX.msg.style.display=any?'none':'flex';if(!any)MX.msg.textContent='데이터를 불러오지 못했어요';
   try{sigBuild(t0,t1)}catch(e){}
-  if(fit)MX.chart.timeScale().fitContent();
+  if(fit)fitR(MX.chart);
 }
 function mxLive(){
   var n=nowS(),t1=n-n%3600;if(t1!==MX.wb){mxBuild(false);return}
@@ -694,7 +698,7 @@ function px3Build(){
   if(!R){PX3.msg.style.display='flex';PX3.msg.textContent=T5.at?'데이터를 불러오지 못했어요':'불러오는 중…';return}
   var mk=ArbSim.markers(R,SH,UP,DN);
   SIG_IDS.forEach(function(id){var rp=R.rp[id]||[];PX3.cur[id]=rp.length?rp[rp.length-1].v:null;PX3.ser[id].setData(rp.map(function(q){return {time:q.t+SH,value:q.v}}));PX3.ser[id].setMarkers(mk[id]||[])});
-  PX3.msg.style.display='none';if(!PX3.fit){PX3.fit=true;PX3.chart.timeScale().fitContent()}px3Show(null);gcRender();
+  PX3.msg.style.display='none';PX3.n=Math.max.apply(null,SIG_IDS.map(function(id){return (R.rp[id]||[]).length}));px3Show(null);if(!PX3.fit){PX3.fit=true;fitR(PX3.chart)}gcRender();
 }
 function p3Max(r){var mx=null,mn=null;SIG_IDS.forEach(function(id){var v=r[id];if(v==null)return;if(mx==null||v>r[mx])mx=id;if(mn==null||v<r[mn])mn=id});return {mx:mx,mn:mn,g:r[mx]-r[mn]}}
 function px3Show(e){
@@ -764,7 +768,7 @@ document.querySelectorAll('.cp').forEach(addResize);
 document.querySelectorAll('.hb').forEach(function(b){b.onclick=function(){var id=b.getAttribute('data-t');setHidden(id,!$(id).classList.contains('hid'))}});
 ['mx','px3'].concat(GAPS.map(function(g){return 'g'+g.b})).forEach(function(id){if(ld('one-hid-'+id))setHidden(id,true)});
 document.querySelectorAll('.rs').forEach(function(b){b.onclick=function(){var id=b.getAttribute('data-c'),ch=id==='mx'?MX.chart:id==='px3'?PX3.chart:(GP.filter(function(P){return 'g'+P.g.b===id})[0]||{}).chart;
-  if(ch){ch.timeScale().fitContent();ch.priceScale('right').applyOptions({autoScale:true})}}});
+  if(ch){fitR(ch);ch.priceScale('right').applyOptions({autoScale:true})}}});
 
 /* ---------- Alert: ±5% 차이가 새로 생기면 사이렌 1회 ---------- */
 var AL=ld('one-alert')||{on:false},alOn=!!AL.on,actx=null;
@@ -795,7 +799,7 @@ function sigBoxPaint(){var el=$('sigBox');if(!el)return;
 
 /* ---------- 갱신 루프 ---------- */
 var built=false;
-function rebuild(){var f=!built;built=true;mxBuild(f);mxShow(false);alReady=true}
+function rebuild(){var f=!built;built=true;mxBuild(f);mxShow(false);if(f)try{fitR(MX.chart)}catch(e){}alReady=true}
 function g3Fit(){   // Arbitrage 2 GAP 4개: 제목 줄, 시작선·글자 = fitRows. 선은 큰 숫자 박스 아래로
   var g=MX.g3,pw=MX.pw;if(!g)return;
   fitRows();
