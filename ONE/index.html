@@ -108,8 +108,8 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .chp{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:1px 7px;font-size:11.5px;cursor:pointer;font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none}
 .chp i{width:10px;height:3px;border-radius:2px;display:inline-block}.chp.off{opacity:.38}
 #px3 .pw{border:2px solid currentColor;border-radius:8px;padding:0 .28em;background:rgba(16,20,27,.55)}#px3 .leg{max-width:calc(100% - 200px)}#px3 .pw small{display:block;font-size:11px;font-weight:500;color:var(--mu)}
-.gcs{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;margin-top:8px}   /* 2026-12-08 한 줄 10칸, Arbitrage 1 카드처럼 폭에 맞춰 글자도 같이 커지고 줄어듦(cqw) */
-@media(max-width:700px){.gcs{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.gcs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:8px}   /* 2026-12-08 한 줄 6칸, Arbitrage 1 카드처럼 폭에 맞춰 글자도 같이 커지고 줄어듦(cqw) */
+@media(max-width:700px){.gcs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .gcd{position:relative;background:#141a24;border:1px solid var(--line);border-radius:8px;padding:6px 7px 5px;overflow:hidden;min-width:0;container-type:inline-size;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .gcd .ft{display:flex;align-items:center;gap:3px;color:#cfd6e4;line-height:1.3;white-space:nowrap;font-size:clamp(9px,9.5cqw,17px)}
 .gcd .ft b{font-weight:700;overflow:hidden;text-overflow:ellipsis;min-width:0}.gcd .ft span{margin-left:auto;font-size:.72em;color:var(--mu);border:1px solid var(--line);border-radius:8px;padding:0 .4em;line-height:1.2;flex:none}
@@ -708,7 +708,7 @@ function px3Show(e){
 PX3.chart.subscribeCrosshairMove(function(p){var R=PX3.R;if(!R||!p||!p.time){px3Show(null);return}var t=p.time-SH,e=null;
   for(var i=R.eq.length-1;i>=0;i--){if(R.eq[i].t<=t){e=R.eq[i];break}}px3Show(e)});
 /* Arbitrage 3 카드 10개: 시작(back-range) 대비 누적 수익률 차이 = 기준 % − 상대 % (실시간 가격 2분 안이면 그 값, 아니면 마지막 계산값) */
-var GC=[['BP','BTC'],['BP','ETH'],['BP','SOL'],['BTC','BP'],['BTC','ETH'],['BTC','SOL'],['SOL','BTC'],['SOL','ETH'],['SOL','BP'],['ETH','BTC']];
+var GC=[['BP','BTC'],['BP','ETH'],['BP','SOL'],['ETH','BTC'],['ETH','SOL'],['SOL','BTC']];   // 2026-12-08 10개 → 6개(BTC vs BP·SOL vs BP·BTC vs ETH·BTC vs SOL 삭제, SOL vs ETH → ETH vs SOL)
 $('gcards').innerHTML=GC.map(function(x){var k=x[0]+'-'+x[1];return '<div class="gcd" data-id="'+k+'"><div class="ft"><b>'+esc(BY[x[0]].tk)+' vs '+esc(BY[x[1]].tk)+'</b><span title="갈아타기 기준">±'+ArbSim.th(x[0],x[1])+'</span></div><div class="fv"><b class="mu">-</b></div></div>'}).join('');
 function gcR(id){var R=PX3.R,s=BY[id],b=T5.base&&T5.base[id];if(b>0&&s.p>0&&s.pAt>Date.now()-120000)return (s.p/b-1)*100;return R&&R.last.r[id]!=null?R.last.r[id]:null}
 function gcRender(){
@@ -718,7 +718,7 @@ function gcRender(){
 setInterval(function(){if(!document.hidden)gcRender()},1000);
 (function(){   // 카드 순서 드래그(Arbitrage 1 카드와 같은 방식, 저장 키 one-a3c-order)
   var cs=$('gcards'),KEY='one-a3c-order',drag=null,tm=0;
-  var o=ld(KEY);if(o&&o.length){o.forEach(function(id){var e=cs.querySelector('.gcd[data-id="'+id+'"]');if(e)cs.appendChild(e)});
+  var o=ld(KEY);if(o&&o.length){o=o.map(function(id){return id==='SOL-ETH'?'ETH-SOL':id});o.forEach(function(id){var e=cs.querySelector('.gcd[data-id="'+id+'"]');if(e)cs.appendChild(e)});
     GC.forEach(function(x){var e=cs.querySelector('.gcd[data-id="'+x[0]+'-'+x[1]+'"]');if(e&&o.indexOf(x[0]+'-'+x[1])<0)cs.appendChild(e)})}
   function ids(){return [].map.call(cs.querySelectorAll('.gcd'),function(c){return c.getAttribute('data-id')})}
   function follow(e){var c=drag.el;c.style.transform='none';var r=c.getBoundingClientRect();c.style.transform='translate('+(e.clientX-drag.gx-r.left)+'px,'+(e.clientY-drag.gy-r.top)+'px)'}
