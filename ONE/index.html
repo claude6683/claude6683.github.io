@@ -156,7 +156,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
     <h1>ONE</h1>
     <span class="live" id="live">연결 중…</span>
     <span class="mu sm" id="upd"></span>
-    <button id="alBtn" title="Arbitrage 2 최대 차이 10%p 이상 · Arbitrage 3 최대 차이 5%p 이상 · ▲▼ 새 신호가 생기면 같은 알림음(1회)">🔔 Alert OFF</button>
+    <button id="alBtn" title="Arbitrage 2 최대 차이 10%p 이상 · Arbitrage 3 쌍별 기준(BP 쌍 ±5%p·나머지 ±2%p) 초과 · ▲▼ 새 신호가 생기면 같은 알림음(1회)">🔔 Alert OFF</button>
     <span id="sigBox" title="각 차트의 가장 최근 ▲(진입)·▼(정리) 신호"></span>
     <span id="sndSlot" style="flex:0 1 auto;min-width:0;overflow:hidden"></span>
     <span style="margin-left:auto"></span>
@@ -779,10 +779,13 @@ document.addEventListener('pointerdown',function(){if(alOn&&actx&&actx.state==='
 alPaint();
 var alReady=false;   // 첫 로딩 때 이미 벌어져 있던 차이는 소리 없이 깜빡임만
 function alertFire(){if(!alReady||!alOn)return;siren();var b=$('alBtn');b.className='on fire';setTimeout(alPaint,5000)}
-/* 2026-12-08 알림 정리: A2 최대 차이 10%p(BL, mxCheck) · A3 최대 차이 5%p(A3L, a3Check) · ▲▼ 새 신호(evCheck) — 모두 같은 사이렌. 첫 로딩 때 이미 있던 상태는 소리 없음 */
-var A3L=5,a3={key:null,ready:false},evSeen={};
-function a3Check(){var R=T5&&T5.R;if(!R||!R.last)return;var m=p3Max(R.last.r);if(m.mx==null||m.mn==null)return;
-  if(m.g>=A3L){var k=m.mx+'|'+m.mn;if(a3.ready&&k!==a3.key)alertFire();a3.key=k}else a3.key=null;a3.ready=true}
+/* 2026-12-08 알림 정리: A2 최대 차이 10%p(BL, mxCheck) · A3 쌍별 기준(a3Check) · ▲▼ 새 신호(evCheck) — 모두 같은 사이렌. 첫 로딩 때 이미 있던 상태는 소리 없음 */
+var a3={set:null};   // A3: 카드와 같은 쌍별 기준(BP가 낀 쌍 ±5%p, 나머지 ±2%p) — 새로 기준을 넘는 쌍이 생기면 알림
+function a3Check(){var R=T5&&T5.R;if(!R||!R.last)return;var r=R.last.r,cur={};
+  for(var i=0;i<SIG_IDS.length;i++)for(var j=i+1;j<SIG_IDS.length;j++){var x=SIG_IDS[i],y=SIG_IDS[j];if(r[x]==null||r[y]==null)continue;
+    var hi=r[x]>=r[y]?x:y,lo=hi===x?y:x;if(r[hi]-r[lo]>=ArbSim.th(x,y))cur[hi+'|'+lo]=1}
+  var fire=false;if(a3.set)Object.keys(cur).forEach(function(k){if(!a3.set[k])fire=true});
+  a3.set=cur;if(fire)alertFire()}
 function fmtT(t){var d=new Date((t+SH)*1000).toISOString();return d.slice(5,10).replace('-','/')+' '+d.slice(11,16)}
 function lastEv(R){var best=null;((R&&R.trades)||[]).forEach(function(x){[{k:'▲',t:x.t,a:x.b,b:x.o},x.exitT!=null?{k:'▼',t:x.exitT,a:x.o,b:x.b}:null].forEach(function(e){if(e&&(!best||e.t>=best.t))best=e})});return best}
 function evCheck(nm,R){if(!R)return;var e=lastEv(R),k=e?e.k+e.a+e.b+e.t:'';if(evSeen[nm]===undefined){evSeen[nm]=k;return}if(k&&k!==evSeen[nm])alertFire();evSeen[nm]=k}
