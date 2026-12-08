@@ -103,6 +103,19 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .card.dg{cursor:grabbing;z-index:20;opacity:.92;box-shadow:0 8px 22px rgba(0,0,0,.6);border-color:var(--gold);transition:none}
 .cards.dgm .card:not(.dg){transition:none}
 .note{color:var(--mu);font-size:12px;line-height:1.6}
+/* Arbitrage 3 (2026-12-08): back 탭 "4종목 % · 매매 표시" 복사 + 누적 GAP 카드 10개 */
+.chp3{display:inline-flex;flex-wrap:wrap;gap:4px}
+.chp{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:1px 7px;font-size:11.5px;cursor:pointer;font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none}
+.chp i{width:10px;height:3px;border-radius:2px;display:inline-block}.chp.off{opacity:.38}
+#px3 .leg{max-width:calc(100% - 200px)}#px3 .pw small{display:block;font-size:11px;font-weight:500;color:var(--mu)}
+.gcs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:8px}
+@media(max-width:700px){.gcs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gcd{position:relative;height:54px;background:#141a24;border:1px solid var(--line);border-radius:8px;padding:3px 9px;overflow:hidden;min-width:0;container-type:inline-size;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.gcd .ft{display:flex;align-items:center;font-size:12px;color:#cfd6e4;line-height:16px;white-space:nowrap}
+.gcd .ft b{font-weight:700;overflow:hidden;text-overflow:ellipsis}.gcd .ft span{margin-left:auto;font-size:10px;color:var(--mu);border:1px solid var(--line);border-radius:8px;padding:0 5px;line-height:14px;flex:none}
+.gcd .fv{white-space:nowrap;font-variant-numeric:tabular-nums;line-height:30px}
+.gcd .fv b{font-size:26px;font-size:clamp(16px,14cqw,26px);font-weight:700}
+.gcd.dg{cursor:grabbing;z-index:20;opacity:.92;box-shadow:0 8px 22px rgba(0,0,0,.6);border-color:var(--gold);transition:none}
 /* BPUSD 호가 물량 (옛 /BPUSD/ 이동) — 이 탭만 매수=초록 / 매도=빨강 */
 #dep{--buy:#2fbf71;--sell:#e5484d}
 #dep .buy{color:var(--buy)}#dep .sell{color:var(--sell)}
@@ -160,8 +173,9 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   </div>
 
   <div class="sec">
-    <div class="gh" id="a3h"><h2>Arbitrage 3</h2><span class="mu sm">GAP · 5분봉</span></div>
-    <div id="gaps"></div>
+    <div class="gh" id="a3h"><h2>Arbitrage 3</h2><span class="mu sm">4종목 % · 매매 표시 · 시작 = 0%</span><span class="chp3" id="chips3"></span><span class="sp"></span><button class="rs" data-c="px3">초기화</button><button class="hb" data-t="px3">차트 숨기기</button></div>
+    <div class="cp" id="px3"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
+    <div class="gcs" id="gcards" title="카드를 끌어 순서 변경(터치는 길게 눌러 끌기)"></div>
   </div>
 
   <div id="dep">
@@ -227,11 +241,7 @@ var SY=[
 ];
 var MXS=SY.filter(function(s){return !s.ref});   // Arbitrage 2 차트에 그리는 종목(NASDAQ100·BTC/KRW·ETH/KRW 제외, 카드엔 표시)
 var BY={};SY.forEach(function(s){BY[s.id]=s;s.src0=s.src;s.ht=[];s.hc=[];s.t=[];s.c=[];s.day=[];s.p=null;s.pAt=0});
-var GAPS=[
-  {b:'BP', o:['BTC','ETH','SOL']},
-  {b:'BTC',o:['BP','ETH','SOL']},
-  {b:'SOL',o:['BTC','ETH','BP']}   // 2026-12-08 ETH GAP → SOL GAP
-];
+var GAPS=[];   // 2026-12-08 Arbitrage 3 GAP 차트 3개는 back 탭으로 이동(여기선 비움)
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function ld(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
@@ -612,7 +622,7 @@ function t5Run(){var st=T5.st,T0=T5.T0,ds=SIG_IDS.map(function(id){return T5.d[i
   var tEnd=Math.max.apply(null,ds.map(function(D){return D.t[D.t.length-1]})),grid=[];for(var t=S0;t<=tEnd;t+=st)grid.push(t);
   var n=nowS(),tl=n-n%st;if(tl>tEnd&&SIG_IDS.every(function(id){return BY[id].p>0&&BY[id].pAt>Date.now()-120000}))grid.push(tl);   // back처럼 받은 봉 끝 + 실시간 한 칸
   T5.R=ArbSim.run({ids:SIG_IDS,grid:grid,base:base,px:function(id,t,last){var s=BY[id];return last&&s.p>0&&s.pAt>Date.now()-120000?s.p:t5Val(T5.d[id],t)}});T5.base=base;t5Apply()}
-function t5Apply(){if(!SIG||!T5.R){MX.open=[];tkRender();return}MX.sigBase=T5.base;MX.open=T5.R.trades.filter(function(x){return x.exitT==null});tkRender()}
+function t5Apply(){try{px3Build()}catch(e){}if(!SIG||!T5.R){MX.open=[];tkRender();return}MX.sigBase=T5.base;MX.open=T5.R.trades.filter(function(x){return x.exitT==null});tkRender()}
 setTimeout(function(){t5Load(true)},1500);
 setInterval(function(){if(document.hidden)return;if(Date.now()-T5.at>300000||T5.T0!==t5T0())t5Load(false);else t5Run()},60000);   // 1분마다 다시 계산, 5분마다 끝부분 다시 받기
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-T5.at>60000)t5Load(false)});   // back처럼 60초에 한 번만
@@ -663,60 +673,70 @@ MX.chart.subscribeCrosshairMove(function(p){
   MX.leg.innerHTML=h;alignPw();
 });
 
-/* ---------- Arbitrage 3: GAP 차트 3개 (기준 종목별, 상대 종목 버튼 선택) ---------- */
-$('gaps').innerHTML=GAPS.map(function(g,i){
-  return '<div class="gh'+(i?' gsec':'')+'"><h3>'+esc(BY[g.b].name)+' GAP</h3><span class="pk" data-g="'+i+'">'+g.o.map(function(o){return '<button data-o="'+o+'">'+esc(BY[g.b].name)+' vs '+esc(BY[o].name)+'</button>'}).join('')+'</span><div class="g3h"></div><span class="sp"></span><button class="rs" data-c="g'+g.b+'">초기화</button><button class="hb" data-t="g'+g.b+'">차트 숨기기</button></div>'+
-    '<div class="cp gp" id="g'+g.b+'"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>';
-}).join('');
-(function(){var h=document.querySelector('#gaps .gh'),t=$('a3h');if(!h||!t)return;while(h.firstChild)t.appendChild(h.firstChild);h.remove()})();   // 첫 GAP 줄(BPUSD GAP·버튼)을 Arbitrage 3 제목 줄로 올려 한 줄 절약
-var GP=GAPS.map(function(g,i){
-  var root=$('g'+g.b),host=root.querySelector('.host'),P={g:g,root:root,leg:root.querySelector('.leg'),g3:document.querySelector('.pk[data-g="'+i+'"]').parentElement.querySelector('.g3h'),pw:root.querySelector('.pw'),msg:root.querySelector('.cmsg'),pts:[]};
-  var o=ld('one-g-'+g.b);P.o=g.o.indexOf(o)>=0?o:g.o[0];
-  P.chart=mkChart(host);fitObs(host,P.chart);
-  P.series=P.chart.addBaselineSeries({baseValue:{type:'price',price:0},topLineColor:UP,topFillColor1:'rgba(229,72,77,.28)',topFillColor2:'rgba(229,72,77,.04)',
-    bottomLineColor:DN,bottomFillColor1:'rgba(76,141,255,.04)',bottomFillColor2:'rgba(76,141,255,.28)',lineWidth:2,
-    priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pp(v)}},
-    autoscaleInfoProvider:function(orig){var r=orig();var lo=-11,hi=11;if(!r)return {priceRange:{minValue:lo,maxValue:hi}};r.priceRange.minValue=Math.min(r.priceRange.minValue,lo);r.priceRange.maxValue=Math.max(r.priceRange.maxValue,hi);return r}});
-  [[TH,'#f2b84b'],[-TH,'#f2b84b'],[10,'#2ebd85'],[-10,'#2ebd85'],[0,'#556178']].forEach(function(l){P.series.createPriceLine({price:l[0],color:l[1],lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''})});
-  P.chart.subscribeCrosshairMove(function(p){
-    if(!p||!p.time||!P.pts.length){gShow(P,P.pts[P.pts.length-1]);return}
-    var lo=0,hi=P.pts.length-1;while(lo<hi){var m=(lo+hi)>>1;if(P.pts[m].time<p.time)lo=m+1;else hi=m}
-    if(P.pts[lo]&&P.pts[lo].time===p.time)gShow(P,P.pts[lo]);
-  });
-  var pk=document.querySelector('.pk[data-g="'+i+'"]');
-  function paint(){pk.querySelectorAll('button').forEach(function(b){b.className=b.getAttribute('data-o')===P.o?'on':''})}
-  pk.querySelectorAll('button').forEach(function(b){b.onclick=function(){P.o=b.getAttribute('data-o');sv('one-g-'+g.b,P.o);paint();gBuild(P,true)}});
-  paint();return P;
-});
-function gPoint(P,t){var a=ret24(BY[P.g.b],t),b=ret24(BY[P.o],t);return(a==null||b==null)?null:{t:t,time:t+SH,value:a-b,ra:a,rb:b}}
-function gBuild(P,fit){
-  var t1=bucket(nowS()),t0=Math.max(G3T0,t1-30*DAY),pts=[];P.wb=t1;
-  for(var t=t0;t<=t1;t+=STEP){var x=gPoint(P,t);if(x)pts.push(x)}
-  P.pts=pts;P.series.setData(pts.map(function(x){return {time:x.time,value:x.value}}));
-  if(!pts.length){P.msg.style.display='flex';P.msg.textContent=loaded?'데이터를 불러오지 못했어요':'불러오는 중…'}else P.msg.style.display='none';
-  if(fit)P.chart.timeScale().fitContent();gShow(P,pts[pts.length-1]);
+var GP=[];   // 옛 Arbitrage 3 GAP 차트(→ back 탭)
+/* ---------- Arbitrage 3 (2026-12-08): back 탭 "4종목 % · 매매 표시" 복사 — 계산은 back과 같은 T5(시작 = back-range, 기본 12/5) ---------- */
+var PX3={root:$('px3')};PX3.host=PX3.root.querySelector('.host');PX3.leg=PX3.root.querySelector('.leg');PX3.pw=PX3.root.querySelector('.pw');PX3.msg=PX3.root.querySelector('.cmsg');
+PX3.chart=mkChart(PX3.host);PX3.chart.priceScale('right').applyOptions({scaleMargins:{top:0.18,bottom:0.08}});fitObs(PX3.host,PX3.chart);
+PX3.off=ld('one-px3-off')||{};PX3.ser={};PX3.cur={};PX3.R=null;PX3.fit=false;
+function p3Tk(v){for(var i=0;i<SIG_IDS.length;i++){var id=SIG_IDS[i],c=PX3.cur[id];if(c!=null&&!PX3.off[id]&&Math.abs(c-v)<1e-9)return BY[id].tk}return ''}
+PX3.zero=PX3.chart.addLineSeries({color:'rgba(0,0,0,0)',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'custom',minMove:0.01,formatter:function(v){var k=p3Tk(v);return pc(v)+(k?'  '+k:'')}}});
+SIG_IDS.forEach(function(id){PX3.ser[id]=PX3.chart.addLineSeries({color:BY[id].col,lineWidth:id==='BP'?2.5:1.6,priceLineVisible:false,lastValueVisible:true,visible:!PX3.off[id],
+  priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pc(v)}}})});
+PX3.ser.BP.createPriceLine({price:0,color:'#556178',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
+$('chips3').innerHTML=SIG_IDS.map(function(id){return '<span class="chp'+(PX3.off[id]?' off':'')+'" data-id="'+id+'"><i style="background:'+BY[id].col+'"></i><b>'+esc(BY[id].tk)+'</b> <span class="v mu">-</span></span>'}).join('');
+document.querySelectorAll('#chips3 .chp').forEach(function(c){c.onclick=function(){var id=c.getAttribute('data-id');PX3.off[id]=!PX3.off[id];sv('one-px3-off',PX3.off);c.classList.toggle('off',!!PX3.off[id]);PX3.ser[id].applyOptions({visible:!PX3.off[id]})}});
+function px3Build(){
+  if(!PX3||!PX3.chart)return;var R=T5.R;PX3.R=R;
+  if(!R){PX3.msg.style.display='flex';return}
+  var mk=ArbSim.markers(R,SH,UP,DN);
+  SIG_IDS.forEach(function(id){var rp=R.rp[id]||[];PX3.cur[id]=rp.length?rp[rp.length-1].v:null;PX3.ser[id].setData(rp.map(function(q){return {time:q.t+SH,value:q.v}}));PX3.ser[id].setMarkers(mk[id]||[])});
+  PX3.msg.style.display='none';if(!PX3.fit){PX3.fit=true;PX3.chart.timeScale().fitContent()}px3Show(null);gcRender();
 }
-function gLive(P){
-  var t1=bucket(nowS());if(t1!==P.wb){gBuild(P,false);return}
-  var x=gPoint(P,t1);if(!x||!P.pts.length)return;var n=P.pts.length-1;
-  if(P.pts[n].t===t1)P.pts[n]=x;else if(t1>P.pts[n].t)P.pts.push(x);else return;
-  P.series.update({time:x.time,value:x.value});if(!P.hov)gShow(P,x);
+function p3Max(r){var mx=null,mn=null;SIG_IDS.forEach(function(id){var v=r[id];if(v==null)return;if(mx==null||v>r[mx])mx=id;if(mn==null||v<r[mn])mn=id});return {mx:mx,mn:mn,g:r[mx]-r[mn]}}
+function px3Show(e){
+  var R=PX3.R;if(!R)return;var L=e||R.last,m=p3Max(L.r);
+  document.querySelectorAll('#chips3 .chp').forEach(function(c){var id=c.getAttribute('data-id'),v=R.last.r[id],el=c.querySelector('.v');el.className='v '+cl(v);el.textContent=pc(v)});
+  PX3.pw.innerHTML='<span style="color:'+(m.g>=ArbSim.th(m.mx,m.mn)?UP:'#cfd6e4')+'">'+esc(pc(m.g))+'</span><small>최대 갭 '+esc(BY[m.mx].tk+' − '+BY[m.mn].tk)+'</small>';
+  try{var w=PX3.chart.priceScale('right').width();if(w>0)PX3.pw.style.right=(w+6)+'px'}catch(_){}
+  var h=e?'<span class="mu">'+esc(kst(e.t+SH))+'</span> ':'';
+  SIG_IDS.forEach(function(id){h+=' <span style="color:'+BY[id].col+'">'+esc(BY[id].tk)+'</span> <span class="'+cl(L.r[id])+'">'+esc(pc(L.r[id]))+'</span>'});
+  if(!e&&T5.T0){var d=new Date((T5.T0+SH)*1000).toISOString();h+=' <span class="mu">· 시작 '+d.slice(5,10).replace('-','/')+' '+d.slice(11,16)+'</span>'}
+  PX3.leg.innerHTML=h;
 }
-function gShow(P,pt){
-  var A=BY[P.g.b].name,B=BY[P.o].name;
-  if(!pt){P.leg.innerHTML='<b>'+esc(A)+' vs '+esc(B)+'</b>';P.pw.textContent='';if(P.g3.innerHTML)P.g3.innerHTML='';return}
-  gRows(P,pt.t);
-  var last=P.pts[P.pts.length-1],lv=last?last.value:0,tip=!last?'':lv>=TH?A+' SELL·'+B+' BUY 구간':lv<=-TH?A+' BUY·'+B+' SELL 구간':'';
-  P.leg.innerHTML='<b>'+esc(A)+' vs '+esc(B)+'</b> <span class="mu">'+esc(kst(pt.time))+'</span> <span class="'+cl(pt.value)+'">'+esc(pp(pt.value))+'</span> <span class="mu">('+esc(A)+' '+esc(pc(pt.ra))+' / '+esc(B)+' '+esc(pc(pt.rb))+')</span>'+
-    (tip?'<div class="gtip '+(lv>=0?'up':'dn')+'">'+esc(tip)+'</div>':'');   // 구간 설명은 왼쪽(범례 아래)
-  if(!last){gFit(P);return}P.pw.textContent=pp(lv);P.pw.style.color=lv>=0?UP:DN;gFit(P);
+PX3.chart.subscribeCrosshairMove(function(p){var R=PX3.R;if(!R||!p||!p.time){px3Show(null);return}var t=p.time-SH,e=null;
+  for(var i=R.eq.length-1;i>=0;i--){if(R.eq[i].t<=t){e=R.eq[i];break}}px3Show(e)});
+/* Arbitrage 3 카드 10개: 시작(back-range) 대비 누적 수익률 차이 = 기준 % − 상대 % (실시간 가격 2분 안이면 그 값, 아니면 마지막 계산값) */
+var GC=[['BP','BTC'],['BP','ETH'],['BP','SOL'],['BTC','BP'],['BTC','ETH'],['BTC','SOL'],['SOL','BTC'],['SOL','ETH'],['SOL','BP'],['ETH','BTC']];
+$('gcards').innerHTML=GC.map(function(x){var k=x[0]+'-'+x[1];return '<div class="gcd" data-id="'+k+'"><div class="ft"><b>'+esc(BY[x[0]].tk)+' vs '+esc(BY[x[1]].tk)+'</b><span title="갈아타기 기준">±'+ArbSim.th(x[0],x[1])+'</span></div><div class="fv"><b class="mu">-</b></div></div>'}).join('');
+function gcR(id){var R=PX3.R,s=BY[id],b=T5.base&&T5.base[id];if(b>0&&s.p>0&&s.pAt>Date.now()-120000)return (s.p/b-1)*100;return R&&R.last.r[id]!=null?R.last.r[id]:null}
+function gcRender(){
+  GC.forEach(function(x){var el=document.querySelector('.gcd[data-id="'+x[0]+'-'+x[1]+'"]');if(!el)return;var a=gcR(x[0]),b=gcR(x[1]),v=(a==null||b==null)?null:a-b;
+    var bEl=el.querySelector('.fv b'),t=v==null?'-':pp(v),c=v==null?'mu':cl(v);if(bEl.textContent!==t)bEl.textContent=t;if(bEl.className!==c)bEl.className=c});
 }
-function gRows(P,t){   // 위쪽 줄: 기준 vs 상대 3개 GAP(그 시각, 평소엔 최신)
-  var b=BY[P.g.b],a=ret24(b,t);
-  var h=P.g.o.map(function(o){var r=ret24(BY[o],t);if(a==null||r==null)return '';var g=a-r;
-    return '<span><b>'+esc(b.tk)+' vs '+esc(BY[o].tk)+'</b><span class="'+cl(g)+'">'+esc(pp(g))+'</span></span>'}).join('');
-  if(P.g3.innerHTML!==h)P.g3.innerHTML=h;
-}
+setInterval(function(){if(!document.hidden)gcRender()},1000);
+(function(){   // 카드 순서 드래그(Arbitrage 1 카드와 같은 방식, 저장 키 one-a3c-order)
+  var cs=$('gcards'),KEY='one-a3c-order',drag=null,tm=0;
+  var o=ld(KEY);if(o&&o.length){o.forEach(function(id){var e=cs.querySelector('.gcd[data-id="'+id+'"]');if(e)cs.appendChild(e)});
+    GC.forEach(function(x){var e=cs.querySelector('.gcd[data-id="'+x[0]+'-'+x[1]+'"]');if(e&&o.indexOf(x[0]+'-'+x[1])<0)cs.appendChild(e)})}
+  function ids(){return [].map.call(cs.querySelectorAll('.gcd'),function(c){return c.getAttribute('data-id')})}
+  function follow(e){var c=drag.el;c.style.transform='none';var r=c.getBoundingClientRect();c.style.transform='translate('+(e.clientX-drag.gx-r.left)+'px,'+(e.clientY-drag.gy-r.top)+'px)'}
+  function start(e){var c=drag.el,r=c.getBoundingClientRect();drag.on=true;drag.gx=e.clientX-r.left;drag.gy=e.clientY-r.top;c.classList.add('dg');try{c.setPointerCapture(drag.pid)}catch(_){}if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}}
+  cs.addEventListener('pointerdown',function(e){if(e.pointerType==='mouse'&&e.button!==0)return;var c=e.target.closest('.gcd');if(!c)return;
+    drag={el:c,pid:e.pointerId,x0:e.clientX,y0:e.clientY,on:false,touch:e.pointerType!=='mouse',last:e};
+    if(drag.touch){var d=drag;clearTimeout(tm);tm=setTimeout(function(){if(drag===d&&!d.on)start(d.last)},350)}});
+  cs.addEventListener('pointermove',function(e){
+    if(!drag||e.pointerId!==drag.pid)return;drag.last=e;
+    if(!drag.on){var mv=Math.abs(e.clientX-drag.x0)+Math.abs(e.clientY-drag.y0);if(drag.touch){if(mv>8){clearTimeout(tm);drag=null}return}if(mv<5)return;start(e)}
+    var list=[].slice.call(cs.querySelectorAll('.gcd')),me=drag.el;
+    for(var i=0;i<list.length;i++){var q=list[i];if(q===me)continue;var r=q.getBoundingClientRect();
+      if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){cs.insertBefore(me,list.indexOf(me)>i?q:q.nextSibling);break}}
+    follow(e);e.preventDefault()});
+  function end(){clearTimeout(tm);if(!drag)return;var d=drag;drag=null;if(!d.on)return;d.el.classList.remove('dg');d.el.style.transform='';try{d.el.releasePointerCapture(d.pid)}catch(_){}sv(KEY,ids())}
+  cs.addEventListener('pointerup',end);cs.addEventListener('pointercancel',end);
+  cs.addEventListener('contextmenu',function(e){if(drag&&drag.touch)e.preventDefault()});
+  cs.addEventListener('touchmove',function(e){if(drag&&drag.on)e.preventDefault()},{passive:false});
+  cs.addEventListener('dragstart',function(e){e.preventDefault()});
+})();
 var RW={k:''};
 function fitRows(){   // 제목 줄 GAP 4줄(Arbitrage 2 + Arbitrage 3 ×3): 시작 위치를 한 세로선에 맞추고, 글자 = 칸 높이 × 1.173(4줄 같은 크기). 자리가 모자라면 축소(16px) → 그래도 안 되면 4줄 모두 제목 아래 줄로(14px까지, 넘치면 줄바꿈)
   var gs=[].slice.call(document.querySelectorAll('.gh .g3h')).filter(function(g){return g.firstChild&&g.offsetParent});if(!gs.length)return;
@@ -734,13 +754,12 @@ function fitRows(){   // 제목 줄 GAP 4줄(Arbitrage 2 + Arbitrage 3 ×3): 시
   }
   fit(14);gs.forEach(function(g){g.style.flexWrap=''});
 }
-function gFit(P){fitRows()}
 
 /* ---------- 초기화 버튼 · 높이 · 숨기기 ---------- */
 document.querySelectorAll('.cp').forEach(addResize);
 document.querySelectorAll('.hb').forEach(function(b){b.onclick=function(){var id=b.getAttribute('data-t');setHidden(id,!$(id).classList.contains('hid'))}});
-['mx'].concat(GAPS.map(function(g){return 'g'+g.b})).forEach(function(id){if(ld('one-hid-'+id))setHidden(id,true)});
-document.querySelectorAll('.rs').forEach(function(b){b.onclick=function(){var id=b.getAttribute('data-c'),ch=id==='mx'?MX.chart:(GP.filter(function(P){return 'g'+P.g.b===id})[0]||{}).chart;
+['mx','px3'].concat(GAPS.map(function(g){return 'g'+g.b})).forEach(function(id){if(ld('one-hid-'+id))setHidden(id,true)});
+document.querySelectorAll('.rs').forEach(function(b){b.onclick=function(){var id=b.getAttribute('data-c'),ch=id==='mx'?MX.chart:id==='px3'?PX3.chart:(GP.filter(function(P){return 'g'+P.g.b===id})[0]||{}).chart;
   if(ch){ch.timeScale().fitContent();ch.priceScale('right').applyOptions({autoScale:true})}}});
 
 /* ---------- Alert: ±5% 차이가 새로 생기면 사이렌 1회 ---------- */
@@ -759,7 +778,7 @@ function alertFire(){if(!alReady||!alOn)return;siren();var b=$('alBtn');b.classN
 
 /* ---------- 갱신 루프 ---------- */
 var built=false;
-function rebuild(){var f=!built;built=true;mxBuild(f);GP.forEach(function(P){gBuild(P,f)});mxShow(false);alReady=true}
+function rebuild(){var f=!built;built=true;mxBuild(f);mxShow(false);alReady=true}
 function g3Fit(){   // Arbitrage 2 GAP 4개: 제목 줄, 시작선·글자 = fitRows. 선은 큰 숫자 박스 아래로
   var g=MX.g3,pw=MX.pw;if(!g)return;
   fitRows();
@@ -768,16 +787,15 @@ function g3Fit(){   // Arbitrage 2 GAP 4개: 제목 줄, 시작선·글자 = fit
 }
 function alignPw(){   // 큰 숫자 오른쪽 끝을 차트 끝선(가격 눈금 왼쪽 경계)에 맞춤
   [[MX.chart,MX.pw]].concat(GP.map(function(P){return [P.chart,P.pw]})).forEach(function(x){try{var w=x[0].priceScale('right').width();if(w>0)x[1].style.right=(w+6)+'px'}catch(_){}});
-  g3Fit();GP.forEach(gFit);
+  g3Fit();
 }
 function tick(){
   if(!loaded)return;
-  if(document.hidden){if(alOn&&dirty){dirty=false;mxLive();GP.forEach(gLive);mxCheck()}return}   // 다른 탭을 보고 있어도 Alert ON이면 판정·사이렌 유지
-  if(dirty){dirty=false;mxLive();GP.forEach(gLive);renderCards()}
+  if(document.hidden){if(alOn&&dirty){dirty=false;mxLive();mxCheck()}return}   // 다른 탭을 보고 있어도 Alert ON이면 판정·사이렌 유지
+  if(dirty){dirty=false;mxLive();renderCards()}
   mxShow(MX.leg.innerHTML.indexOf('최대 차이')<0&&MX.hov);
 }
 MX.root.addEventListener('pointerleave',function(){MX.hov=false});MX.root.addEventListener('pointerenter',function(){MX.hov=true});
-GP.forEach(function(P){P.root.addEventListener('pointerenter',function(){P.hov=true});P.root.addEventListener('pointerleave',function(){P.hov=false;gShow(P,P.pts[P.pts.length-1])})});
 setInterval(tick,1000);
 setInterval(function(){if(!document.hidden)renderCards()},5000);   // 깜빡임 종료·카드 크기 변화 반영
 setInterval(pollBP,10000);setInterval(pollUp,15000);setInterval(pollYF,15000);

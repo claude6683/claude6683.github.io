@@ -62,6 +62,18 @@ tr.tot td{font-weight:700;border-top:1px solid var(--line)}
 .per{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px}
 .per input[type=date]{background:#10141b;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-size:12px;color-scheme:dark}
 .per .warn{color:var(--gold)}
+/* 24h GAP 차트 3개 (2026-12-08 ONE Arbitrage 3에서 이동) */
+.gp{height:240px}
+.gp .leg{max-width:calc(100% - 140px)}
+.gp .pw{border:2px solid currentColor;border-radius:8px;padding:0 .28em;background:rgba(16,20,27,.55)}
+.gp .pw:empty{display:none}
+.gsec{margin-top:14px}
+.gh h3{font-size:14px;margin:0;color:#fff}
+.pk{display:inline-flex;flex-wrap:wrap;gap:4px}
+.gh .g3h{flex:1 1 0;min-width:0;display:flex;justify-content:center;gap:.8em;overflow:hidden;white-space:nowrap;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.gh .g3h:empty{display:none}.g3h b{color:#cfd6e4;font-weight:700;margin-right:.3em}
+@media(max-width:999px){.gh .g3h{flex:1 1 100%;order:9;flex-wrap:wrap;justify-content:flex-start;gap:0 .8em;font-size:15px}}
+.gtip{font-size:15px;font-weight:700;margin-top:2px}
 details summary{cursor:pointer;color:var(--mu);font-size:13px}
 details ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
 </style>
@@ -118,6 +130,11 @@ details ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
   <div class="sec">
     <div class="gh"><h2>홀딩 vs 아비트라지</h2><span class="mu sm">원금 8,000만원</span><span class="sp"></span><button id="umB">%</button><button class="rs" data-c="eq">초기화</button><button class="hb" data-t="eq">차트 숨기기</button></div>
     <div class="cp" id="eq"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
+  </div>
+
+  <div class="sec">
+    <div class="gh" id="a3h"><h2>24h GAP</h2><span class="mu sm">5분봉 · 12/5~</span></div>
+    <div id="gaps"></div>
   </div>
 
   <div class="sec">
@@ -405,6 +422,105 @@ document.querySelectorAll('.qk').forEach(function(b){b.onclick=function(){var q=
   if(q==='1205')f=DEF_D;else if(q==='all')f=MIN_D;else f=t2d(nowS()-(+q)*86400);apply(f,'',q)}});
 ivPaint();inPaint();
 loadAll(true);wsBP();
+/* ---------- 24h GAP 차트 3개 (2026-12-08 ONE 탭 Arbitrage 3에서 이동, 계산·모양 그대로) ----------
+   GAP = 기준 24h 수익률 − 상대 24h 수익률, 5분봉, 12/5 00:00(KST)부터(24h 수익률 때문에 하루 앞부터 받음), ±5 점선. back 기간 선택과 무관. */
+(function(){
+var STEP=300,DAY=86400,TH=5,G3T0=d2t('2026-12-05');
+var GAPS=[{b:'BP',o:['BTC','ETH','SOL']},{b:'BTC',o:['BP','ETH','SOL']},{b:'SOL',o:['BTC','ETH','BP']}];
+var NM={BP:'BPUSD',BTC:'BTC',ETH:'ETH',SOL:'SOL'},TK={BP:'BP',BTC:'BTC',ETH:'ETH',SOL:'SOL'};
+var D={};SY.forEach(function(s){D[s.id]={t:[],c:[]}});
+function bk(t){return t-t%STEP}
+function pp(v){return (v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2)+'%'}
+function gcl(v){return v==null?'mu':v>=0?'up':'dn'}
+function vAt(id,t){var d=D[id],a=d.t;if(!a.length||t<a[0])return null;var lo=0,hi=a.length-1;while(lo<hi){var m=(lo+hi+1)>>1;if(a[m]<=t)lo=m;else hi=m-1}return d.c[lo]}
+function ret24(id,t){var a1=vAt(id,t),a0=vAt(id,t-DAY);return(a1>0&&a0>0)?(a1/a0-1)*100:null}
+$('gaps').innerHTML=GAPS.map(function(g,i){
+  return '<div class="gh'+(i?' gsec':'')+'"><h3>'+esc(NM[g.b])+' GAP</h3><span class="pk" data-g="'+i+'">'+g.o.map(function(o){return '<button data-o="'+o+'">'+esc(NM[g.b])+' vs '+esc(NM[o])+'</button>'}).join('')+'</span><div class="g3h"></div><span class="sp"></span><button class="grs" data-c="g'+g.b+'">초기화</button><button class="hb" data-t="g'+g.b+'">차트 숨기기</button></div>'+
+    '<div class="cp gp" id="g'+g.b+'"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>';
+}).join('');
+var GP=GAPS.map(function(g,i){
+  var root=$('g'+g.b),host=root.querySelector('.host'),pk=document.querySelector('#gaps .pk[data-g="'+i+'"]'),P={g:g,root:root,leg:root.querySelector('.leg'),g3:pk.parentElement.querySelector('.g3h'),pw:root.querySelector('.pw'),msg:root.querySelector('.cmsg'),pts:[]};
+  var o=ld('one-g-'+g.b);P.o=g.o.indexOf(o)>=0?o:g.o[0];   // ONE 때 고른 상대 그대로
+  P.chart=mkChart(host);P.chart.priceScale('right').applyOptions({scaleMargins:{top:0.12,bottom:0.08}});fitObs(host,P.chart);
+  P.series=P.chart.addBaselineSeries({baseValue:{type:'price',price:0},topLineColor:UP,topFillColor1:'rgba(229,72,77,.28)',topFillColor2:'rgba(229,72,77,.04)',
+    bottomLineColor:DN,bottomFillColor1:'rgba(76,141,255,.04)',bottomFillColor2:'rgba(76,141,255,.28)',lineWidth:2,
+    priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pp(v)}},
+    autoscaleInfoProvider:function(orig){var r=orig();var lo=-11,hi=11;if(!r)return {priceRange:{minValue:lo,maxValue:hi}};r.priceRange.minValue=Math.min(r.priceRange.minValue,lo);r.priceRange.maxValue=Math.max(r.priceRange.maxValue,hi);return r}});
+  [[TH,'#f2b84b'],[-TH,'#f2b84b'],[10,'#2ebd85'],[-10,'#2ebd85'],[0,'#556178']].forEach(function(l){P.series.createPriceLine({price:l[0],color:l[1],lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''})});
+  P.chart.subscribeCrosshairMove(function(p){
+    if(!p||!p.time||!P.pts.length){gShow(P,P.pts[P.pts.length-1]);return}
+    var lo=0,hi=P.pts.length-1;while(lo<hi){var m=(lo+hi)>>1;if(P.pts[m].time<p.time)lo=m+1;else hi=m}
+    if(P.pts[lo]&&P.pts[lo].time===p.time)gShow(P,P.pts[lo]);
+  });
+  function paint(){pk.querySelectorAll('button').forEach(function(b){b.className=b.getAttribute('data-o')===P.o?'on':''})}
+  pk.querySelectorAll('button').forEach(function(b){b.onclick=function(){P.o=b.getAttribute('data-o');sv('one-g-'+g.b,P.o);paint();gBuild(P,true)}});
+  paint();addResize(root);
+  root.addEventListener('pointerenter',function(){P.hov=true});root.addEventListener('pointerleave',function(){P.hov=false;gShow(P,P.pts[P.pts.length-1])});
+  return P;
+});
+(function(){var h=document.querySelector('#gaps .gh'),t=$('a3h');if(!h||!t)return;while(h.firstChild)t.appendChild(h.firstChild);h.remove()})();   // 첫 줄(BPUSD GAP·버튼)을 제목 줄로 올려 한 줄 절약
+document.querySelectorAll('#a3h .hb,#gaps .hb').forEach(function(b){var id=b.getAttribute('data-t');b.onclick=function(){setHidden(id,!$(id).classList.contains('hid'))};if(ld('back-hid-'+id))setHidden(id,true)});
+document.querySelectorAll('.grs').forEach(function(b){b.onclick=function(){var P=GP.filter(function(P){return 'g'+P.g.b===b.getAttribute('data-c')})[0];if(P){P.chart.timeScale().fitContent();P.chart.priceScale('right').applyOptions({autoScale:true})}}});
+var loaded=false;
+function gPoint(P,t){var a=ret24(P.g.b,t),b=ret24(P.o,t);return(a==null||b==null)?null:{t:t,time:t+SH,value:a-b,ra:a,rb:b}}
+function gBuild(P,fit){
+  var t1=bk(nowS()),t0=Math.max(G3T0,t1-30*DAY),pts=[];P.wb=t1;
+  for(var t=t0;t<=t1;t+=STEP){var x=gPoint(P,t);if(x)pts.push(x)}
+  P.pts=pts;P.series.setData(pts.map(function(x){return {time:x.time,value:x.value}}));
+  if(!pts.length){P.msg.style.display='flex';P.msg.textContent=loaded?'데이터를 불러오지 못했어요':'불러오는 중…'}else P.msg.style.display='none';
+  if(fit)P.chart.timeScale().fitContent();gShow(P,pts[pts.length-1]);
+}
+function gLive(P){
+  var t1=bk(nowS());if(t1!==P.wb){gBuild(P,false);return}
+  var x=gPoint(P,t1);if(!x||!P.pts.length)return;var n=P.pts.length-1;
+  if(P.pts[n].t===t1)P.pts[n]=x;else if(t1>P.pts[n].t)P.pts.push(x);else return;
+  P.series.update({time:x.time,value:x.value});if(!P.hov)gShow(P,x);
+}
+function gShow(P,pt){
+  var A=NM[P.g.b],B=NM[P.o];
+  if(!pt){P.leg.innerHTML='<b>'+esc(A)+' vs '+esc(B)+'</b>';P.pw.textContent='';if(P.g3.innerHTML)P.g3.innerHTML='';return}
+  gRows(P,pt.t);
+  var last=P.pts[P.pts.length-1],lv=last?last.value:0,tip=!last?'':lv>=TH?A+' SELL·'+B+' BUY 구간':lv<=-TH?A+' BUY·'+B+' SELL 구간':'';
+  P.leg.innerHTML='<b>'+esc(A)+' vs '+esc(B)+'</b> <span class="mu">'+esc(kst(pt.t))+'</span> <span class="'+gcl(pt.value)+'">'+esc(pp(pt.value))+'</span> <span class="mu">('+esc(A)+' '+esc(pc(pt.ra))+' / '+esc(B)+' '+esc(pc(pt.rb))+')</span>'+
+    (tip?'<div class="gtip '+(lv>=0?'up':'dn')+'">'+esc(tip)+'</div>':'');
+  if(last){P.pw.textContent=pp(lv);P.pw.style.color=lv>=0?UP:DN}
+  try{var w=P.chart.priceScale('right').width();if(w>0)P.pw.style.right=(w+6)+'px'}catch(_){}
+}
+function gRows(P,t){   // 제목 줄: 기준 vs 상대 3개 GAP(그 시각, 평소엔 최신)
+  var a=ret24(P.g.b,t);
+  var h=P.g.o.map(function(o){var r=ret24(o,t);if(a==null||r==null)return '';var g=a-r;
+    return '<span><b>'+esc(TK[P.g.b])+' vs '+esc(TK[o])+'</b><span class="'+gcl(g)+'">'+esc(pp(g))+'</span></span>'}).join('');
+  if(P.g3.innerHTML!==h){P.g3.innerHTML=h;gFit(P.g3)}
+}
+function gFit(el){   // 넓은 화면: 18px에서 폭이 모자라면 11px까지 축소
+  if(window.innerWidth<1000){el.style.fontSize='';return}var f=18;el.style.fontSize=f+'px';while(f>11&&el.scrollWidth>el.clientWidth+1){f--;el.style.fontSize=f+'px'}
+}
+window.addEventListener('resize',function(){GP.forEach(function(P){gFit(P.g3)})});
+var busy=0,lastAt=0;
+function load(full){
+  if(busy)return;busy=1;var t0=Math.max(G3T0,bk(nowS())-30*DAY)-DAY,end=nowS()+STEP,CH=900*STEP;
+  SY.reduce(function(pr,s){return pr.then(function(){
+    var d=D[s.id],from=(full||!d.t.length)?t0:Math.max(t0,d.t[d.t.length-1]-2*STEP),out=[],ch=[];
+    for(var a=from;a<end;a+=CH)ch.push([a,Math.min(a+CH,end)]);
+    return ch.reduce(function(p2,c){return p2.then(function(){return getJ(API+'/klines?symbol='+s.k+'&interval=5m&startTime='+c[0]+'&endTime='+c[1]).then(function(j){parseK(j,out)})})},Promise.resolve()).then(function(){
+      var all=[];for(var i=0;i<d.t.length;i++)if(d.t[i]<from&&d.t[i]>=t0)all.push([d.t[i],d.c[i]]);
+      all=all.concat(out.filter(function(x){return x[0]>=t0})).sort(function(x,y){return x[0]-y[0]});var t=[],c=[];
+      all.forEach(function(x){if(t.length&&t[t.length-1]===x[0])c[c.length-1]=x[1];else{t.push(x[0]);c.push(x[1])}});
+      if(t.length){d.t=t;d.c=c}
+    }).catch(function(){});
+  })},Promise.resolve()).then(function(){loaded=true;lastAt=Date.now();busy=0;GP.forEach(function(P){gBuild(P,!P.built);P.built=1})});
+}
+function live(){   // 실시간 가격(2분 안)을 마지막 5분 칸에 반영
+  if(!loaded||document.hidden)return;var tb=bk(nowS()),ch=false;
+  SY.forEach(function(s){var d=D[s.id],n=d.t.length-1;if(n<0||!(s.p>0)||s.pAt<Date.now()-120000)return;
+    if(d.t[n]===tb)d.c[n]=s.p;else if(tb>d.t[n]){d.t.push(tb);d.c.push(s.p)}ch=true});
+  if(ch)GP.forEach(gLive);
+}
+setTimeout(function(){load(true)},1200);   // 위쪽 백테스트 불러오기가 먼저 시작하도록 조금 늦춤
+setInterval(live,1000);
+setInterval(function(){if(!document.hidden)load(false)},300000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-lastAt>60000)load(false)});
+})();
 })();
 </script>
 <script src="../ONE/sound.js"></script>
