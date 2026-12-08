@@ -211,6 +211,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 (function(){
 'use strict';
 var UP='#e5484d',DN='#4c8dff',SH=9*3600,STEP=300,DAY=86400;
+var G3T0=Date.parse('2026-12-05T00:00:00Z')/1000-SH;   // Arbitrage 3 GAP 차트 시작 = 12/5 00:00(KST), 24h 수익률 때문에 데이터는 하루 더 앞(12/4 00시)부터 받음
 var WORKER='https://live-quotes.nikemix99.workers.dev';
 var API='https://api.backpack.exchange/api/v1',HL='https://api.hyperliquid.xyz/info';
 var TH=5;   // Arbitrage 3 GAP 기준선 ±5%p
@@ -286,14 +287,16 @@ function upPages(path,market,total){   // 업비트 캔들(최신→과거) 페�
 }
 function upT(x){return Math.floor(Date.parse(x.candle_date_time_utc+'Z')/1000)}
 function load5m(s){
-  var end=Date.now(),start=end-(3*DAY+1200)*1000;
+  var end=Date.now(),start=Math.min(end-(3*DAY+1200)*1000,(G3T0-DAY-3600)*1000);
   if(s.src==='up')return upPages('minutes/5',s.k,870).then(function(j){if(!j.length)throw new Error('empty');setBars(s,j.map(function(x){return [upT(x),+x.trade_price]}))});
-  if(s.src==='bp')return getJ(API+'/klines?symbol='+s.k+'&interval=5m&startTime='+Math.floor(start/1000)).then(function(j){
-    setBars(s,j.map(function(x){return [Math.floor(Date.parse(String(x.start).replace(' ','T')+'Z')/1000),+x.close]}))});
+  if(s.src==='bp'){var ch=[],a0=Math.floor(start/1000),e0=Math.floor(end/1000)+STEP;for(var a=a0;a<e0;a+=900*STEP)ch.push([a,Math.min(a+900*STEP,e0)]);   // 백팩 klines는 한 번에 최대 약 1000봉 → 900봉씩 나눠 받음
+    return Promise.all(ch.map(function(c){return getJ(API+'/klines?symbol='+s.k+'&interval=5m&startTime='+c[0]+'&endTime='+c[1])})).then(function(r){var out=[];
+      r.forEach(function(j){if(!Array.isArray(j))throw new Error('bad');j.forEach(function(x){out.push([Math.floor(Date.parse(String(x.start).replace(' ','T')+'Z')/1000),+x.close])})});
+      if(!out.length)throw new Error('empty');setBars(s,out)})}
   if(s.src==='hl')return hlPost({type:'candleSnapshot',req:{coin:s.k,interval:'5m',startTime:start,endTime:end}}).then(function(j){
     if(!Array.isArray(j)||!j.length)throw new Error('empty');
     setBars(s,j.map(function(x){return [Math.floor(x.t/1000),+x.c]}))}).catch(function(){s.src='yf';return load5m(s)});
-  return getJ('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(s.yf)+'?range=5d&interval=5m&includePrePost=true').then(function(j){
+  return getJ('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(s.yf)+'?range=10d&interval=5m&includePrePost=true').then(function(j){
     var r=j.chart.result[0],ts=r.timestamp||[],c=(r.indicators.quote[0]||{}).close||[],out=[];
     ts.forEach(function(t,i){if(c[i]!=null)out.push([t,+c[i]])});setBars(s,out)});
 }
@@ -687,7 +690,7 @@ var GP=GAPS.map(function(g,i){
 });
 function gPoint(P,t){var a=ret24(BY[P.g.b],t),b=ret24(BY[P.o],t);return(a==null||b==null)?null:{t:t,time:t+SH,value:a-b,ra:a,rb:b}}
 function gBuild(P,fit){
-  var t1=bucket(nowS()),t0=t1-2*DAY,pts=[];P.wb=t1;
+  var t1=bucket(nowS()),t0=Math.max(G3T0,t1-30*DAY),pts=[];P.wb=t1;
   for(var t=t0;t<=t1;t+=STEP){var x=gPoint(P,t);if(x)pts.push(x)}
   P.pts=pts;P.series.setData(pts.map(function(x){return {time:x.time,value:x.value}}));
   if(!pts.length){P.msg.style.display='flex';P.msg.textContent=loaded?'데이터를 불러오지 못했어요':'불러오는 중…'}else P.msg.style.display='none';
