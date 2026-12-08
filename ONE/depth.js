@@ -6,7 +6,8 @@ var API='https://api.backpack.exchange/api/v1/depth?symbol='+SYMBOL;
 var WORKER='https://live-quotes.nikemix99.workers.dev';
 var NS='http://www.w3.org/2000/svg';
 var RANGES=[5,10,20,50];       // ±% 범위
-var BINS=20;                   // 한쪽 구간 개수 (구간 폭 = 범위/20)
+var BINS=20;
+var FILLQ=2500;                 // 시장가 체결 계산 수량(BP)                   // 한쪽 구간 개수 (구간 폭 = 범위/20)
 var st={range:20,xmode:'pct',data:null,fails:0,busy:false};
 var $=function(i){return document.getElementById(i)};
 
@@ -89,6 +90,12 @@ function renderSummary(d,b){
   var spread=d.asks[0].p-d.bids[0].p;
   $('dSMid').textContent='$'+fmt(b.mid,pd);
   $('dSSpr').textContent='스프레드 '+fmt(spread,pd)+' ('+(spread/b.mid*100).toFixed(3)+'%)';
+  // BP 2,500개 시장가 체결 시 평균가가 중간가에서 벌어지는 정도(호가를 위에서부터 소진)
+  function walk(lv,qty){var r=qty,c=0,last=0;for(var i=0;i<lv.length&&r>0;i++){var t=Math.min(r,lv[i].q);c+=t*lv[i].p;r-=t;last=lv[i].p}return r>0?null:{avg:c/qty,last:last}}
+  var fb=walk(d.asks,FILLQ),fs=walk(d.bids,FILLQ),fe=$('dSFill');fe.textContent='';
+  var sb=h('span','buy',fb?'+'+((fb.avg-b.mid)/b.mid*100).toFixed(2)+'%':'물량 부족'),ss=h('span','sell',fs?'−'+((b.mid-fs.avg)/b.mid*100).toFixed(2)+'%':'물량 부족');
+  fe.appendChild(h('span','mu','매수 '));fe.appendChild(sb);fe.appendChild(h('span','mu',' / 매도 '));fe.appendChild(ss);
+  $('dSFillP').textContent='평균 '+(fb?'$'+fmt(fb.avg,pd):'-')+' / '+(fs?'$'+fmt(fs.avg,pd):'-');
   var bw=tot>0?bu/tot*100:50;
   $('dSegB').style.width=bw.toFixed(1)+'%';$('dSegA').style.width=(100-bw).toFixed(1)+'%';
   $('dSegB').textContent='매수 '+bw.toFixed(0)+'%';$('dSegA').textContent='매도 '+(100-bw).toFixed(0)+'%';
