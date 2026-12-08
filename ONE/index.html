@@ -37,6 +37,12 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .tk .grp{display:inline-flex;flex:none}.tk .it{flex:none;margin-right:44px}
 @keyframes tkmove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media(max-width:999px){.gh .tk{flex:1 1 100%;order:9}}
+#tk{font-size:16px;line-height:22px}   /* 2026-12-08: 진행 중 매매 띠를 Arbitrage 1 제목 줄로, 글자 = Arbitrage 1 제목 크기 */
+/* 2026-12-08: Arbitrage 2 GAP 4개(ETH − BTC …)를 차트 안에서 제목 줄 가운데로 */
+.gh .g3h{flex:1 1 0;min-width:0;display:flex;justify-content:center;gap:.8em;overflow:hidden;white-space:nowrap;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.gh .g3h:empty{display:none}.gh .g3h:not(:empty)+.sp{display:none}
+.g3h b{color:#cfd6e4;font-weight:700;margin-right:.3em}
+@media(max-width:999px){.gh .g3h{flex:1 1 100%;order:9;justify-content:flex-start}}
 @media(prefers-reduced-motion:reduce){.tk .tkt{animation:none}}
 .gsec{margin-top:14px}
 .sm{font-size:12px}
@@ -146,13 +152,13 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>Arbitrage 1</h2><span class="mu sm">LIVE</span></div>
+    <div class="gh"><h2>Arbitrage 1</h2><span class="mu sm">LIVE</span><div class="tk" id="tk" title="진행 중인 갈아타기 매매만 표시(마우스를 올리면 멈춤)"></div></div>
     <div class="a1" id="a1"><div class="cards" id="cards"></div></div>
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>Arbitrage 2</h2><span class="mu sm">10D % · 1시간봉</span><span class="chips" id="chips"></span><div class="tk" id="tk" title="진행 중인 갈아타기 매매만 표시(마우스를 올리면 멈춤)"></div><span class="sp"></span><button id="sigB" title="back 탭 규칙(BP 쌍 ±5%·나머지 ±2%)으로 계산한 갈아타기 신호 — 마감된 1시간봉 기준이라 back 탭(5분봉) 기록과 조금 다를 수 있음">신호</button><button class="rs" data-c="mx">초기화</button><button class="hb" data-t="mx">차트 숨기기</button></div>
-    <div class="cp" id="mx"><div class="host"></div><div class="leg"></div><div class="g3"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
+    <div class="gh"><h2>Arbitrage 2</h2><span class="mu sm">10D % · 1시간봉</span><span class="chips" id="chips"></span><div class="g3h" id="g3h"></div><span class="sp"></span><button id="sigB" title="back 탭 규칙(BP 쌍 ±5%·나머지 ±2%)으로 계산한 갈아타기 신호 — 마감된 1시간봉 기준이라 back 탭(5분봉) 기록과 조금 다를 수 있음">신호</button><button class="rs" data-c="mx">초기화</button><button class="hb" data-t="mx">차트 숨기기</button></div>
+    <div class="cp" id="mx"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
   </div>
 
   <div class="sec">
@@ -513,7 +519,7 @@ function mkChart(host){
 function fitObs(host,ch){new ResizeObserver(function(){if(host.clientWidth)ch.applyOptions({width:host.clientWidth,height:host.clientHeight})}).observe(host)}
 
 /* ---------- Arbitrage 2: 7종목 24시간 % 한 차트 + ±5% 차이 깜빡임 ---------- */
-var MX={root:$('mx')};MX.host=MX.root.querySelector('.host');MX.leg=MX.root.querySelector('.leg');MX.pw=MX.root.querySelector('.pw');MX.g3=MX.root.querySelector('.g3');MX.msg=MX.root.querySelector('.cmsg');
+var MX={root:$('mx')};MX.host=MX.root.querySelector('.host');MX.leg=MX.root.querySelector('.leg');MX.pw=MX.root.querySelector('.pw');MX.g3=$('g3h');MX.msg=MX.root.querySelector('.cmsg');
 MX.chart=mkChart(MX.host);MX.chart.priceScale('right').applyOptions({scaleMargins:{top:0.2,bottom:0.08}});   // 위쪽 큰 숫자 줄과 선이 겹치지 않게
 fitObs(MX.host,MX.chart);MX.off=ld('one-mx-off')||{};MX.cur={};MX.base={};MX.wb=0;MX.pick=null;
 function lastTk(v){for(var i=0;i<SY.length;i++){var id=SY[i].id,c=MX.cur&&MX.cur[id];if(c!=null&&!MX.off[id]&&Math.abs(c-v)<1e-9)return SY[i].tk}return ''}   // 오른쪽 끝 %라벨 옆 티커
@@ -595,7 +601,7 @@ function mxCheck(){
   return {mx:mx,mn:mn,spread:spread};
 }
 var ROWS=[['ETH','BTC'],['ETH','BP'],['ETH','SOL'],['BP','BTC']];   // 위쪽 GAP 4개 (앞 − 뒤)
-function mxRows(get){   // 위쪽(큰 워터마크 왼쪽): ETH − BTC / ETH − BP / ETH − SOL 각각의 GAP, 워터마크와 같은 글자 크기
+function mxRows(get){   // 제목 줄 가운데(2026-12-08 이동): ETH − BTC / ETH − BP / ETH − SOL 각각의 GAP, 워터마크와 같은 글자 크기
   var h=ROWS.map(function(r){var a=get(r[0]),v=get(r[1]);if(a==null||v==null)return '';var g=a-v;
     return '<span><b>'+esc(BY[r[0]].tk)+' − '+esc(BY[r[1]].tk)+'</b><span class="'+cl(g)+'">'+esc(pp(g))+'</span></span>'}).join('');
   if(MX.g3.innerHTML!==h)MX.g3.innerHTML=h;
@@ -725,19 +731,11 @@ function alertFire(){if(!alReady||!alOn)return;siren();var b=$('alBtn');b.classN
 /* ---------- 갱신 루프 ---------- */
 var built=false;
 function rebuild(){var f=!built;built=true;mxBuild(f);GP.forEach(function(P){gBuild(P,f)});mxShow(false);alReady=true}
-function g3Fit(){   // Arbitrage 2 GAP 4개: 위쪽 줄, 큰 워터마크 왼쪽, 같은 글자 크기. 폭이 모자라면 글자를 줄이고, 그래도 안 되면 세로. 범례는 그 아래로 내림
+function g3Fit(){   // Arbitrage 2 GAP 4개: 제목 줄 가운데. 폭이 모자라면 글자 축소(18→11px). 선은 큰 숫자 박스 아래로
   var g=MX.g3,pw=MX.pw;if(!g)return;
-  if(!g.firstChild){MX.leg.style.top='';return}
-  var W=MX.root.clientWidth,mob=window.matchMedia('(max-width:560px)').matches;
-  var pr=parseFloat(pw.style.right)||70,fs=parseFloat(getComputedStyle(pw).fontSize)||28;
-  g.classList.remove('col');g.style.top='4px';g.style.fontSize=fs+'px';
-  var right=mob?pr:pr+pw.offsetWidth+fs*0.8,avail=W-right-10;
-  if(!mob){g.style.right=right+'px';var nat=g.scrollWidth;
-    if(nat>avail){var f=Math.floor(fs*avail/nat);if(f>=14)g.style.fontSize=f+'px';else{g.classList.add('col');g.style.right=pr+'px';g.style.fontSize='18px';g.style.top=(pw.offsetTop+pw.offsetHeight+2)+'px'}}}
-  else{g.classList.add('col');g.style.right=pr+'px';g.style.fontSize='16px'}
-  var bot=g.offsetTop+g.offsetHeight;MX.leg.style.top=(g.classList.contains('col')&&!mob?6:bot+4)+'px';
-  var H=MX.root.clientHeight||300,tm=Math.min(0.45,Math.max(0.08,(bot+6)/H)),lh=MX.lh=Math.max(MX.lh||0,MX.leg.offsetHeight||0),bm=Math.min(0.4,Math.max(0.08,(lh+40)/H));   // 아래 범례 자리만큼 선을 위로
-  if(Math.abs((MX.tm||0)-tm)>0.01||Math.abs((MX.bm||0)-bm)>0.01){MX.tm=tm;MX.bm=bm;MX.chart.priceScale('right').applyOptions({scaleMargins:{top:tm,bottom:bm}})}   // 선은 큰 숫자 줄 아래로
+  if(g.firstChild&&g.clientWidth){var f=18;g.style.fontSize=f+'px';while(f>11&&g.scrollWidth>g.clientWidth+1){f--;g.style.fontSize=f+'px'}}
+  var H=MX.root.clientHeight||300,bot=pw.textContent?pw.offsetTop+pw.offsetHeight:0,tm=Math.min(0.45,Math.max(0.08,(bot+6)/H)),lh=MX.lh=Math.max(MX.lh||0,MX.leg.offsetHeight||0),bm=Math.min(0.4,Math.max(0.08,(lh+40)/H));   // 아래 범례 자리만큼 선을 위로
+  if(Math.abs((MX.tm||0)-tm)>0.01||Math.abs((MX.bm||0)-bm)>0.01){MX.tm=tm;MX.bm=bm;MX.chart.priceScale('right').applyOptions({scaleMargins:{top:tm,bottom:bm}})}
 }
 function alignPw(){   // 큰 숫자 오른쪽 끝을 차트 끝선(가격 눈금 왼쪽 경계)에 맞춤
   [[MX.chart,MX.pw]].concat(GP.map(function(P){return [P.chart,P.pw]})).forEach(function(x){try{var w=x[0].priceScale('right').width();if(w>0)x[1].style.right=(w+6)+'px'}catch(_){}});
