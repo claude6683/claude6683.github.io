@@ -116,6 +116,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .gcd .ft b{font-weight:700;overflow:hidden;text-overflow:ellipsis;min-width:0}.gcd .ft span{margin-left:auto;font-size:.72em;color:var(--mu);border:1px solid var(--line);border-radius:8px;padding:0 .4em;line-height:1.2;flex:none}
 .gcd .fv{white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:2px}
 .gcd .fv b{font-size:clamp(12px,22cqw,40px);font-weight:700}
+.gcd .fv{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.3em}.gcd .fv small{font-size:clamp(9px,9.5cqw,16px);font-weight:700;white-space:nowrap}   /* Arbitrage 2 카드: 값 옆 (24시간 평균 대비 ±%) */
 .gcd.dg{cursor:grabbing;z-index:20;opacity:.92;box-shadow:0 8px 22px rgba(0,0,0,.6);border-color:var(--gold);transition:none}
 /* BPUSD 호가 물량 (옛 /BPUSD/ 이동) — 이 탭만 매수=초록 / 매도=빨강 */
 #dep{--buy:#2fbf71;--sell:#e5484d}
@@ -172,6 +173,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   <div class="sec">
     <div class="gh"><h2>Arbitrage 2</h2><span class="mu sm">10D % · 1시간봉</span><span class="chips" id="chips"></span><div class="g3h" id="g3h"></div><span class="sp"></span><button id="sigB" title="back 탭 규칙(BP 쌍 ±5%·나머지 ±2%)으로 계산한 갈아타기 신호 — 마감된 1시간봉 기준이라 back 탭(5분봉) 기록과 조금 다를 수 있음">신호</button><button class="rs" data-c="mx">초기화</button><button class="hb" data-t="mx">차트 숨기기</button></div>
     <div class="cp" id="mx"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>
+    <div class="gcs" id="g2cards" title="카드를 끌어 순서 변경(터치는 길게 눌러 끌기)"></div>
   </div>
 
   <div class="sec">
@@ -542,7 +544,7 @@ function fitObs(host,ch){new ResizeObserver(function(){if(host.clientWidth)ch.ap
 /* ---------- Arbitrage 2: 7종목 24시간 % 한 차트 + ±5% 차이 깜빡임 ---------- */
 var MX={root:$('mx')};MX.host=MX.root.querySelector('.host');MX.leg=MX.root.querySelector('.leg');MX.pw=MX.root.querySelector('.pw');MX.g3=$('g3h');MX.msg=MX.root.querySelector('.cmsg');
 MX.chart=mkChart(MX.host);MX.chart.priceScale('right').applyOptions({scaleMargins:{top:0.2,bottom:0.08}});   // 위쪽 큰 숫자 줄과 선이 겹치지 않게
-fitObs(MX.host,MX.chart);MX.off=ld('one-mx-off')||{};MX.cur={};MX.base={};MX.wb=0;MX.pick=null;
+fitObs(MX.host,MX.chart);MX.off=ld('one-mx-off')||{};MX.cur={};MX.base={};MX.hs={};MX.wb=0;MX.pick=null;
 function lastTk(v){for(var i=0;i<SY.length;i++){var id=SY[i].id,c=MX.cur&&MX.cur[id];if(c!=null&&!MX.off[id]&&Math.abs(c-v)<1e-9)return SY[i].tk}return ''}   // 오른쪽 끝 %라벨 옆 티커
 MX.zero=MX.chart.addLineSeries({color:'rgba(0,0,0,0)',lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'custom',minMove:0.01,formatter:function(v){var k=lastTk(v);return pc(v)+(k?'  '+k:'')}}});   // 이 차트의 모든 축 라벨 형식: 각 선의 마지막 값 라벨에만 티커를 붙임
 MX.ser={};MXS.forEach(function(s){MX.ser[s.id]=MX.chart.addLineSeries({color:s.col,lineWidth:s.id==='BP'?2.5:1.6,priceLineVisible:false,lastValueVisible:true,visible:!MX.off[s.id],
@@ -555,8 +557,8 @@ function mxBuild(fit){
   for(var z=t0;z<=t1;z+=3600)zd.push({time:z+SH,value:0});
   // 차트 오른쪽 끝에 빈 시간 공간을 만들어, 선이 큰 GAP 숫자(워터마크)·끝 라벨과 겹치지 않게 함
   MX.zero.setData(zd);MX.n=zd.length;
-  MXS.forEach(function(s){var b=valH(s,t0),data=[];MX.base[s.id]=b;
-    if(b>0)for(var t=t0;t<=t1;t+=3600){var v=t===t1&&curP(s)>0?curP(s):valH(s,t);if(v>0)data.push({time:t+SH,value:(v/b-1)*100})}
+  MXS.forEach(function(s){var b=valH(s,t0),data=[];MX.base[s.id]=b;MX.hs[s.id]={};
+    if(b>0)for(var t=t0;t<=t1;t+=3600){var v=t===t1&&curP(s)>0?curP(s):valH(s,t);if(v>0){data.push({time:t+SH,value:(v/b-1)*100});MX.hs[s.id][t+SH]=(v/b-1)*100}}
     MX.ser[s.id].setData(data);if(data.length){any=true;MX.cur[s.id]=data[data.length-1].value}else delete MX.cur[s.id]});
   MX.msg.style.display=any?'none':'flex';if(!any)MX.msg.textContent='데이터를 불러오지 못했어요';
   try{sigBuild(t0,t1)}catch(e){}
@@ -565,7 +567,7 @@ function mxBuild(fit){
 function mxLive(){
   var n=nowS(),t1=n-n%3600;if(t1!==MX.wb){mxBuild(false);return}
   try{tkLive()}catch(e){}
-  MXS.forEach(function(s){var b=MX.base[s.id],p=curP(s);if(b>0&&p>0){var v=(p/b-1)*100;MX.cur[s.id]=v;MX.ser[s.id].update({time:t1+SH,value:v})}});
+  MXS.forEach(function(s){var b=MX.base[s.id],p=curP(s);if(b>0&&p>0){var v=(p/b-1)*100;MX.cur[s.id]=v;if(MX.hs[s.id])MX.hs[s.id][t1+SH]=v;MX.ser[s.id].update({time:t1+SH,value:v})}});
 }
 /* 갈아타기 신호 (back 탭과 같은 규칙, lib/arbsim.js) — 시작일은 back 탭에서 고른 기간 시작(없으면 12/5), 이 차트 데이터(약 11일)보다 이르면 데이터 시작부터 */
 var SIG=ld('one-sig');SIG=SIG==null?1:SIG;MX.sigTxt='';
@@ -648,10 +650,13 @@ function mxCheck(){
   return {mx:mx,mn:mn,spread:spread};
 }
 var ROWS=[['ETH','BTC'],['ETH','BP'],['ETH','SOL'],['BP','BTC']];   // 위쪽 GAP 4개 (앞 − 뒤)
-function mxRows(get){   // 제목 줄 가운데(2026-12-08 이동): ETH − BTC / ETH − BP / ETH − SOL 각각의 GAP, 워터마크와 같은 글자 크기
-  var h=ROWS.map(function(r){var a=get(r[0]),v=get(r[1]);if(a==null||v==null)return '';var g=a-v;
-    return '<span><b>'+esc(BY[r[0]].tk)+' − '+esc(BY[r[1]].tk)+'</b><span class="'+cl(g)+'">'+esc(pp(g))+'</span></span>'}).join('');
-  if(MX.g3.innerHTML!==h)MX.g3.innerHTML=h;
+function gapAvg(a,b,te){var A=MX.hs&&MX.hs[a],B=MX.hs&&MX.hs[b];if(!A||!B)return null;var sm=0,n=0;for(var t=te-23*3600;t<=te;t+=3600){var x=A[t],y=B[t];if(x!=null&&y!=null){sm+=x-y;n++}}return n>=3?sm/n:null}   // 그 시각까지 24시간(1시간봉 24개) GAP 평균
+function mxRows(get,te){   // 2026-12-08 위쪽 GAP 4줄 → 차트 아래 카드 6개(Arbitrage 3 카드와 같은 양식): 값(10D 기준 GAP) + (24시간 평균 대비 ±%)
+  var box=$('g2cards');if(!box||typeof GC==='undefined'||!GC)return;
+  GC.forEach(function(x){var el=box.querySelector('.gcd[data-id="'+x[0]+'-'+x[1]+'"]');if(!el)return;
+    var a=get(x[0]),b=get(x[1]),v=(a==null||b==null)?null:a-b,av=v==null?null:gapAvg(x[0],x[1],te),d=av==null?null:v-av;
+    var bEl=el.querySelector('.fv b'),sEl=el.querySelector('.fv small'),t=v==null?'-':pp(v),c=v==null?'mu':cl(v),pt=d==null?'':'('+pp(d)+')',pcl=d==null?'mu':cl(d);
+    if(bEl.textContent!==t)bEl.textContent=t;if(bEl.className!==c)bEl.className=c;if(sEl.textContent!==pt)sEl.textContent=pt;if(sEl.className!==pcl)sEl.className=pcl});
 }
 function mxShow(hov){
   var r=mxCheck();
@@ -661,7 +666,7 @@ function mxShow(hov){
   if(r){MX.pw.textContent=pp(r.spread);MX.pw.style.color=r.spread>=BL?UP:'#cfd6e4'}
   if(!hov)MX.leg.innerHTML='<b>최대 차이</b> <span class="mu">기준 = 10일 전 · ±'+BL+'%p 이상이면 두 종목 1분 깜빡임(누르면 멈춤)'+(MX.sigTxt?' · ▲▼ '+esc(MX.sigTxt):'')+'</span>'+
     (r?'<div class="gtip" style="color:'+(r.spread>=BL?UP:'#cfd6e4')+'">'+esc(BY[r.mx].name+' − '+BY[r.mn].name)+'</div>':'');   // 두 종목 이름은 왼쪽(범례 아래)
-  mxRows(function(id){return MX.cur[id]});
+  mxRows(function(id){return MX.cur[id]},MX.wb+SH);
   alignPw();
 }
 MX.chart.subscribeCrosshairMove(function(p){
@@ -677,7 +682,7 @@ MX.chart.subscribeCrosshairMove(function(p){
     var hx=null,hn=null;MXS.forEach(function(s){var v=vals[s.id];if(s.ref||v==null)return;if(hx==null||v>hx)hx=v;if(hn==null||v<hn)hn=v});
     if(hx!=null){var sp=hx-hn;MX.pw.textContent=pp(sp);MX.pw.style.color=sp>=BL?UP:'#cfd6e4'}
     h+='<div class="gtip" style="color:'+best.col+'">'+esc(best.name)+'</div>'}
-  mxRows(function(id){return vals[id]});   // 그 시각의 ETH 기준 GAP
+  mxRows(function(id){return vals[id]},p.time);   // 그 시각의 GAP
   MX.leg.innerHTML=h;alignPw();
 });
 
@@ -716,14 +721,15 @@ PX3.chart.subscribeCrosshairMove(function(p){var R=PX3.R;if(!R||!p||!p.time){px3
 /* Arbitrage 3 카드 10개: 시작(back-range) 대비 누적 수익률 차이 = 기준 % − 상대 % (실시간 가격 2분 안이면 그 값, 아니면 마지막 계산값) */
 var GC=[['BP','BTC'],['BP','ETH'],['BP','SOL'],['ETH','BTC'],['ETH','SOL'],['SOL','BTC']];   // 2026-12-08 10개 → 6개(BTC vs BP·SOL vs BP·BTC vs ETH·BTC vs SOL 삭제, SOL vs ETH → ETH vs SOL)
 $('gcards').innerHTML=GC.map(function(x){var k=x[0]+'-'+x[1];return '<div class="gcd" data-id="'+k+'"><div class="ft"><b>'+esc(BY[x[0]].tk)+' vs '+esc(BY[x[1]].tk)+'</b><span title="갈아타기 기준">±'+ArbSim.th(x[0],x[1])+'</span></div><div class="fv"><b class="mu">-</b></div></div>'}).join('');
+$('g2cards').innerHTML=GC.map(function(x){var k=x[0]+'-'+x[1];return '<div class="gcd" data-id="'+k+'"><div class="ft"><b>'+esc(BY[x[0]].tk)+' vs '+esc(BY[x[1]].tk)+'</b><span title="갈아타기 기준">±'+ArbSim.th(x[0],x[1])+'</span></div><div class="fv"><b class="mu">-</b><small class="mu" title="24시간 평균 GAP 대비 현재값"></small></div></div>'}).join('');
 function gcR(id){var R=PX3.R,s=BY[id],b=T5.base&&T5.base[id];if(b>0&&s.p>0&&s.pAt>Date.now()-120000)return (s.p/b-1)*100;return R&&R.last.r[id]!=null?R.last.r[id]:null}
 function gcRender(){
-  GC.forEach(function(x){var el=document.querySelector('.gcd[data-id="'+x[0]+'-'+x[1]+'"]');if(!el)return;var a=gcR(x[0]),b=gcR(x[1]),v=(a==null||b==null)?null:a-b;
+  GC.forEach(function(x){var el=$('gcards').querySelector('.gcd[data-id="'+x[0]+'-'+x[1]+'"]');if(!el)return;var a=gcR(x[0]),b=gcR(x[1]),v=(a==null||b==null)?null:a-b;
     var bEl=el.querySelector('.fv b'),t=v==null?'-':pp(v),c=v==null?'mu':cl(v);if(bEl.textContent!==t)bEl.textContent=t;if(bEl.className!==c)bEl.className=c});
 }
 setInterval(function(){if(!document.hidden)gcRender()},1000);
-(function(){   // 카드 순서 드래그(Arbitrage 1 카드와 같은 방식, 저장 키 one-a3c-order)
-  var cs=$('gcards'),KEY='one-a3c-order',drag=null,tm=0;
+function cardDrag(cs,KEY){   // 카드 순서 드래그(Arbitrage 1 카드와 같은 방식, 저장 키 Arbitrage 3 = one-a3c-order, Arbitrage 2 = one-a2c-order)
+  var drag=null,tm=0;
   var o=ld(KEY);if(o&&o.length){o=o.map(function(id){return id==='SOL-ETH'?'ETH-SOL':id});o.forEach(function(id){var e=cs.querySelector('.gcd[data-id="'+id+'"]');if(e)cs.appendChild(e)});
     GC.forEach(function(x){var e=cs.querySelector('.gcd[data-id="'+x[0]+'-'+x[1]+'"]');if(e&&o.indexOf(x[0]+'-'+x[1])<0)cs.appendChild(e)})}
   function ids(){return [].map.call(cs.querySelectorAll('.gcd'),function(c){return c.getAttribute('data-id')})}
@@ -744,7 +750,8 @@ setInterval(function(){if(!document.hidden)gcRender()},1000);
   cs.addEventListener('contextmenu',function(e){if(drag&&drag.touch)e.preventDefault()});
   cs.addEventListener('touchmove',function(e){if(drag&&drag.on)e.preventDefault()},{passive:false});
   cs.addEventListener('dragstart',function(e){e.preventDefault()});
-})();
+}
+cardDrag($('gcards'),'one-a3c-order');cardDrag($('g2cards'),'one-a2c-order');
 var RW={k:''};
 function fitRows(){   // 제목 줄 GAP 줄(Arbitrage 2, 옛 Arbitrage 3 ×3은 back 탭으로 이동): 시작 위치를 한 세로선에 맞추고, 글자 = 칸 높이 × 1.173(4줄 같은 크기). 자리가 모자라면 축소(16px) → 그래도 안 되면 4줄 모두 제목 아래 줄로(14px까지, 넘치면 줄바꿈)
   var gs=[].slice.call(document.querySelectorAll('.gh .g3h')).filter(function(g){return g.firstChild&&g.offsetParent});if(!gs.length)return;
