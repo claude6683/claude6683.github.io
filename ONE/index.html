@@ -297,7 +297,7 @@ function upPages(path,market,total){   // 업비트 캔들(최신→과거) 페�
 }
 function upT(x){return Math.floor(Date.parse(x.candle_date_time_utc+'Z')/1000)}
 function load5m(s){
-  var end=Date.now(),start=Math.min(end-(3*DAY+1200)*1000,(G3T0-DAY-3600)*1000);
+  var end=Date.now(),start=end-(3*DAY+1200)*1000;   // 2026-12-08 옛 Arbitrage 3(GAP) 이동 후 3일치만
   if(s.src==='up')return upPages('minutes/5',s.k,870).then(function(j){if(!j.length)throw new Error('empty');setBars(s,j.map(function(x){return [upT(x),+x.trade_price]}))});
   if(s.src==='bp'){var ch=[],a0=Math.floor(start/1000),e0=Math.floor(end/1000)+STEP;for(var a=a0;a<e0;a+=900*STEP)ch.push([a,Math.min(a+900*STEP,e0)]);   // 백팩 klines는 한 번에 최대 약 1000봉 → 900봉씩 나눠 받음
     return Promise.all(ch.map(function(c){return getJ(API+'/klines?symbol='+s.k+'&interval=5m&startTime='+c[0]+'&endTime='+c[1])})).then(function(r){var out=[];
@@ -622,7 +622,7 @@ function t5Run(){var st=T5.st,T0=T5.T0,ds=SIG_IDS.map(function(id){return T5.d[i
   var tEnd=Math.max.apply(null,ds.map(function(D){return D.t[D.t.length-1]})),grid=[];for(var t=S0;t<=tEnd;t+=st)grid.push(t);
   var n=nowS(),tl=n-n%st;if(tl>tEnd&&SIG_IDS.every(function(id){return BY[id].p>0&&BY[id].pAt>Date.now()-120000}))grid.push(tl);   // back처럼 받은 봉 끝 + 실시간 한 칸
   T5.R=ArbSim.run({ids:SIG_IDS,grid:grid,base:base,px:function(id,t,last){var s=BY[id];return last&&s.p>0&&s.pAt>Date.now()-120000?s.p:t5Val(T5.d[id],t)}});T5.base=base;t5Apply()}
-function t5Apply(){try{px3Build()}catch(e){}if(!SIG||!T5.R){MX.open=[];tkRender();return}MX.sigBase=T5.base;MX.open=T5.R.trades.filter(function(x){return x.exitT==null});tkRender()}
+function t5Apply(){try{px3Build()}catch(e){console.error('px3Build',e)}if(!SIG||!T5.R){MX.open=[];tkRender();return}MX.sigBase=T5.base;MX.open=T5.R.trades.filter(function(x){return x.exitT==null});tkRender()}
 setTimeout(function(){t5Load(true)},1500);
 setInterval(function(){if(document.hidden)return;if(Date.now()-T5.at>300000||T5.T0!==t5T0())t5Load(false);else t5Run()},60000);   // 1분마다 다시 계산, 5분마다 끝부분 다시 받기
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-T5.at>60000)t5Load(false)});   // back처럼 60초에 한 번만
@@ -687,7 +687,7 @@ $('chips3').innerHTML=SIG_IDS.map(function(id){return '<span class="chp'+(PX3.of
 document.querySelectorAll('#chips3 .chp').forEach(function(c){c.onclick=function(){var id=c.getAttribute('data-id');PX3.off[id]=!PX3.off[id];sv('one-px3-off',PX3.off);c.classList.toggle('off',!!PX3.off[id]);PX3.ser[id].applyOptions({visible:!PX3.off[id]})}});
 function px3Build(){
   if(!PX3||!PX3.chart)return;var R=T5.R;PX3.R=R;
-  if(!R){PX3.msg.style.display='flex';return}
+  if(!R){PX3.msg.style.display='flex';PX3.msg.textContent=T5.at?'데이터를 불러오지 못했어요':'불러오는 중…';return}
   var mk=ArbSim.markers(R,SH,UP,DN);
   SIG_IDS.forEach(function(id){var rp=R.rp[id]||[];PX3.cur[id]=rp.length?rp[rp.length-1].v:null;PX3.ser[id].setData(rp.map(function(q){return {time:q.t+SH,value:q.v}}));PX3.ser[id].setMarkers(mk[id]||[])});
   PX3.msg.style.display='none';if(!PX3.fit){PX3.fit=true;PX3.chart.timeScale().fitContent()}px3Show(null);gcRender();
@@ -738,7 +738,7 @@ setInterval(function(){if(!document.hidden)gcRender()},1000);
   cs.addEventListener('dragstart',function(e){e.preventDefault()});
 })();
 var RW={k:''};
-function fitRows(){   // 제목 줄 GAP 4줄(Arbitrage 2 + Arbitrage 3 ×3): 시작 위치를 한 세로선에 맞추고, 글자 = 칸 높이 × 1.173(4줄 같은 크기). 자리가 모자라면 축소(16px) → 그래도 안 되면 4줄 모두 제목 아래 줄로(14px까지, 넘치면 줄바꿈)
+function fitRows(){   // 제목 줄 GAP 줄(Arbitrage 2, 옛 Arbitrage 3 ×3은 back 탭으로 이동): 시작 위치를 한 세로선에 맞추고, 글자 = 칸 높이 × 1.173(4줄 같은 크기). 자리가 모자라면 축소(16px) → 그래도 안 되면 4줄 모두 제목 아래 줄로(14px까지, 넘치면 줄바꿈)
   var gs=[].slice.call(document.querySelectorAll('.gh .g3h')).filter(function(g){return g.firstChild&&g.offsetParent});if(!gs.length)return;
   var key=gs.map(function(g){var p=g.previousElementSibling;return g.textContent.length+':'+(p?Math.round(p.getBoundingClientRect().right):0)}).join(',')+'|'+window.innerWidth+'|'+gs[0].parentElement.clientWidth;if(key===RW.k)return;RW.k=key;   // 글자 수·폭이 그대로면 다시 재지 않음
   var h=0;gs.forEach(function(g){g.parentElement.querySelectorAll('button').forEach(function(b){h=Math.max(h,b.offsetHeight)})});h=h||24;
