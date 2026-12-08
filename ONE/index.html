@@ -780,7 +780,7 @@ alPaint();
 var alReady=false;   // 첫 로딩 때 이미 벌어져 있던 차이는 소리 없이 깜빡임만
 function alertFire(){if(!alReady||!alOn)return;siren();var b=$('alBtn');b.className='on fire';setTimeout(alPaint,5000)}
 /* 2026-12-08 알림 정리: A2 최대 차이 10%p(BL, mxCheck) · A3 쌍별 기준(a3Check) · ▲▼ 새 신호(evCheck) — 모두 같은 사이렌. 첫 로딩 때 이미 있던 상태는 소리 없음 */
-var a3={set:null};   // A3: 카드와 같은 쌍별 기준(BP가 낀 쌍 ±5%p, 나머지 ±2%p) — 새로 기준을 넘는 쌍이 생기면 알림
+var a3={set:null},evSeen={};   // A3: 카드와 같은 쌍별 기준(BP가 낀 쌍 ±5%p, 나머지 ±2%p) — 새로 기준을 넘는 쌍이 생기면 알림
 function a3Check(){var R=T5&&T5.R;if(!R||!R.last)return;var r=R.last.r,cur={};
   for(var i=0;i<SIG_IDS.length;i++)for(var j=i+1;j<SIG_IDS.length;j++){var x=SIG_IDS[i],y=SIG_IDS[j];if(r[x]==null||r[y]==null)continue;
     var hi=r[x]>=r[y]?x:y,lo=hi===x?y:x;if(r[hi]-r[lo]>=ArbSim.th(x,y))cur[hi+'|'+lo]=1}
