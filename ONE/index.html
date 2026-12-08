@@ -280,10 +280,12 @@ function ret24(s,t){var a1=valAt(s,t),a0=valAt(s,t-DAY);return(a1>0&&a0>0)?(a1/a
 function curP(s){return s.p>0?s.p:(s.c.length?s.c[s.c.length-1]:null)}
 window.ONE_PX=function(id){var s=BY[id];return s&&s.p>0&&s.pAt>Date.now()-120000?s.p:null};   // hold.js(보유량 카드)가 실시간 가격을 가져다 씀
 function day24(s){var p=curP(s),n=nowS(),a0=valH(s,n-n%3600-10*DAY);return(p>0&&a0>0)?(p/a0-1)*100:null}   // 2026-12-08: 카드 등락률 = Arbitrage 2와 같은 10D 기준(10일 전 1시간봉 종가 = 0%), 이름은 옛 그대로
-function hl10(s){
-  var d=s.day.slice(-10),p=curP(s);if(!d.length||!(p>0))return null;
-  var H=p,L=p;d.forEach(function(x){if(x.h>H)H=x.h;if(x.l>0&&x.l<L)L=x.l});
-  return {h:(p/H-1)*100,l:(p/L-1)*100};
+function hl10(s){   // 2026-12-08: 고 = (10일 전 가격 → 최근 1개월 일봉 최저점) 하락률(현재가와 무관), 저 = 현재가가 10일 최저점 대비 오른 %
+  var d=s.day.slice(-10),p=curP(s),n=nowS(),base=valH(s,n-n%3600-10*DAY),m=s.day.slice(-31);if(!d.length||!(p>0))return null;
+  var L=p;d.forEach(function(x){if(x.l>0&&x.l<L)L=x.l});
+  var ML=Infinity;m.forEach(function(x){if(x.l>0&&x.l<ML)ML=x.l});
+  var h=(base>0&&ML<Infinity)?(Math.min(ML,base)/base-1)*100:null;
+  return {h:h,l:(p/L-1)*100};
 }
 
 /* ---------- 불러오기 ---------- */
@@ -311,8 +313,8 @@ function load5m(s){
     ts.forEach(function(t,i){if(c[i]!=null)out.push([t,+c[i]])});setBars(s,out)});
 }
 function loadDay(s){
-  var end=Date.now(),start=end-12*DAY*1000;
-  if(s.src==='up')return upPages('days',s.k,12).then(function(j){s.day=j.slice().reverse().map(function(x){return {h:+x.high_price,l:+x.low_price}}).filter(function(x){return x.h>0})});
+  var end=Date.now(),start=end-32*DAY*1000;   // 1개월 최저점 계산용 32일치
+  if(s.src==='up')return upPages('days',s.k,32).then(function(j){s.day=j.slice().reverse().map(function(x){return {h:+x.high_price,l:+x.low_price}}).filter(function(x){return x.h>0})});
   if(s.src==='bp')return getJ(API+'/klines?symbol='+s.k+'&interval=1d&startTime='+Math.floor(start/1000)).then(function(j){
     s.day=j.map(function(x){return {h:+x.high,l:+x.low}}).filter(function(x){return x.h>0})});
   if(s.src==='hl')return hlPost({type:'candleSnapshot',req:{coin:s.k,interval:'1d',startTime:start,endTime:end}}).then(function(j){
@@ -442,7 +444,7 @@ function renderCards(){
     var el=document.querySelector('.card[data-id="'+s.id+'"]');if(!el)return;
     var p=curP(s),d=day24(s),hl=hl10(s);
     var r1=el.querySelector('.r1');r1.innerHTML='<b class="'+cl(d)+'">'+(p>0?esc(fmt(p,s.dec)):'-')+'</b><i class="'+cl(d)+'">'+(d==null?'':'('+esc(pc(d,1))+')')+'</i>';
-    el.querySelector('.r2').innerHTML='<span>고<b class="'+cl(hl&&hl.h)+'">'+(hl?esc(pc(hl.h,0)):'-')+'</b></span><span>저<b class="'+cl(hl&&hl.l)+'">'+(hl?esc(pc(hl.l,0)):'-')+'</b></span>'+(hl?(function(){var t=+hl.h.toFixed(0)+(+hl.l.toFixed(0));return '<span>(<b class="'+cl(t)+'">'+esc(pc(t,0))+'</b>)</span>'})():'');
+    el.querySelector('.r2').innerHTML='<span title="10일 전 가격 → 최근 1개월 최저점 하락률">고<b class="'+cl(hl&&hl.h)+'">'+(hl&&hl.h!=null?esc(pc(hl.h,0)):'-')+'</b></span><span>저<b class="'+cl(hl&&hl.l)+'">'+(hl?esc(pc(hl.l,0)):'-')+'</b></span>'+(hl&&hl.h!=null?(function(){var t=+hl.h.toFixed(0)+(+hl.l.toFixed(0));return '<span>(<b class="'+cl(t)+'">'+esc(pc(t,0))+'</b>)</span>'})():'');
     el.querySelector('.src').textContent=SRCN[s.src]||'';
     spark(el.querySelector('canvas'),s,d);
     el.classList.toggle('blink',blinkOn(s.id));
