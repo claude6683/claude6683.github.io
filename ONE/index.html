@@ -92,6 +92,10 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
 .g3{position:absolute;top:4px;right:260px;z-index:4;pointer-events:none;display:flex;gap:.8em;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;opacity:.85;text-shadow:0 0 6px #10141b,0 0 6px #10141b}
 .g3 b{color:#cfd6e4;font-weight:700;margin-right:.3em}
 .g3.col{flex-direction:column;gap:0;align-items:flex-end}
+/* Arbitrage 3: 각 GAP 차트 위쪽 = 기준 종목 vs 상대 3개 GAP 줄 + 오른쪽 큰 숫자 박스 (2026-12-08) */
+.gp .pw{border:2px solid currentColor;border-radius:8px;padding:0 .28em;background:rgba(16,20,27,.55)}
+.gp .pw:empty{display:none}
+.gp .g3 .sel b{text-decoration:underline;text-underline-offset:3px}
 .card{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.card.blink,.chip.blink{cursor:pointer}
 .card.dg{cursor:grabbing;z-index:20;opacity:.92;box-shadow:0 8px 22px rgba(0,0,0,.6);border-color:var(--gold);transition:none}
 .cards.dgm .card:not(.dg){transition:none}
@@ -220,7 +224,7 @@ var BY={};SY.forEach(function(s){BY[s.id]=s;s.src0=s.src;s.ht=[];s.hc=[];s.t=[];
 var GAPS=[
   {b:'BP', o:['BTC','ETH','SOL']},
   {b:'BTC',o:['BP','ETH','SOL']},
-  {b:'ETH',o:['BP','BTC','SOL']}
+  {b:'SOL',o:['BTC','ETH','BP']}   // 2026-12-08 ETH GAP → SOL GAP
 ];
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -627,11 +631,11 @@ MX.chart.subscribeCrosshairMove(function(p){
 /* ---------- Arbitrage 3: GAP 차트 3개 (기준 종목별, 상대 종목 버튼 선택) ---------- */
 $('gaps').innerHTML=GAPS.map(function(g,i){
   return '<div class="gh'+(i?' gsec':'')+'"><h3>'+esc(BY[g.b].name)+' GAP</h3><span class="pk" data-g="'+i+'">'+g.o.map(function(o){return '<button data-o="'+o+'">'+esc(BY[g.b].name)+' vs '+esc(BY[o].name)+'</button>'}).join('')+'</span><span class="sp"></span><button class="rs" data-c="g'+g.b+'">초기화</button><button class="hb" data-t="g'+g.b+'">차트 숨기기</button></div>'+
-    '<div class="cp gp" id="g'+g.b+'"><div class="host"></div><div class="leg"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>';
+    '<div class="cp gp" id="g'+g.b+'"><div class="host"></div><div class="leg"></div><div class="g3"></div><div class="pw"></div><div class="cmsg">불러오는 중…</div></div>';
 }).join('');
 (function(){var h=document.querySelector('#gaps .gh'),t=$('a3h');if(!h||!t)return;while(h.firstChild)t.appendChild(h.firstChild);h.remove()})();   // 첫 GAP 줄(BPUSD GAP·버튼)을 Arbitrage 3 제목 줄로 올려 한 줄 절약
 var GP=GAPS.map(function(g,i){
-  var root=$('g'+g.b),host=root.querySelector('.host'),P={g:g,root:root,leg:root.querySelector('.leg'),pw:root.querySelector('.pw'),msg:root.querySelector('.cmsg'),pts:[]};
+  var root=$('g'+g.b),host=root.querySelector('.host'),P={g:g,root:root,leg:root.querySelector('.leg'),g3:root.querySelector('.g3'),pw:root.querySelector('.pw'),msg:root.querySelector('.cmsg'),pts:[]};
   var o=ld('one-g-'+g.b);P.o=g.o.indexOf(o)>=0?o:g.o[0];
   P.chart=mkChart(host);fitObs(host,P.chart);
   P.series=P.chart.addBaselineSeries({baseValue:{type:'price',price:0},topLineColor:UP,topFillColor1:'rgba(229,72,77,.28)',topFillColor2:'rgba(229,72,77,.04)',
@@ -665,11 +669,36 @@ function gLive(P){
 }
 function gShow(P,pt){
   var A=BY[P.g.b].name,B=BY[P.o].name;
-  if(!pt){P.leg.innerHTML='<b>'+esc(A)+' vs '+esc(B)+'</b>';P.pw.textContent='';return}
+  if(!pt){P.leg.innerHTML='<b>'+esc(A)+' vs '+esc(B)+'</b>';P.pw.textContent='';if(P.g3.innerHTML)P.g3.innerHTML='';return}
+  gRows(P,pt.t);
   var last=P.pts[P.pts.length-1],lv=last?last.value:0,tip=!last?'':lv>=TH?A+' SELL·'+B+' BUY 구간':lv<=-TH?A+' BUY·'+B+' SELL 구간':'';
   P.leg.innerHTML='<b>'+esc(A)+' vs '+esc(B)+'</b> <span class="mu">'+esc(kst(pt.time))+'</span> <span class="'+cl(pt.value)+'">'+esc(pp(pt.value))+'</span> <span class="mu">('+esc(A)+' '+esc(pc(pt.ra))+' / '+esc(B)+' '+esc(pc(pt.rb))+')</span>'+
     (tip?'<div class="gtip '+(lv>=0?'up':'dn')+'">'+esc(tip)+'</div>':'');   // 구간 설명은 왼쪽(범례 아래)
-  if(!last)return;P.pw.textContent=pp(lv);P.pw.style.color=lv>=0?UP:DN;
+  if(!last){gFit(P);return}P.pw.textContent=pp(lv);P.pw.style.color=lv>=0?UP:DN;gFit(P);
+}
+function gRows(P,t){   // 위쪽 줄: 기준 vs 상대 3개 GAP(그 시각, 평소엔 최신). 선택된 상대는 밑줄
+  var b=BY[P.g.b],a=ret24(b,t);
+  var h=P.g.o.map(function(o){var r=ret24(BY[o],t);if(a==null||r==null)return '';var g=a-r;
+    return '<span'+(o===P.o?' class="sel"':'')+'><b>'+esc(b.tk)+' vs '+esc(BY[o].tk)+'</b><span class="'+cl(g)+'">'+esc(pp(g))+'</span></span>'}).join('');
+  if(P.g3.innerHTML!==h)P.g3.innerHTML=h;
+}
+function gFit(P){   // GAP 줄 자리: 큰 숫자 박스 왼쪽, 같은 글자 크기. 범례 옆에 안 들어가면 범례를 줄 아래로, 그래도 안 되면 글자 축소 → 세로
+  var g=P.g3,pw=P.pw,leg=P.leg;leg.style.top='';
+  if(!g.firstChild)return;
+  var W=P.root.clientWidth;if(!W)return;var H=P.root.clientHeight||240,mob=window.matchMedia('(max-width:560px)').matches;
+  var pr=parseFloat(pw.style.right)||70,fs=parseFloat(getComputedStyle(pw).fontSize)||28;
+  g.classList.remove('col');g.style.top='4px';g.style.fontSize=fs+'px';
+  if(mob){g.style.right='8px';g.style.fontSize='12px';g.style.top=(leg.offsetTop+leg.offsetHeight+2)+'px';if(g.scrollWidth>W-16)g.classList.add('col')}
+  else{
+    var right=pr+(pw.textContent?pw.offsetWidth+fs*0.6:0);g.style.right=right+'px';
+    var nat=g.scrollWidth,full=W-right-10,beside=full-leg.offsetWidth-16,below=false;
+    if(nat>beside){var f=Math.floor(fs*beside/nat);
+      if(f>=16)g.style.fontSize=f+'px';
+      else{below=true;if(nat>full){var f2=Math.floor(fs*full/nat);if(f2>=14)g.style.fontSize=f2+'px';else{below=false;g.classList.add('col');g.style.right=pr+'px';g.style.fontSize='16px';g.style.top=(pw.offsetTop+pw.offsetHeight+2)+'px'}}}}
+    if(below)leg.style.top=(g.offsetTop+g.offsetHeight+2)+'px';
+  }
+  var bot=g.classList.contains('col')?0:g.offsetTop+g.offsetHeight,tm=Math.min(0.4,Math.max(0.1,(bot+6)/H));   // 선은 위쪽 줄 아래로
+  if(Math.abs((P.tm||0)-tm)>0.01){P.tm=tm;P.chart.priceScale('right').applyOptions({scaleMargins:{top:tm,bottom:0.1}})}
 }
 
 /* ---------- 초기화 버튼 · 높이 · 숨기기 ---------- */
@@ -696,7 +725,7 @@ function alertFire(){if(!alReady||!alOn)return;siren();var b=$('alBtn');b.classN
 /* ---------- 갱신 루프 ---------- */
 var built=false;
 function rebuild(){var f=!built;built=true;mxBuild(f);GP.forEach(function(P){gBuild(P,f)});mxShow(false);alReady=true}
-function g3Fit(){   // ETH GAP 3개: 위쪽 줄, 큰 워터마크 왼쪽, 같은 글자 크기. 폭이 모자라면 글자를 줄이고, 그래도 안 되면 세로. 범례는 그 아래로 내림
+function g3Fit(){   // Arbitrage 2 GAP 4개: 위쪽 줄, 큰 워터마크 왼쪽, 같은 글자 크기. 폭이 모자라면 글자를 줄이고, 그래도 안 되면 세로. 범례는 그 아래로 내림
   var g=MX.g3,pw=MX.pw;if(!g)return;
   if(!g.firstChild){MX.leg.style.top='';return}
   var W=MX.root.clientWidth,mob=window.matchMedia('(max-width:560px)').matches;
@@ -712,7 +741,7 @@ function g3Fit(){   // ETH GAP 3개: 위쪽 줄, 큰 워터마크 왼쪽, 같은
 }
 function alignPw(){   // 큰 숫자 오른쪽 끝을 차트 끝선(가격 눈금 왼쪽 경계)에 맞춤
   [[MX.chart,MX.pw]].concat(GP.map(function(P){return [P.chart,P.pw]})).forEach(function(x){try{var w=x[0].priceScale('right').width();if(w>0)x[1].style.right=(w+6)+'px'}catch(_){}});
-  g3Fit();
+  g3Fit();GP.forEach(gFit);
 }
 function tick(){
   if(!loaded)return;
