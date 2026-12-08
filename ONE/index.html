@@ -525,7 +525,7 @@ function mkChart(host){
     grid:{vertLines:{color:'#1f2735'},horzLines:{color:'#1f2735'}},
     rightPriceScale:{borderColor:'#2a3342'},
     localization:{timeFormatter:mdT},
-    timeScale:{borderColor:'#2a3342',timeVisible:true,secondsVisible:false,rightOffset:4},
+    timeScale:{borderColor:'#2a3342',timeVisible:true,secondsVisible:false,rightOffset:0,fixRightEdge:true},
     crosshair:{mode:LW.CrosshairMode.Normal},
     handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true},
     handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false}});
@@ -547,8 +547,7 @@ function mxBuild(fit){
   var n=nowS(),t1=n-n%3600,t0=t1-10*DAY,any=false,zd=[];MX.wb=t1;
   for(var z=t0;z<=t1;z+=3600)zd.push({time:z+SH,value:0});
   // 차트 오른쪽 끝에 빈 시간 공간을 만들어, 선이 큰 GAP 숫자(워터마크)·끝 라벨과 겹치지 않게 함
-  var plotW=Math.max(120,(MX.host.clientWidth||600)-90),R=Math.min(200,plotW*0.38),N=Math.ceil(240*R/Math.max(80,plotW-R));
-  for(var k=1;k<=N;k++)zd.push({time:t1+k*3600+SH});   // 값 없는 점(whitespace)
+  // (2026-12-08) 오른쪽 빈 공간 제거: 차트 끝(마지막 데이터)을 가격축 바로 옆 기준선에 맞춤 — 큰 숫자는 위쪽 여백(scaleMargins.top)에 두어 선과 겹치지 않음
   MX.zero.setData(zd);
   MXS.forEach(function(s){var b=valH(s,t0),data=[];MX.base[s.id]=b;
     if(b>0)for(var t=t0;t<=t1;t+=3600){var v=t===t1&&curP(s)>0?curP(s):valH(s,t);if(v>0)data.push({time:t+SH,value:(v/b-1)*100})}
