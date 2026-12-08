@@ -79,13 +79,13 @@
   /* ---------- 카드 ---------- */
   var css = '.hds{display:inline-flex;gap:8px;flex:0 1 auto;min-width:0}#fxSlot{display:none}'
     + '.hds .fxc{width:200px;flex:0 1 200px;min-width:96px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}'
-    + '.hdc{position:relative;width:200px;height:54px;background:#141a24;border:1px solid #2a3342;border-radius:8px;padding:3px 9px;overflow:hidden;flex:0 1 200px;min-width:96px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}'
+    + '.hdc{position:relative;width:170px;height:54px;background:#141a24;border:1px solid #2a3342;border-radius:8px;padding:3px 9px;overflow:hidden;flex:0 1 170px;min-width:96px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}'
     + '.hdc .ht{font-size:12px;line-height:16px;font-weight:700white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hdc .ht span{font-weight:400;color:#8793a6;font-size:11px}'
     + '.hdc .hv{white-space:nowrap;font-variant-numeric:tabular-nums;line-height:30px;overflow:hidden;text-overflow:ellipsis}'
     + '.hdc .hv b{font-size:26px;font-weight:700}.hdc .hv i{font-style:normal;font-size:13px;color:#cfd6e4;margin-left:4px}.hdc .hv u{text-decoration:none;font-size:12.5px;margin-left:6px}'
     + '.hds .dg{cursor:grabbing;z-index:20;opacity:.92;box-shadow:0 8px 22px rgba(0,0,0,.6);border-color:#f2b84b;transition:none}'
-    + '@media(max-width:1500px){.hdc,.hds .fxc{width:170px;flex-basis:170px}.hdc .hv b{font-size:22px}.hdc .hv u{font-size:11px}}'
-    + '@media(max-width:1300px){.hdc,.hds .fxc{width:150px;flex-basis:150px;padding:3px 6px}.hdc .hv b{font-size:19px}.hdc .hv i{font-size:11px}.hdc .hv u{font-size:10px;margin-left:3px}}'
+    + '@media(max-width:1500px){.hds .fxc{width:170px;flex-basis:170px}.hdc{width:145px;flex-basis:145px}.hdc .hv b{font-size:22px}.hdc .hv u{font-size:11px}}'
+    + '@media(max-width:1300px){.hds .fxc{width:150px;flex-basis:150px;padding:3px 6px}.hdc{width:128px;flex-basis:128px;padding:3px 6px}.hdc .hv b{font-size:19px}.hdc .hv i{font-size:11px}.hdc .hv u{font-size:10px;margin-left:3px}}'
     + '@media(max-width:1000px){.hds{order:8;width:100%;margin:2px 0 2px;flex-wrap:wrap}.hdc,.hds .fxc{flex:1 1 22%;width:auto;min-width:110px}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   SY.forEach(function (s) {
