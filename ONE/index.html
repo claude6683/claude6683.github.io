@@ -163,7 +163,7 @@ button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-wei
   </div>
 
   <div class="sec">
-    <div class="gh"><h2>Arbitrage 1</h2><span class="mu sm">LIVE</span><div class="tk" id="tk" title="진행 중인 갈아타기 매매만 표시(마우스를 올리면 멈춤)"></div></div>
+    <div class="gh"><h2>Arbitrage 1</h2><span class="mu sm">LIVE · 10D %</span><div class="tk" id="tk" title="진행 중인 갈아타기 매매만 표시(마우스를 올리면 멈춤)"></div></div>
     <div class="a1" id="a1"><div class="cards" id="cards"></div></div>
   </div>
 
@@ -279,7 +279,7 @@ function valH(s,t){var a=s.ht;if(!a.length||t<a[0])return null;var lo=0,hi=a.len
 function ret24(s,t){var a1=valAt(s,t),a0=valAt(s,t-DAY);return(a1>0&&a0>0)?(a1/a0-1)*100:null}
 function curP(s){return s.p>0?s.p:(s.c.length?s.c[s.c.length-1]:null)}
 window.ONE_PX=function(id){var s=BY[id];return s&&s.p>0&&s.pAt>Date.now()-120000?s.p:null};   // hold.js(보유량 카드)가 실시간 가격을 가져다 씀
-function day24(s){var p=curP(s),a0=valAt(s,bucket(nowS())-DAY);return(p>0&&a0>0)?(p/a0-1)*100:null}
+function day24(s){var p=curP(s),n=nowS(),a0=valH(s,n-n%3600-10*DAY);return(p>0&&a0>0)?(p/a0-1)*100:null}   // 2026-12-08: 카드 등락률 = Arbitrage 2와 같은 10D 기준(10일 전 1시간봉 종가 = 0%), 이름은 옛 그대로
 function hl10(s){
   var d=s.day.slice(-10),p=curP(s);if(!d.length||!(p>0))return null;
   var H=p,L=p;d.forEach(function(x){if(x.h>H)H=x.h;if(x.l>0&&x.l<L)L=x.l});
