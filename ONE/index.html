@@ -676,8 +676,8 @@ var GP=GAPS.map(function(g,i){
   P.series=P.chart.addBaselineSeries({baseValue:{type:'price',price:0},topLineColor:UP,topFillColor1:'rgba(229,72,77,.28)',topFillColor2:'rgba(229,72,77,.04)',
     bottomLineColor:DN,bottomFillColor1:'rgba(76,141,255,.04)',bottomFillColor2:'rgba(76,141,255,.28)',lineWidth:2,
     priceFormat:{type:'custom',minMove:0.01,formatter:function(v){return pp(v)}},
-    autoscaleInfoProvider:function(orig){var r=orig();var lo=-6.5,hi=6.5;if(!r)return {priceRange:{minValue:lo,maxValue:hi}};r.priceRange.minValue=Math.min(r.priceRange.minValue,lo);r.priceRange.maxValue=Math.max(r.priceRange.maxValue,hi);return r}});
-  [[TH,'#f2b84b'],[-TH,'#f2b84b'],[0,'#556178']].forEach(function(l){P.series.createPriceLine({price:l[0],color:l[1],lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''})});
+    autoscaleInfoProvider:function(orig){var r=orig();var lo=-11,hi=11;if(!r)return {priceRange:{minValue:lo,maxValue:hi}};r.priceRange.minValue=Math.min(r.priceRange.minValue,lo);r.priceRange.maxValue=Math.max(r.priceRange.maxValue,hi);return r}});
+  [[TH,'#f2b84b'],[-TH,'#f2b84b'],[10,'#2ebd85'],[-10,'#2ebd85'],[0,'#556178']].forEach(function(l){P.series.createPriceLine({price:l[0],color:l[1],lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''})});
   P.chart.subscribeCrosshairMove(function(p){
     if(!p||!p.time||!P.pts.length){gShow(P,P.pts[P.pts.length-1]);return}
     var lo=0,hi=P.pts.length-1;while(lo<hi){var m=(lo+hi)>>1;if(P.pts[m].time<p.time)lo=m+1;else hi=m}
