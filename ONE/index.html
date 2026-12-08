@@ -574,18 +574,45 @@ function tkRender(){var el=$('tk');if(!el)return;var L=MX.open||[];
   var t=el.querySelector('.tkt');t.innerHTML=h;t.style.setProperty('--tkd',Math.max(12,Math.round(gw*n/45))+'s')}
 var tkRz=0;window.addEventListener('resize',function(){clearTimeout(tkRz);tkRz=setTimeout(function(){try{tkRender()}catch(e){}},250)});
 function sigBuild(t0w,t1){
-  if(!window.ArbSim||!SIG){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';MX.open=[];tkRender();return}
+  if(!window.ArbSim||!SIG){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';t5Apply();return}
   var r=ld('back-range'),f=r&&r.q!=='1203'&&/^\d{4}-\d\d-\d\d$/.test(r.f||'')?r.f:'2026-12-05',want=Date.parse(f+'T00:00:00Z')/1000-SH;
   var hs=Math.max.apply(null,SIG_IDS.map(function(id){return BY[id].ht[0]||1e15}))+3600,T0=Math.max(want,hs);T0-=T0%3600;
   var base={},ok=true;SIG_IDS.forEach(function(id){base[id]=valH(BY[id],T0-3600);if(!(base[id]>0))ok=false});   // 시작 시각 직전 종가 = 0%
-  if(!ok||T0>=t1){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';MX.open=[];tkRender();return}
+  if(!ok||T0>=t1){SIG_IDS.forEach(function(id){MX.ser[id].setMarkers([])});MX.sigTxt='';t5Apply();return}
   var grid=[];for(var t=T0;t<t1;t+=3600)grid.push(t);   // 진행 중인 시간봉은 빼고 마감된 봉으로만 판단(실시간 흔들림으로 생겼다 사라지는 신호 방지)
   var R=ArbSim.run({ids:SIG_IDS,grid:grid,base:base,px:function(id,t,last){var s=BY[id];return last&&curP(s)>0?curP(s):valH(s,t)}});
-  if(!R){MX.open=[];tkRender();return}var mk=ArbSim.markers(R,SH,UP,DN);
-  MX.sigBase=base;MX.open=R.trades.filter(function(x){return x.exitT==null});tkRender();
+  if(!R){t5Apply();return}var mk=ArbSim.markers(R,SH,UP,DN);
+  t5Apply();   // 진행 중 띠는 back 탭과 같은 5분봉 계산(T5) 결과를 씀
   SIG_IDS.forEach(function(id){MX.ser[id].setMarkers(mk[id].filter(function(m){return m.time>=t0w+SH}))});
   var d=new Date((T0+SH)*1000).toISOString();MX.sigTxt='신호 기준 '+d.slice(5,10).replace('-','/')+' '+d.slice(11,16)+(T0>want?'(데이터 시작)':'');
 }
+/* 진행 중 매매 띠 = back 탭 매매 기록의 "진행 중"과 같게: back과 같은 기간 시작(back-range, 기본 12/5)·같은 봉(5분, 14일 넘으면 1시간)·같은 기준가(시작 1시간 안 첫 봉 시가)로 ArbSim 계산 */
+var T5={d:{},R:null,base:null,at:0,busy:0,st:300,T0:0};
+function t5T0(){var r=ld('back-range'),f=r&&/^\d{4}-\d\d-\d\d$/.test(r.f||'')?r.f:'2026-12-05',t=Date.parse(f+'T00:00:00Z')/1000-SH,mn=Date.parse('2026-03-23T00:00:00Z')/1000-SH;t=Math.max(t,mn,nowS()-366*86400);return t-t%3600}
+function t5Load(full){if(T5.busy)return;var T0=t5T0(),st=(nowS()-T0>14*86400)?3600:300;
+  if(T0!==T5.T0||st!==T5.st){full=true;T5.T0=T0;T5.st=st;T5.d={}}
+  T5.busy=1;var end=nowS()+st,CH=900*st;
+  SIG_IDS.reduce(function(pr,id){return pr.then(function(){var D=T5.d[id]||(T5.d[id]={t:[],c:[],o0f:null}),from=full||!D.t.length?T0:Math.max(T0,D.t[D.t.length-1]-2*st),out=[],ch=[];
+      for(var a=from;a<end;a+=CH)ch.push([a,Math.min(a+CH,end)]);
+      return ch.reduce(function(p2,c){return p2.then(function(){return getJ(API+'/klines?symbol='+id+'_USDC&interval='+(st===3600?'1h':'5m')+'&startTime='+c[0]+'&endTime='+c[1]).then(function(j){if(!Array.isArray(j))throw 0;
+        j.forEach(function(x){var t=Math.floor(Date.parse(String(x.start).replace(' ','T')+'Z')/1000);if(isFinite(t)&&+x.close>0)out.push([t,+x.close,+x.open])})})})},Promise.resolve()).then(function(){
+        if(!full)for(var i=D.t.length-1;i>=0;i--)if(D.t[i]<from)break;var keep=[];if(!full)for(var k=0;k<=i;k++)keep.push([D.t[k],D.c[k],0]);
+        var all=keep.concat(out.filter(function(x){return x[0]>=T0})).sort(function(a,b){return a[0]-b[0]}),t=[],c=[],o0=full?null:D.o0f;
+        all.forEach(function(x){if(!o0&&x[2]>0&&x[0]<T0+3600)o0=x[2];if(t.length&&t[t.length-1]===x[0])c[c.length-1]=x[1];else{t.push(x[0]);c.push(x[1])}});
+        if(t.length){D.t=t;D.c=c;D.o0f=o0}})})},Promise.resolve())
+  .then(function(){T5.at=Date.now();t5Run()}).catch(function(){}).then(function(){T5.busy=0})}
+function t5Val(D,t){var a=D.t;if(!a.length||t<a[0])return null;var lo=0,hi=a.length-1;while(lo<hi){var m=(lo+hi+1)>>1;if(a[m]<=t)lo=m;else hi=m-1}return D.c[lo]}
+function t5Run(){var st=T5.st,T0=T5.T0,ds=SIG_IDS.map(function(id){return T5.d[id]});
+  if(!window.ArbSim||ds.some(function(D){return !D||!D.t.length})){T5.R=null;t5Apply();return}
+  var allT0=ds.every(function(D){return D.o0f>0}),S0=allT0?T0:(function(m){return m-m%st})(Math.max.apply(null,ds.map(function(D){return D.t[0]}))),base={};
+  SIG_IDS.forEach(function(id){base[id]=allT0?T5.d[id].o0f:t5Val(T5.d[id],S0)});
+  var tEnd=Math.max.apply(null,ds.map(function(D){return D.t[D.t.length-1]})),grid=[];for(var t=S0;t<=tEnd;t+=st)grid.push(t);
+  var n=nowS(),tl=n-n%st;if(tl>tEnd&&SIG_IDS.every(function(id){return BY[id].p>0}))grid.push(tl);   // back처럼 받은 봉 끝 + 실시간 한 칸
+  T5.R=ArbSim.run({ids:SIG_IDS,grid:grid,base:base,px:function(id,t,last){var p=BY[id].p;return last&&p>0?p:t5Val(T5.d[id],t)}});T5.base=base;t5Apply()}
+function t5Apply(){if(!SIG||!T5.R){MX.open=[];tkRender();return}MX.sigBase=T5.base;MX.open=T5.R.trades.filter(function(x){return x.exitT==null});tkRender()}
+setTimeout(function(){t5Load(true)},1500);
+setInterval(function(){if(document.hidden)return;if(Date.now()-T5.at>300000||T5.T0!==t5T0())t5Load(false);else t5Run()},60000);   // 1분마다 다시 계산, 5분마다 끝부분 다시 받기
+document.addEventListener('visibilitychange',function(){if(!document.hidden)t5Load(false)});
 function sigPaint(){var b=$('sigB');b.className=SIG?'on':'';b.textContent=SIG?'신호 ON':'신호 OFF'}
 $('sigB').onclick=function(){SIG=SIG?0:1;sv('one-sig',SIG);sigPaint();mxBuild(false);mxShow(false)};sigPaint();
 var blink={key:null,until:0,ids:[]};
