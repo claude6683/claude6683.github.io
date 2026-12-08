@@ -6,8 +6,8 @@ var API='https://api.backpack.exchange/api/v1/depth?symbol='+SYMBOL;
 var WORKER='https://live-quotes.nikemix99.workers.dev';
 var NS='http://www.w3.org/2000/svg';
 var RANGES=[5,10,20,50];       // ±% 범위
-var BINS=20;
-var FILLQ=2500;                 // 시장가 체결 계산 수량(BP)                   // 한쪽 구간 개수 (구간 폭 = 범위/20)
+var BINS=20;                   // 한쪽 구간 개수 (구간 폭 = 범위/20)
+var FILLQ=2500;                // 시장가 체결 계산 수량(BP)
 var st={range:20,xmode:'pct',data:null,fails:0,busy:false};
 var $=function(i){return document.getElementById(i)};
 
