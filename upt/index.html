@@ -94,12 +94,11 @@ footer{margin-top:12px;color:var(--mu);font-size:11.5px;line-height:1.6}
     · 정렬: 위 선택박스로 기준·방향을 고르거나 열 제목을 눌러. 상승=빨강, 하락=파랑.<br>
     · 행 순서: 왼쪽 ⋮⋮ 손잡이를 끌어서 이동(내 순서로 저장). 열 순서: 열 제목을 끌어서 이동(아이패드는 제목을 0.35초 길게 누른 뒤 끌기). 이 브라우저에 저장돼. 오른쪽 ✕로 종목 삭제(숨김), 위 [삭제 복원]으로 되살리기.<br>
     · 1시간은 1분봉, 1일·1주·1달은 현재가를 24시간·7일·30일 전 가격과 비교(업비트 4시간봉 기준). 52주 고점/저점은 업비트 일봉 기준으로 현재가가 그 고점·저점에서 몇 % 떨어졌는지/올랐는지.<br>
-    · <span class="tag">신규</span> 표시는 상장 1년 미만이라 있는 기간만으로 계산한 값. 시총 순위는 CoinGecko 등 공개 시총 순위 기준, 서버가 약 15분마다 갱신(지연될 수 있음). 투자 조언이 아님.
+    · <span class="tag">신규</span> 표시는 상장 1년 미만이라 있는 기간만으로 계산한 값. 시총 순위는 CoinGecko(실패 시 CoinPaprika) 공개 시총 순위 기준(1시간 캐시). 이 페이지가 열려 있는 동안 브라우저가 5분마다 업비트에서 직접 불러옴(고점·저점·변화 기준 캔들은 30분 캐시, 요청이 몰리면 몇 초 걸릴 수 있음). 투자 조언이 아님.
   </footer>
 </div>
 <script>
 (function(){
-var DATA_URL='https://raw.githubusercontent.com/claude6683/claude6683.github.io/upt-data/upt.json';
 var COLS={rank:{t:'#',a:'c',tip:'시가총액 순위'},sym:{t:'종목',a:'l'},price:{t:'현재가(원)'},h1:{t:'1시간'},d1:{t:'1일'},w1:{t:'1주'},m1:{t:'1달'},hi:{t:'52주 고점 대비'},lo:{t:'52주 저점 대비'},lo1m:{t:'1M 저점 대비',tip:'최근 1달 저점 대비'}};
 var DEF=['rank','sym','price','h1','d1','w1','m1','hi','lo','lo1m'];
 function ld(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
@@ -321,14 +320,102 @@ document.getElementById('rr').addEventListener('click',function(){hidden=[];save
 document.getElementById('rs').addEventListener('click',function(){
   cols=DEF.slice();order=[];sk='h1';sd=-1;saveAll();render();
 });
+var WANT=['LIT','UNI','XAUT','XRP','HYPE','SOL','AVAX','AAVE','BTC','ETH'];
+var STABLE=['USDT','USDC','DAI','USDE','FDUSD','PYUSD','USD1','USDS','TUSD','USDD','BUSD','USDG','RLUSD','FRAX','LUSD','GUSD'];
+var UB='https://api.upbit.com/v1';
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function jget(u,tries){
+  tries=tries||4;
+  return fetch(u,{cache:'no-store'}).then(function(r){
+    if(r.status===429&&tries>1)return sleep(700).then(function(){return jget(u,tries-1)});
+    if(!r.ok)throw new Error(r.status);return r.json();
+  });
+}
+function cget(k,ttl){try{var o=JSON.parse(localStorage.getItem(k));if(o&&Date.now()-o.t<ttl)return o.v}catch(e){}return null}
+function cset(k,v){try{localStorage.setItem(k,JSON.stringify({t:Date.now(),v:v}))}catch(e){}}
+function pct(a,b){return!b?null:Math.round((a/b-1)*10000)/100}
+function tsu(s){return Date.parse(s.slice(0,19)+'Z')}
+function priceAt(c4,t){var prev=null;for(var i=0;i<c4.length;i++){var c=c4[i];if(c[0]<=t&&t<c[0]+14400000){return c[1]+(c[2]-c[1])*((t-c[0])/14400000)}if(c[0]<=t)prev=c[2]}return prev}
+function getRanks(){
+  var c=cget('upt-rank',3600000);if(c)return Promise.resolve(c);
+  return jget('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&sparkline=false',2).then(function(d){
+    var o={};d.forEach(function(x){if(x.symbol&&x.market_cap_rank){var k=String(x.symbol).toUpperCase();if(!(k in o))o[k]=[x.market_cap_rank,x.current_price]}});
+    if(Object.keys(o).length<50)throw 0;cset('upt-rank',o);return o;
+  }).catch(function(){
+    return jget('https://api.coinpaprika.com/v1/tickers?quotes=USD',2).then(function(d){
+      var o={};d.forEach(function(x){if(x.rank&&x.rank<=300){var k=String(x.symbol).toUpperCase();if(!(k in o))o[k]=[x.rank,(x.quotes&&x.quotes.USD)?x.quotes.USD.price:null]}});
+      if(Object.keys(o).length<50)throw 0;cset('upt-rank',o);return o;
+    });
+  }).catch(function(){var old=cget('upt-rank',1e12);if(old)return old;throw 0});
+}
+function getNames(){
+  var c=cget('upt-names',86400000);if(c)return Promise.resolve(c);
+  return jget(UB+'/market/all?is_details=false').then(function(d){
+    var o={};d.forEach(function(m){if(String(m.market).indexOf('KRW-')===0)o[m.market.slice(4)]=[String(m.korean_name||'').slice(0,30),String(m.english_name||'').slice(0,40)]});
+    cset('upt-names',o);return o;
+  }).catch(function(){return cget('upt-names',1e12)||{}});
+}
+function getSlow(sym){
+  var c=cget('upt-slow-'+sym,1800000);if(c)return Promise.resolve(c);
+  var mk='KRW-'+sym,out={};
+  return sleep(150).then(function(){return jget(UB+'/candles/minutes/240?market='+mk+'&count=200')}).then(function(c4){
+    out.c4=c4.map(function(c){return[tsu(c.candle_date_time_utc),c.opening_price,c.trade_price,c.low_price]}).sort(function(a,b){return a[0]-b[0]});
+    return sleep(150).then(function(){return jget(UB+'/candles/days?market='+mk+'&count=200')});
+  }).then(function(d1){
+    out.n=d1.length;var all=d1.slice();
+    var next=d1.length===200?sleep(150).then(function(){return jget(UB+'/candles/days?market='+mk+'&count=200&to='+encodeURIComponent(d1[d1.length-1].candle_date_time_utc))}):Promise.resolve([]);
+    return next.then(function(d2){
+      all=all.concat(d2);out.n=all.length;
+      var lim=Date.now()-365*864e5,hi=0,lo=1e18;
+      all.forEach(function(c){if(tsu(c.candle_date_time_utc)>=lim){if(c.high_price>hi)hi=c.high_price;if(c.low_price<lo)lo=c.low_price}});
+      out.hi=hi;out.lo=lo;cset('upt-slow-'+sym,out);return out;
+    });
+  });
+}
+function getH1(sym){
+  var t=Date.now()-3600000;
+  return sleep(150).then(function(){return jget(UB+'/candles/minutes/1?market=KRW-'+sym+'&count=75')}).then(function(d){
+    var best=null;d.forEach(function(c){var st=tsu(c.candle_date_time_utc);if(st<=t&&(!best||st>best[0]))best=[st,c.trade_price]});
+    return best?best[1]:null;
+  }).catch(function(){return null});
+}
+var busy=false;
 function load(){
-  fetch(DATA_URL+'?t='+Math.floor(Date.now()/300000),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
-    if(!d||!Array.isArray(d.rows))throw 0;
-    rows=d.rows.filter(function(r){return r&&typeof r.sym==='string'});
-    var t=new Date(d.updated);
-    document.getElementById('upd').textContent=isNaN(t)?'':'업데이트 '+t.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})+' · '+rows.length+'종목';
+  if(busy)return;busy=true;
+  var ranks,names,tick={};
+  Promise.all([getRanks(),getNames()]).then(function(r){
+    ranks=r[0];names=r[1];
+    var mks=WANT.map(function(s){return'KRW-'+s}).concat(['KRW-USDT']);
+    return jget(UB+'/ticker?markets='+mks.join(','));
+  }).then(function(tk){
+    tk.forEach(function(t){tick[t.market]=t});
+    var fx=tick['KRW-USDT']?tick['KRW-USDT'].trade_price:null;
+    var picked=WANT.filter(function(s){
+      var t=tick['KRW-'+s];if(!t||!ranks[s])return false;
+      var u=ranks[s][1];
+      if(fx&&typeof u==='number'&&u>0){var q=t.trade_price/(u*fx);if(!(q>0.6&&q<1.6))return false}
+      return true;
+    });
+    var res=[],chain=Promise.resolve();
+    picked.forEach(function(sym){
+      chain=chain.then(function(){
+        return getSlow(sym).then(function(sl){return getH1(sym).then(function(p1){
+          var price=tick['KRW-'+sym].trade_price,now=Date.now(),hi=Math.max(sl.hi,price),lo=Math.min(sl.lo,price);
+          var low1m=price;sl.c4.forEach(function(c){if(c[0]>=now-30*864e5&&c[3]<low1m)low1m=c[3]});
+          var nm=names[sym]||['',sym];
+          res.push({sym:sym,rank:ranks[sym][0],name:nm[0]||nm[1]||sym,en:nm[1],price:price,
+            h1:pct(price,p1),d1:pct(price,priceAt(sl.c4,now-864e5)),w1:pct(price,priceAt(sl.c4,now-7*864e5)),m1:pct(price,priceAt(sl.c4,now-30*864e5)),
+            hi:pct(price,hi),lo:pct(price,lo),lo1m:pct(price,low1m),stable:STABLE.indexOf(sym)>=0,short:sl.n<365});
+        })}).catch(function(){});
+      });
+    });
+    return chain.then(function(){return res});
+  }).then(function(res){
+    if(!res.length)throw 0;
+    res.sort(function(a,b){return a.rank-b.rank});rows=res;
+    document.getElementById('upd').textContent='업데이트 '+new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})+' · '+rows.length+'종목';
     if(!drag)render();
-  }).catch(function(){if(!rows.length)tb.innerHTML='<tr><td colspan="12" class="msg err">데이터를 불러오지 못했어. 잠시 뒤 새로고침해줘.</td></tr>'});
+  }).catch(function(){if(!rows.length)tb.innerHTML='<tr><td colspan="12" class="msg err">데이터를 불러오지 못했어. 잠시 뒤 새로고침해줘.</td></tr>'}).then(function(){busy=false});
 }
 fillSel();
 load();
