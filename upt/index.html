@@ -363,16 +363,11 @@ function getSlow(sym){
   var mk='KRW-'+sym,out={};
   return jget(UB+'/candles/minutes/240?market='+mk+'&count=200').then(function(c4){
     out.c4=c4.map(function(c){return[tsu(c.candle_date_time_utc),c.opening_price,c.trade_price,c.low_price]}).sort(function(a,b){return a[0]-b[0]});
-    return jget(UB+'/candles/days?market='+mk+'&count=200');
-  }).then(function(d1){
-    out.n=d1.length;var all=d1.slice();
-    var next=d1.length===200?jget(UB+'/candles/days?market='+mk+'&count=200&to='+encodeURIComponent(d1[d1.length-1].candle_date_time_utc)):Promise.resolve([]);
-    return next.then(function(d2){
-      all=all.concat(d2);out.n=all.length;
-      var lim=Date.now()-365*864e5,hi=0,lo=1e18;
-      all.forEach(function(c){if(tsu(c.candle_date_time_utc)>=lim){if(c.high_price>hi)hi=c.high_price;if(c.low_price<lo)lo=c.low_price}});
-      out.hi=hi;out.lo=lo;cset('upt-slow-'+sym,out);return out;
-    });
+    return jget(UB+'/candles/weeks?market='+mk+'&count=54');
+  }).then(function(w){
+    out.n=w.length*7;var lim=Date.now()-365*864e5,hi=0,lo=1e18;
+    w.forEach(function(c){if(tsu(c.candle_date_time_utc)+6*864e5>=lim){if(c.high_price>hi)hi=c.high_price;if(c.low_price<lo)lo=c.low_price}});
+    out.hi=hi;out.lo=lo;cset('upt-slow-'+sym,out);return out;
   });
 }
 function getH1(sym){
@@ -406,9 +401,9 @@ function load(){
           var price=tick['KRW-'+sym].trade_price,now=Date.now(),hi=Math.max(sl.hi,price),lo=Math.min(sl.lo,price);
           var low1m=price;sl.c4.forEach(function(c){if(c[0]>=now-30*864e5&&c[3]<low1m)low1m=c[3]});
           var nm=names[sym]||['',sym];
-          res.push({sym:sym,rank:ranks[sym][0],name:nm[0]||nm[1]||sym,en:nm[1],price:price,
+          var row={sym:sym,rank:ranks[sym][0],name:nm[0]||nm[1]||sym,en:nm[1],price:price,
             h1:pct(price,p1),d1:pct(price,priceAt(sl.c4,now-864e5)),w1:pct(price,priceAt(sl.c4,now-7*864e5)),m1:pct(price,priceAt(sl.c4,now-30*864e5)),
-            hi:pct(price,hi),lo:pct(price,lo),lo1m:pct(price,low1m),stable:STABLE.indexOf(sym)>=0,short:sl.n<365});
+            hi:pct(price,hi),lo:pct(price,lo),lo1m:pct(price,low1m),stable:STABLE.indexOf(sym)>=0,short:sl.n<360};res.push(row);rows=res.slice().sort(function(a,b){return a.rank-b.rank});if(!drag)render();
         })}).catch(function(){});
       });
     });
