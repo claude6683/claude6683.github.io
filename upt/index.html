@@ -324,10 +324,13 @@ var WANT=['LIT','UNI','XAUT','XRP','HYPE','SOL','AVAX','AAVE','BTC','ETH'];
 var STABLE=['USDT','USDC','DAI','USDE','FDUSD','PYUSD','USD1','USDS','TUSD','USDD','BUSD','USDG','RLUSD','FRAX','LUSD','GUSD'];
 var UB='https://api.upbit.com/v1';
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+var qT=0;
+function slot(){var n=Date.now(),w=Math.max(0,qT-n);qT=n+w+220;return sleep(w)}
 function jget(u,tries){
-  tries=tries||4;
-  return fetch(u,{cache:'no-store'}).then(function(r){
-    if(r.status===429&&tries>1)return sleep(700).then(function(){return jget(u,tries-1)});
+  tries=tries||6;
+  var up=u.indexOf('api.upbit.com')>0;
+  return(up?slot():Promise.resolve()).then(function(){return fetch(u,{cache:'no-store'})}).then(function(r){
+    if(r.status===429&&tries>1)return sleep(1200+(6-tries)*800).then(function(){return jget(u,tries-1)});
     if(!r.ok)throw new Error(r.status);return r.json();
   });
 }
@@ -358,12 +361,12 @@ function getNames(){
 function getSlow(sym){
   var c=cget('upt-slow-'+sym,1800000);if(c)return Promise.resolve(c);
   var mk='KRW-'+sym,out={};
-  return sleep(150).then(function(){return jget(UB+'/candles/minutes/240?market='+mk+'&count=200')}).then(function(c4){
+  return jget(UB+'/candles/minutes/240?market='+mk+'&count=200').then(function(c4){
     out.c4=c4.map(function(c){return[tsu(c.candle_date_time_utc),c.opening_price,c.trade_price,c.low_price]}).sort(function(a,b){return a[0]-b[0]});
-    return sleep(150).then(function(){return jget(UB+'/candles/days?market='+mk+'&count=200')});
+    return jget(UB+'/candles/days?market='+mk+'&count=200');
   }).then(function(d1){
     out.n=d1.length;var all=d1.slice();
-    var next=d1.length===200?sleep(150).then(function(){return jget(UB+'/candles/days?market='+mk+'&count=200&to='+encodeURIComponent(d1[d1.length-1].candle_date_time_utc))}):Promise.resolve([]);
+    var next=d1.length===200?jget(UB+'/candles/days?market='+mk+'&count=200&to='+encodeURIComponent(d1[d1.length-1].candle_date_time_utc)):Promise.resolve([]);
     return next.then(function(d2){
       all=all.concat(d2);out.n=all.length;
       var lim=Date.now()-365*864e5,hi=0,lo=1e18;
@@ -374,7 +377,7 @@ function getSlow(sym){
 }
 function getH1(sym){
   var t=Date.now()-3600000;
-  return sleep(150).then(function(){return jget(UB+'/candles/minutes/1?market=KRW-'+sym+'&count=75')}).then(function(d){
+  return jget(UB+'/candles/minutes/1?market=KRW-'+sym+'&count=75').then(function(d){
     var best=null;d.forEach(function(c){var st=tsu(c.candle_date_time_utc);if(st<=t&&(!best||st>best[0]))best=[st,c.trade_price]});
     return best?best[1]:null;
   }).catch(function(){return null});
