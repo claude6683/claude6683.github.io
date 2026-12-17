@@ -196,11 +196,5 @@ bjLoad();setInterval(bjLoad,60000);
 // 나스닥100 선물(NQ=F, 야후 시세를 live-quotes Worker 로) 시세: 소수점 없음 + 전일 대비 ±% (상승 빨강/하락 파랑)
 function xyzLoad(){if(document.hidden)return;try{fetch('https://live-quotes.nikemix99.workers.dev/?q='+encodeURIComponent('NQ=F')).then(function(r){return r.json()}).then(function(d){var c=d&&d['NQ=F'];if(!c)return;var p=+c.p,pv=+c.pc;if(!(p>0)||!(pv>0))return;var pc=(p/pv-1)*100,up=pc>=0,el=document.getElementById('xyzBox');if(!el)return;el.innerHTML='<span style="color:#9aa3b2">나스닥100</span> <span style="color:'+(up?'#FF4D4F':'#3B82F6')+'">'+Math.floor(p).toLocaleString('en-US')+' '+(up?'+':'-')+Math.abs(pc).toFixed(2)+'%</span>';}).catch(function(){});}catch(e){}}
 xyzLoad();setInterval(xyzLoad,30000);
-// AAPL 52주 고점 대비 하락률 (GitHub Actions가 5분마다 aapl.json 갱신). -10% 이하만 Buy, 나머지 Hold
-function aapShow(d){var el=document.getElementById('aapBox');if(!el||!d||typeof d.dd!=='number')return;var buy=d.dd<=-10;var t=(d.dd>0?'+':'')+d.dd.toFixed(1)+'% '+(buy?'Buy':'Hold');
-el.innerHTML='<span title="AAPL 52주 고점 대비" style="color:'+(buy?'#FF4D4F':'#9aa3b2')+'">('+t+')</span>';}
-function aapLoad(){try{var c=localStorage.getItem('aapDD');if(c&&!document.getElementById('aapBox').textContent)aapShow(JSON.parse(c));}catch(e){}
-try{fetch('https://raw.githubusercontent.com/claude6683/claude6683.github.io/bj/aapl.json?t='+Date.now()).then(function(r){return r.json()}).then(function(d){aapShow(d);try{localStorage.setItem('aapDD',JSON.stringify(d))}catch(e){}}).catch(function(){});}catch(e){}}
-aapLoad();setInterval(aapLoad,60000);
 window.sndToggle=sndToggle;
 })();

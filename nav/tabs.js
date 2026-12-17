@@ -5,16 +5,8 @@
   var H = 42, KEY = '6683-tabs-order';
   var TABS = [
     ['/dashboard/', 'Main','Main'],
-    ['/fractal-chart/', 'F.chart','F.chart'],
-    ['/IBIT/', 'IBIT','IBIT'],
-    ['/QQQ/', 'QQQ','QQQ'],
-    ['/SPCX/', 'SPCX','SPCX'],
-    ['/ONE/', 'ONE','ONE'],
-    ['/back/', 'back','back'],
-    ['/find/', 'Find','Find'],
     ['/upt/', 'UPT','UPT'],
-    ['/live/', 'T.View','T.View'],
-    ['/x/', 'X','X']
+    ['/live/', 'T.View','T.View']
   ];
   var path = location.pathname.replace(/\/index\.html$/, '/');
   var page = ''; // 페이지별 겹침 보정용 이름
